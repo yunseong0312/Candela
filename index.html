@@ -6,11 +6,11 @@
 <meta name="claude:search" content="Candela는 직접 만든 캔버스 엔진으로 동작하는 개인용 트레이딩 차트 앱입니다. 캔들 차트에 추세선과 피보나치 같은 드로잉, 지표, 가격 알림, 관심종목, 스크리너, 멀티 차트 레이아웃, 리플레이를 PC와 모바일 웹에서 씁니다. 어두운 배경에 금색 포인트를 쓰며 주식 차트 플랫폼이나 HTS와 비슷합니다.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#141a22">
+<meta name="theme-color" content="#171c28">
 <style>
 /* 설계: 금색 포인트의 어두운 작업대. 상단 바, 좌측 도구, 중앙 차트 격자, 우측 패널. 모바일은 하단 탭과 시트. */
-:root{--bg:#0d1117;--panel:#141a22;--panel2:#1b232e;--line:#263041;--tx:#d9dfea;--mut:#8592a6;--acc:#f2b84b;--accfg:#1a1200;--up:#f04452;--dn:#3182f6;--hover:rgba(255,255,255,.07);--shadow:0 10px 34px rgba(0,0,0,.5);--ok:#2fbf8a;--warn:#f2b84b;--bad:#f04452;color-scheme:dark}
-html[data-th=light]{--bg:#eef0f4;--panel:#ffffff;--panel2:#f1f3f7;--line:#d8dde6;--tx:#1b2230;--mut:#667386;--acc:#c27f00;--accfg:#ffffff;--hover:rgba(0,0,0,.06);--shadow:0 10px 30px rgba(20,30,50,.18);color-scheme:light}
+:root{--bg:#10151f;--panel:#171c28;--panel2:#1f2532;--line:#2a3142;--tx:#d4d8e1;--mut:#7f8799;--acc:#4a7dff;--accfg:#ffffff;--up:#f04452;--dn:#3182f6;--hover:rgba(255,255,255,.07);--shadow:0 10px 34px rgba(0,0,0,.5);--ok:#2fbf8a;--warn:#f2b84b;--bad:#f04452;color-scheme:dark}
+html[data-th=light]{--bg:#f0f2f6;--panel:#ffffff;--panel2:#f3f5f9;--line:#dfe3ec;--tx:#131722;--mut:#6a7385;--acc:#2f66f0;--accfg:#ffffff;--hover:rgba(0,0,0,.06);--shadow:0 10px 30px rgba(20,30,50,.18);color-scheme:light}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font:13px/1.4 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -21,7 +21,7 @@ svg{display:block;flex:none}
 .b.pri{background:var(--acc);color:var(--accfg);font-weight:600}.b.pri:hover{filter:brightness(1.08)}
 .b.bd{border:1px solid var(--line)}.b.dg{color:var(--bad)}
 .vsep{width:1px;height:20px;background:var(--line);margin:0 4px;flex:none}
-#top{height:46px;flex:none;display:flex;align-items:center;gap:2px;padding:0 6px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+#top{height:42px;flex:none;display:flex;align-items:center;gap:2px;padding:0 6px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
 #top::-webkit-scrollbar{display:none}
 .logo{display:flex;align-items:center;gap:7px;padding:0 8px 0 4px;font-weight:700;letter-spacing:.2px;flex:none}
 .symb{font-weight:700;font-size:14px;gap:8px}.symb small{color:var(--mut);font-weight:500;font-size:11px}
@@ -118,6 +118,17 @@ input[type=range]{accent-color:var(--acc)}
 .fab{position:absolute;left:8px;top:8px;z-index:8;width:40px;height:40px;border-radius:50%;background:var(--acc);color:var(--accfg);border:0;box-shadow:var(--shadow);display:none;align-items:center;justify-content:center;cursor:pointer}
 .m .fab{display:flex}.fab.cancel{background:var(--bad);color:#fff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+#rail{width:46px;flex:none;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:4px}
+#rail .b{width:38px;height:38px;padding:0;border-radius:8px;color:var(--mut)}
+#rail .b:hover{color:var(--tx)}#rail .b.on{background:var(--hover);color:var(--acc)}
+#rail .rs{height:1px;width:24px;background:var(--line);margin:4px 0}
+#bot{height:34px;flex:none;display:flex;align-items:center;gap:2px;padding:0 8px;background:var(--panel);border-top:1px solid var(--line);font-size:12px}
+#bot .rg{height:24px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--mut);cursor:pointer;font-weight:500;white-space:nowrap}
+#bot .rg:hover{background:var(--hover);color:var(--tx)}#bot .rg.on{color:var(--acc);background:var(--hover)}
+#bot .clk{color:var(--mut);padding:0 8px;white-space:nowrap}
+.phead{height:42px;flex:none;display:flex;align-items:center;padding:0 6px 0 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:13px;gap:6px}
+.m #rail,.m #bot{display:none}
 </style>
 </head>
 <body>
@@ -185,6 +196,7 @@ function fmtDur(ms) {
 }
 const IVMS = { '1m': 6e4, '3m': 18e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 72e5, '4h': 144e5, '1d': 864e5, '1w': 6048e5, '1M': 2592e6 };
 const IVLAB = { '1m': '1분', '3m': '3분', '5m': '5분', '15m': '15분', '30m': '30분', '1h': '1시간', '2h': '2시간', '4h': '4시간', '1d': '일', '1w': '주', '1M': '월' };
+const IVTV = { '1m': '1m', '3m': '3m', '5m': '5m', '15m': '15m', '30m': '30m', '1h': '1h', '2h': '2h', '4h': '4h', '1d': '1D', '1w': '1W', '1M': '1M' };
 const IVSHORT = { '1m': '1', '3m': '3', '5m': '5', '15m': '15', '30m': '30', '1h': '1H', '2h': '2H', '4h': '4H', '1d': '1D', '1w': '1W', '1M': '1M' };
 function hexA(hex, a) {
   if (!hex || hex[0] !== '#') return hex;
@@ -201,6 +213,7 @@ function niceStep(range, target) {
 
 /* ===== 아이콘 (24x24, 선 아이콘) ===== */
 const ICO = {
+  layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', save: '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
   trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', eyeoff: '<path d="M3 3l18 18M10.6 6.1A9 9 0 0112 5c6 0 10 7 10 7a17 17 0 01-3.2 3.9M6.3 7.3A17 17 0 002 12s4 7 10 7a9 9 0 004.1-1"/>',
@@ -430,8 +443,9 @@ const demo = {
   id: 'demo', name: '데모(시뮬레이션)', short: '데모', sub: '시뮬레이션 데이터',
   async klines(sym, iv, endTime, limit = 1000) {
     await sleep(60); const s = demoSeries(sym, iv); demoSt.cur[sym] ||= { p: s.bars[s.bars.length - 1].c };
-    if (endTime) while (s.bars[0].t > endTime - limit * s.ms && s.bars.length < 60000) s.ext(2000);
-    const arr = endTime ? s.bars.filter(b => b.t <= endTime) : s.bars;
+    const FLOOR = Date.UTC(2015, 0, 1);
+    if (endTime) while (s.bars[0].t > endTime - limit * s.ms && s.bars[0].t > FLOOR && s.bars.length < 60000) s.ext(2000);
+    const arr = (endTime ? s.bars.filter(b => b.t <= endTime) : s.bars).filter(b => b.t >= FLOOR);
     return { bars: arr.slice(-limit).map(b => ({ ...b })), dec: s.info.dec };
   },
   async list() { return DEMO.map(x => { const q = demoQuote(x[0]); return { s: x[0], base: x[0], quote: x[3] === 'c' ? 'USDT' : '', name: x[1], p: 'demo', ...q }; }); },
@@ -525,7 +539,7 @@ function loN(a, n) { const L = a.length, r = nanA(L); for (let i = n - 1; i < L;
 function trueRange(X) { const L = X.c.length, r = nanA(L); for (let i = 0; i < L; i++) r[i] = i ? Math.max(X.h[i] - X.l[i], Math.abs(X.h[i] - X.c[i - 1]), Math.abs(X.l[i] - X.c[i - 1])) : X.h[i] - X.l[i]; return r; }
 const arr = a => Float64Array.from(a);
 
-const PAL = ['#f2b84b', '#4cc9f0', '#b388ff', '#ff7eb6', '#a3e635', '#ff9f43', '#2dd4bf'];
+const PAL = ['#3d7cff', '#f2b84b', '#b388ff', '#ff7eb6', '#4cc9f0', '#a3e635', '#ff9f43'];
 const P = (k, l, d, min = 1, max = 500, step = 1) => ({ k, l, d, min, max, step });
 const IND = {
   sma: { name: 'SMA 이동평균', s: 'SMA', ov: 1, params: [P('len', '기간', 20)], plots: [{ k: 'ma', t: 'line', c: PAL[0] }], calc: (X, p) => ({ ma: sma(arr(X.c), p.len) }) },
@@ -591,11 +605,11 @@ function applyTheme() {
   const dark = S.theme !== 'light', kr = S.colors === 'kr';
   TH.dark = dark;
   TH.up = S.upC || (kr ? '#f04452' : '#22b07d'); TH.dn = S.dnC || (kr ? '#3182f6' : '#ef4f5f');
-  TH.bg = S.bg || (dark ? '#0d1117' : '#ffffff'); TH.tx = dark ? '#aab4c4' : '#46505f'; TH.txs = dark ? '#d9dfea' : '#1b2230'; TH.mut = dark ? '#7d8a9e' : '#7a8597';
-  TH.grid = dark ? 'rgba(130,150,185,.10)' : 'rgba(40,60,100,.09)'; TH.line = dark ? '#263041' : '#d8dde6'; TH.acc = dark ? '#f2b84b' : '#c27f00';
+  TH.bg = S.bg || (dark ? '#10151f' : '#ffffff'); TH.tx = dark ? '#a9b1c1' : '#46505f'; TH.txs = dark ? '#d4d8e1' : '#131722'; TH.mut = dark ? '#7f8799' : '#7a8597';
+  TH.grid = dark ? 'rgba(130,150,185,.10)' : 'rgba(40,60,100,.09)'; TH.line = dark ? '#2a3142' : '#dfe3ec'; TH.acc = dark ? '#4a7dff' : '#2f66f0';
   TH.xh = dark ? 'rgba(170,185,210,.6)' : 'rgba(60,70,90,.6)'; TH.lab = dark ? '#2a3445' : '#394353';
   const r = document.documentElement; r.dataset.th = dark ? 'dark' : 'light'; r.style.setProperty('--up', TH.up); r.style.setProperty('--dn', TH.dn);
-  const m = $('meta[name=theme-color]'); m && m.setAttribute('content', dark ? '#141a22' : '#ffffff');
+  const m = $('meta[name=theme-color]'); m && m.setAttribute('content', dark ? '#171c28' : '#ffffff');
 }
 applyTheme();
 const FONT = '11px Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif';
@@ -636,9 +650,21 @@ class Chart {
     this.offDS && this.offDS(); DSM.rel(this.ds); this.res.clear();
     const c = this.cfg; this.ds = DSM.get(c.p, c.s, c.iv); this.stopRp();
     this.offDS = this.ds.on((t, x) => this.onData(t, x));
+    this.attachCmp();
     this.setBadge(); if (this.ds.status === 'ok') this.onData('load');
     this.invalidate(2);
   }
+  attachCmp() {
+    (this.cmpRt || []).forEach(r => { r.off && r.off(); DSM.rel(r.ds); }); this.cmpRt = [];
+    (this.cfg.cmp || []).forEach(it => { const ds = DSM.get(it.p, it.s, this.cfg.iv); this.cmpRt.push({ it, ds, off: ds.on(() => this.invalidate(2)) }); });
+  }
+  cmpIdx(r, t) { const T = r.ds.C && r.ds.C.t; if (!T || !T.length || t < T[0]) return -1; let lo = 0, hi = T.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (T[m] <= t) lo = m; else hi = m - 1; } return t - T[lo] < this.ms * 1.5 ? lo : -1; }
+  addCmp(x) {
+    const cmp = this.cfg.cmp ||= []; if (cmp.length >= 5 || cmp.some(o => o.p === x.p && o.s === x.s)) return;
+    cmp.push({ id: uid(), p: x.p, s: x.s, c: PAL[(cmp.length + 1) % PAL.length] }); this.cfg.pct = true; this.cfg.log = false; this.mr = null;
+    this.attachCmp(); this.buildLegends(); this.syncBtns(); save(); this.invalidate(2);
+  }
+  removeCmp(id) { this.cfg.cmp = (this.cfg.cmp || []).filter(o => o.id !== id); this.attachCmp(); this.buildLegends(); save(); this.invalidate(2); }
   setBadge() {
     const d = this.ds, dm = isDemo(this.cfg.p);
     this.badge.className = 'badge' + (dm ? ' demo' : '');
@@ -646,7 +672,7 @@ class Chart {
     this.badge.style.display = this.badge.textContent ? '' : 'none';
   }
   onData(t, x) {
-    if (t === 'load') { this.resetView(); this.buildLegends(); }
+    if (t === 'load') { this.resetView(); this.buildLegends(); if (this.pendingFit) { const f = this.pendingFit; this.pendingFit = null; this.fitSpan(f); } }
     else if (t === 'new') { if (this.ro < -0.5 && !this.rp) this.ro -= 1; }
     else if (t === 'error') { this.invalidate(2); }
     this.setBadge(); if (t !== 'tick') Bus.emit('chartdata', this);
@@ -723,6 +749,11 @@ class Chart {
     for (const inst of this.cfg.inds) {
       const d = IND[inst.key]; if (!d.ov || inst.vis === false) continue; const out = this.getInd(inst);
       for (const pl of d.plots) { if (!pl.k || pl.t === 'hist') continue; const arr = out[pl.k]; if (!arr) continue; const off = pl.off ? pl.off(inst.params) : 0, mx = Math.min(arr.length - 1, N - 1 + Math.max(0, off)); for (let i = Math.max(0, a); i <= Math.min(b + Math.max(0, off), mx); i++) { const v = arr[i]; if (v === v) { if (v < lo) lo = v; if (v > hi) hi = v; } } }
+    }
+    this.cmpK = {};
+    for (const r of this.cmpRt || []) {
+      if (r.ds.status !== 'ok' || !r.ds.C) continue; const Cc = r.ds.C.c; let k = null;
+      for (let i = a; i <= b; i++) { const j = this.cmpIdx(r, this.ds.bars[i].t); if (j < 0) continue; if (k == null) { k = this.ds.bars[i].c / Cc[j]; this.cmpK[r.it.id] = k; } const v = Cc[j] * k; if (v < lo) lo = v; if (v > hi) hi = v; }
     }
     if (!isFinite(lo)) { lo = 0; hi = 1; }
     if (this.mr) { M.vmin = this.mr.a; M.vmax = this.mr.b; }
@@ -843,6 +874,11 @@ Object.assign(Chart.prototype, {
       g.strokeStyle = '#4cc9f0'; g.lineWidth = 1.8; g.lineJoin = 'round'; g.stroke();
       if (ty === 'area') { g.lineTo(lx, P.top + P.h); g.lineTo(this.xi(a), P.top + P.h); g.closePath(); const gr = g.createLinearGradient(0, P.top, 0, P.top + P.h); gr.addColorStop(0, 'rgba(76,201,240,.32)'); gr.addColorStop(1, 'rgba(76,201,240,0)'); g.fillStyle = gr; g.fill(); }
     }
+    for (const r of this.cmpRt || []) {
+      const k = this.cmpK && this.cmpK[r.it.id]; if (k == null) continue; const Cc = r.ds.C.c; g.beginPath(); let f = true;
+      for (let i = a; i <= b; i++) { const j = this.cmpIdx(r, B[i].t); if (j < 0) { f = true; continue; } const x = this.xi(i), y = Y(Cc[j] * k); if (f) { g.moveTo(x, y); f = false; } else g.lineTo(x, y); }
+      g.strokeStyle = r.it.c; g.lineWidth = 1.6; g.lineJoin = 'round'; g.stroke();
+    }
     for (const inst of ovs) this.drawPlots(g, P, inst, a, b, false);
     // 최고/최저 표시
     if (S.minmax) {
@@ -929,9 +965,11 @@ Object.assign(Chart.prototype, {
     this.legs.innerHTML = ''; this.legEls = {}; this.lv = {};
     const mk = (id) => { const e = h('div', { class: 'leg' }); this.legs.append(e); this.legEls[id] = e; return e; };
     const m = mk('main'); const title = h('div', { class: 'row' }); this.lv.title = h('span', { class: 'ttl' }); this.lv.sub = h('span', { class: 'mut' }); title.append(this.lv.title, this.lv.sub);
-    this.lv.o = h('span'); this.lv.h = h('span'); this.lv.l = h('span'); this.lv.c = h('span'); this.lv.chg = h('span'); this.lv.v = h('span', { class: 'mut' });
-    const ohlc = h('div', { class: 'row' }, h('span', { class: 'mut' }, '시'), this.lv.o, h('span', { class: 'mut' }, '고'), this.lv.h, h('span', { class: 'mut' }, '저'), this.lv.l, h('span', { class: 'mut' }, '종'), this.lv.c, this.lv.chg, this.lv.v);
-    m.append(title, ohlc); this.lv.ind = {};
+    this.lv.o = h('span'); this.lv.h = h('span'); this.lv.l = h('span'); this.lv.c = h('span'); this.lv.chg = h('span'); this.lv.v = h('span');
+    const ohlc = h('div', { class: 'row' }, h('span', { class: 'mut' }, 'O'), this.lv.o, h('span', { class: 'mut' }, 'H'), this.lv.h, h('span', { class: 'mut' }, 'L'), this.lv.l, h('span', { class: 'mut' }, 'C'), this.lv.c, this.lv.chg);
+    m.append(title, ohlc, h('div', { class: 'row' }, h('span', { class: 'mut' }, 'Vol'), this.lv.v));
+    this.lv.cmp = {};
+    (this.cfg.cmp || []).forEach(it => { const vals = h('span'); m.append(h('div', { class: 'row ir' }, h('span', { style: { color: it.c } }, '● ' + symTitle(it.p, it.s)), vals, h('button', { class: 'lb', title: '삭제', onclick: () => this.removeCmp(it.id), html: icon('x', 14) }))); this.lv.cmp[it.id] = vals; }); this.lv.ind = {};
     for (const inst of this.cfg.inds) {
       const d = IND[inst.key]; const host = d.ov ? m : mk(inst.id);
       const vals = h('span'); const nm = h('span', { class: 'mut' }, indLabel(inst));
@@ -947,11 +985,12 @@ Object.assign(Chart.prototype, {
   updLegends() {
     if (!this.lv || !this.lv.title || !this.ds || !this.ds.bars.length) return; const N = this.N, L = this.lv, c = this.cfg;
     const set = (el, t, col) => { if (el._t !== t) { el.textContent = t; el._t = t; } if (el._c !== col) { el.style.color = col || ''; el._c = col; } };
-    set(L.title, symTitle(c.p, c.s) + ' · ' + IVLAB[c.iv]); set(L.sub, provOf(c.p).sub);
+    set(L.title, symTitle(c.p, c.s) + ' · ' + IVTV[c.iv]); set(L.sub, '· ' + provOf(c.p).sub);
     let i = N - 1; if (this.hv && this.hv.x < this.plotW && this.hv.y < this.plotH) i = clamp(Math.round(this.ix(this.hv.x)), 0, N - 1);
     const b = this.bar(i), r = this.ds.bars[i], pc = i ? this.ds.bars[i - 1].c : r.o, col = r.c >= r.o ? TH.up : TH.dn, d = this.dec;
     set(L.o, fmtP(b.o, d), col); set(L.h, fmtP(b.h, d), col); set(L.l, fmtP(b.l, d), col); set(L.c, fmtP(b.c, d), col);
-    set(L.chg, fmtP(r.c - pc, d) + ' (' + fmtPct((r.c - pc) / pc * 100) + ')', col); set(L.v, '거래량 ' + fmtV(r.v), '');
+    set(L.chg, fmtP(r.c - pc, d) + ' (' + fmtPct((r.c - pc) / pc * 100) + ')', col); set(L.v, fmtV(r.v), col);
+    for (const r of this.cmpRt || []) { const el = L.cmp && L.cmp[r.it.id]; if (!el) continue; const j = this.cmpIdx(r, this.ds.bars[i].t); set(el, j >= 0 ? fmtP(r.ds.C.c[j], r.ds.dec) : '', r.it.c); }
     for (const inst of c.inds) {
       const el = L.ind[inst.id]; if (!el) continue; const out = this.getInd(inst); let s = '', cols = [];
       for (const pl of indPlots(inst)) { if (!pl.k) continue; const v = out[pl.k][i]; if (v === v && v != null) { s += (s ? '  ' : '') + (IND[inst.key].ov ? fmtP(v, this.dec) : Math.abs(v) >= 1e6 ? fmtV(v) : v.toFixed(Math.abs(v) < 1 ? 4 : 2)); cols.push(pl.c); } }
@@ -982,9 +1021,30 @@ Object.assign(Chart.prototype, {
     return { k: 'plot', P: this.paneAt(y) };
   },
   mkp(x, y, e) { const i = this.ix(x); return { x, y, i, t: this.i2t(i), p: this.yp(y, this.main), touch: !!e && e.pointerType !== 'mouse', e }; },
-  clampView() { const N = this.N; this.bs = clamp(this.bs, 1.2, 80); this.ro = clamp(this.ro, -(N - 3), this.plotW / this.bs - 3); },
-  zoomAt(x, f) { const i = this.ix(x); this.bs = clamp(this.bs * f, 1.2, 80); this.ro = i - this.N + .5 + (this.plotW - x) / this.bs; this.clampView(); this.invalidate(2); this.viewChanged(); },
-  zoomBtn(f) { this.bs = clamp(this.bs * f, 1.2, 80); this.clampView(); this.invalidate(2); this.viewChanged(); },
+  clampView() { const N = this.N; this.bs = clamp(this.bs, 0.2, 80); this.ro = clamp(this.ro, -(N - 3), this.plotW / this.bs - 3); },
+  zoomAt(x, f) { const i = this.ix(x); this.bs = clamp(this.bs * f, 0.2, 80); this.ro = i - this.N + .5 + (this.plotW - x) / this.bs; this.clampView(); this.invalidate(2); this.viewChanged(); },
+  zoomBtn(f) { this.bs = clamp(this.bs * f, 0.2, 80); this.clampView(); this.invalidate(2); this.viewChanged(); },
+  fitSpan(f) {
+    let tries = 0;
+    const run = () => {
+      const ds = this.ds; if (!ds || ds.status !== 'ok' || !this.N) return;
+      const B = ds.bars, last = B[B.length - 1].t;
+      const from = f.all ? -Infinity : f.ytd ? new Date(new Date(last).getFullYear(), 0, 1).getTime() : last - f.ms;
+      if (B[0].t > from && !ds.noMore && tries++ < 8) { ds.more().then(() => setTimeout(run, 120)); return; }
+      const i0 = Math.max(0, Math.round(this.t2i(Math.max(from, B[0].t)))), n = Math.max(2, this.N - i0);
+      this.bs = clamp(this.plotW / (n + 5), 0.2, 80); this.ro = 4; this.mr = null; this.clampView(); this.syncBtns(); this.invalidate(2); this.viewChanged();
+    };
+    run();
+  },
+  gotoTime(t) {
+    let tries = 0;
+    const run = () => {
+      const ds = this.ds; if (!ds || ds.status !== 'ok' || !this.N) return;
+      if (ds.bars[0].t > t && !ds.noMore && tries++ < 8) { ds.more().then(() => setTimeout(run, 120)); return; }
+      this.ro = this.plotW / (2 * this.bs) - this.N + this.t2i(t) + .5; this.clampView(); this.invalidate(2); this.viewChanged();
+    };
+    run();
+  },
   panBars(n) { this.ro += n; this.clampView(); this.invalidate(2); this.viewChanged(); },
   adoptView(c) { if (!c.ds || !this.ds || !this.N) return; this.bs = c.bs; const te = c.i2t(c.ix(c.plotW)); this.ro = this.t2i(te) - this.N + .5; this.clampView(); this.invalidate(2); },
   priceScale(P, f, anchorY) {
@@ -994,7 +1054,7 @@ Object.assign(Chart.prototype, {
   onWheel(e) {
     e.preventDefault(); const p = this.pos(e), z = this.zone(p.x, p.y), dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
     if (z.k === 'paxis') { this.priceScale(z.P, Math.exp(dy * 0.0015)); return; }
-    if (e.shiftKey || Math.abs(dx) > Math.abs(dy)) { this.panBars(-(dx || dy) / this.bs); return; }
+    if (e.shiftKey || Math.abs(dx) > Math.abs(dy)) { this.panBars((dx || dy) / this.bs); return; }
     this.zoomAt(p.x, Math.exp(-dy * 0.0015 * (e.ctrlKey ? 3 : 1)));
   },
   pDown(e) {
@@ -1016,7 +1076,7 @@ Object.assign(Chart.prototype, {
   cancelLP() { clearTimeout(this.lp); this.lp = 0; },
   pMove(e) {
     const p = this.pos(e); if (this.ptrs.has(e.pointerId)) this.ptrs.set(e.pointerId, { x: p.x, y: p.y });
-    if (this.pinch && this.ptrs.size >= 2) { const [a, b] = [...this.ptrs.values()]; const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2; this.bs = clamp(this.pinch.bs0 * dist / this.pinch.d0, 1.2, 80); this.ro = this.pinch.i0 - this.N + .5 + (this.plotW - cx) / this.bs; this.clampView(); this.invalidate(2); this.viewChanged(); return; }
+    if (this.pinch && this.ptrs.size >= 2) { const [a, b] = [...this.ptrs.values()]; const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2; this.bs = clamp(this.pinch.bs0 * dist / this.pinch.d0, 0.2, 80); this.ro = this.pinch.i0 - this.N + .5 + (this.plotW - cx) / this.bs; this.clampView(); this.invalidate(2); this.viewChanged(); return; }
     const d = this.drag;
     if (!d || d.id !== e.pointerId) {
       if (e.pointerType === 'mouse') { this.hv = { x: p.x, y: p.y }; const z = this.zone(p.x, p.y); let cur = z.k === 'paxis' ? 'ns-resize' : z.k === 'taxis' ? 'ew-resize' : z.k === 'sep' ? 'row-resize' : (S.xhair === 'arrow' ? 'default' : 'crosshair');
@@ -1031,12 +1091,12 @@ Object.assign(Chart.prototype, {
     if (d.owner === 'al') { if (d.moved) { d.al._pv = this.yp(p.y); this.hv = null; this.invalidate(2); } return; }
     if (!d.moved) return;
     if (d.z.k === 'plot') {
-      this.ro = d.ro0 + dx / d.bs0; this.clampView();
+      this.ro = d.ro0 - dx / d.bs0; this.clampView();
       if (this.mr && d.mr0) { const M = this.main, k = (d.mr0.b - d.mr0.a) / M.h; this.mr = { a: d.mr0.a + dy * k, b: d.mr0.b + dy * k }; this.syncBtns(); }
       if (!d.touch) this.hv = { x: p.x, y: p.y }; this.invalidate(2); this.viewChanged();
     } else if (d.z.k === 'paxis') {
       if (d.z.P.main && d.mr0) { const f = Math.exp(dy * 0.006), c = (d.mr0.a + d.mr0.b) / 2, h2 = (d.mr0.b - d.mr0.a) / 2 * f; this.mr = { a: c - h2, b: c + h2 }; this.invalidate(2); this.syncBtns(); }
-    } else if (d.z.k === 'taxis') { this.bs = clamp(d.bs0 * Math.exp(dx * 0.005), 1.2, 80); this.clampView(); this.invalidate(2); this.viewChanged(); }
+    } else if (d.z.k === 'taxis') { this.bs = clamp(d.bs0 * Math.exp(dx * 0.005), 0.2, 80); this.clampView(); this.invalidate(2); this.viewChanged(); }
     else if (d.z.k === 'sep') {
       const hs = d.hs.slice(), k = d.z.n; let dd = dy; dd = Math.max(dd, 70 - hs[k - 1] * 0 - (hs[k - 1] - (k === 1 ? 120 : 70))); dd = clamp(dy, -(hs[k - 1] - (k === 1 ? 120 : 70)), hs[k] - 70);
       hs[k - 1] += dd; hs[k] -= dd; this.panes.forEach((q, j) => { if (j && q.inst) this.cfg.pw[q.inst.id] = hs[j] / hs[0]; }); this.invalidate(2);
@@ -1116,7 +1176,7 @@ const sgnCol = v => v >= 0 ? TH.up : TH.dn;
 
 /* ===== 드로잉 종류 ===== */
 const ST = (c, w = 2, ls = 'solid', extra) => ({ c, w, ls, ...(extra || {}) });
-const A = '#f2b84b';
+const A = '#3d7cff';
 function lineT(name, ico, eL, eR, extra = {}) {
   return { n: 2, name, ico, st: ST(A), x: { eL, eR }, ...extra,
     segs(d, c, P, W, H) { return [DU.clip(P[0].x, P[0].y, P[1].x, P[1].y, d.x.eL, d.x.eR, W, H)]; },
@@ -1450,12 +1510,12 @@ const UI = {
   el: {}, sideTab: 'wl',
   init() {
     const app = $('#app'); app.innerHTML = '';
-    const E = this.el; E.top = h('div', { id: 'top' }); E.main = h('div', { id: 'main' }); E.tools = h('aside', { id: 'tools' }); E.charts = h('section', { id: 'charts' }); E.side = h('aside', { id: 'side' }); E.bnav = h('nav', { id: 'bnav' });
-    E.main.append(E.tools, E.charts, E.side); app.append(E.top, E.main, E.bnav);
+    const E = this.el; E.top = h('div', { id: 'top' }); E.main = h('div', { id: 'main' }); E.tools = h('aside', { id: 'tools' }); E.charts = h('section', { id: 'charts' }); E.side = h('aside', { id: 'side' }); E.rail = h('aside', { id: 'rail' }); E.bot = h('footer', { id: 'bot' }); E.bnav = h('nav', { id: 'bnav' });
+    E.main.append(E.tools, E.charts, E.side, E.rail); app.append(E.top, E.main, E.bot, E.bnav);
     E.fab = h('button', { class: 'fab', 'aria-label': '그리기 도구', onclick: () => { App.tool ? App.setTool(null) : this.toolSheet(); }, html: icon('pencil', 20) });
     E.fin = h('button', { class: 'fab', style: { left: '56px', display: 'none' }, 'aria-label': '완료', onclick: () => App.chart.dl.finishPath(), html: icon('check', 20) });
     E.pbar = h('div', { class: 'pbar' }); E.rbar = h('div', { class: 'rbar' });
-    this.buildTop(); this.buildTools(); this.buildSide(); this.buildBnav(); this.mode();
+    this.buildTop(); this.buildTools(); this.buildSide(); this.buildRail(); this.buildBot(); this.buildBnav(); this.mode();
     addEventListener('resize', debounce(() => { this.mode(); }, 120));
     Bus.on('active', c => { const i = App.charts.indexOf(c); if (i >= 0 && i !== S.act) this.setActive(i); });
     Bus.on('tool', () => { this.refreshTools(); this.refreshTop(); });
@@ -1470,13 +1530,14 @@ const UI = {
     const m = isMob(); document.documentElement.classList.toggle('m', m);
     this.el.side.style.display = m ? '' : (S.sideOpen ? 'flex' : 'none');
     this.el.side.classList.toggle('sheet', m && !!this.sheet);
-    this.refreshTop(); App.charts.forEach(c => c.resize());
+    this.refreshTop(); this.refreshRail && this.refreshRail(); App.charts.forEach(c => c.resize());
   },
   /* ---- 상단 바 ---- */
   buildTop() {
     const T = this.el.top; T.innerHTML = ''; const E = this.el;
-    E.logo = h('div', { class: 'logo hide-m', html: `<svg width="22" height="22" viewBox="0 0 24 24"><rect x="3" y="8" width="4" height="9" rx="1" fill="#f2b84b"/><path d="M5 4v4M5 17v3" stroke="#f2b84b" stroke-width="1.6" stroke-linecap="round"/><rect x="10" y="5" width="4" height="10" rx="1" fill="#8592a6"/><path d="M12 2v3M12 15v5" stroke="#8592a6" stroke-width="1.6" stroke-linecap="round"/><rect x="17" y="10" width="4" height="8" rx="1" fill="#f2b84b"/><path d="M19 6v4M19 18v3" stroke="#f2b84b" stroke-width="1.6" stroke-linecap="round"/></svg><span>Candela</span>` });
+    E.logo = h('div', { class: 'logo hide-m', html: `<svg width="22" height="22" viewBox="0 0 24 24"><rect x="3" y="8" width="4" height="9" rx="1" fill="#4a7dff"/><path d="M5 4v4M5 17v3" stroke="#4a7dff" stroke-width="1.6" stroke-linecap="round"/><rect x="10" y="5" width="4" height="10" rx="1" fill="#8592a6"/><path d="M12 2v3M12 15v5" stroke="#8592a6" stroke-width="1.6" stroke-linecap="round"/><rect x="17" y="10" width="4" height="8" rx="1" fill="#4a7dff"/><path d="M19 6v4M19 18v3" stroke="#4a7dff" stroke-width="1.6" stroke-linecap="round"/></svg><span>Candela</span>` });
     E.sym = h('button', { class: 'b symb', onclick: () => this.symbolDlg() }); E.ivs = h('div', { style: { display: 'flex' }, class: 'hide-m' }); E.ivb = h('button', { class: 'b', onclick: e => this.ivMenu(e.currentTarget) });
+    E.cmp = h('button', { class: 'b hide-m', title: '비교 종목 추가', onclick: () => this.symbolDlg(x => App.chart.addCmp(x)), html: icon('plus') });
     E.type = h('button', { class: 'b', title: '차트 종류', onclick: e => this.typeMenu(e.currentTarget) });
     E.ind = h('button', { class: 'b', title: '지표', onclick: () => this.indDlg() }, h('span', { html: icon('fx') }), h('span', { class: 'hide-m' }, '지표'));
     E.rp = h('button', { class: 'b', title: '리플레이', onclick: () => { const c = App.chart; c.rp || c.rpSel ? c.stopRp() : c.beginReplaySel(); } }, h('span', { html: icon('replay') }), h('span', { class: 'hide-m' }, '리플레이'));
@@ -1491,13 +1552,15 @@ const UI = {
     E.sidet = h('button', { class: 'b hide-m', title: '패널 열기/닫기', onclick: () => { S.sideOpen = !S.sideOpen; save(); this.mode(); this.refreshTop(); }, html: icon('list') });
     E.more = h('button', { class: 'b', title: '더보기', onclick: e => this.moreMenu(e.currentTarget), html: icon('more') }); E.more.style.display = 'none';
     E.demo = h('button', { class: 'b pill warn', style: { height: '24px', display: 'none' }, onclick: () => this.settings('data') }, '데모');
-    T.append(E.logo, E.sym, h('div', { class: 'vsep hide-m' }), E.ivs, E.ivb, h('div', { class: 'vsep' }), E.type, E.ind, E.rp, E.al, E.lay, h('div', { class: 'grow' }), E.demo, E.undo, E.redo, E.snap, E.theme, E.set, E.full, E.sidet, E.more);
+    E.save = h('button', { class: 'b hide-m', title: '레이아웃 저장', onclick: () => this.saveLayoutDlg(), html: icon('save') });
+    T.append(E.logo, E.sym, E.cmp, h('div', { class: 'vsep hide-m' }), E.ivs, E.ivb, h('div', { class: 'vsep' }), E.type, h('div', { class: 'vsep hide-m' }), E.ind, h('div', { class: 'vsep hide-m' }), E.al, E.rp, h('div', { class: 'vsep hide-m' }), E.undo, E.redo, h('div', { class: 'grow' }), E.demo, E.lay, E.save, E.set, E.full, E.snap, E.more);
   },
   refreshTop() {
     const E = this.el, c = App.chart; if (!c) return; const m = isMob(), cfg = c.cfg;
     E.sym.innerHTML = `${icon('search', 16)}<span>${symTitle(cfg.p, cfg.s)}</span><small class="hide-m">${provOf(cfg.p).short || ''}</small>`;
-    E.ivs.innerHTML = ''; S.favIv.forEach(iv => E.ivs.append(h('button', { class: 'b' + (iv === cfg.iv ? ' on' : ''), onclick: () => this.setInterval(iv) }, IVSHORT[iv])));
-    E.ivb.innerHTML = m ? `<b>${IVSHORT[cfg.iv]}</b>` : icon('chev', 16); E.ivb.classList.toggle('on', m ? false : !S.favIv.includes(cfg.iv));
+    E.ivs.innerHTML = ''; S.favIv.forEach(iv => E.ivs.append(h('button', { class: 'b' + (iv === cfg.iv ? ' on' : ''), onclick: () => this.setInterval(iv) }, IVTV[iv])));
+    if (!S.favIv.includes(cfg.iv)) E.ivs.append(h('button', { class: 'b on', onclick: () => this.setInterval(cfg.iv) }, IVTV[cfg.iv]));
+    E.ivb.innerHTML = m ? `<b>${IVSHORT[cfg.iv]}</b>` : icon('chev', 16); E.ivb.classList.remove('on');
     const ct = CTYPES.find(x => x[0] === cfg.type) || CTYPES[0]; E.type.innerHTML = icon(ct[2]);
     E.rp.classList.toggle('on', !!(c.rp || c.rpSel)); E.undo.disabled = E.redo.disabled = false;
     E.more.style.display = m ? '' : 'none'; E.demo.style.display = isDemo(cfg.p) ? '' : 'none'; E.sidet.classList.toggle('on', S.sideOpen);
@@ -1596,6 +1659,42 @@ const UI = {
     inp.oninput = debounce(render, 120); inp.onkeydown = e => { if (e.key === 'Enter') { const f = $('.it', list); f && f.click(); } }; render(); setTimeout(() => inp.focus(), 50);
   }
 };
+
+Object.assign(UI, {
+  RANGES: { '1D': [864e5, '1m'], '5D': [5 * 864e5, '5m'], '1M': [30 * 864e5, '30m'], '3M': [91 * 864e5, '1h'], '6M': [182 * 864e5, '2h'], 'YTD': [0, '1d', 1], '1Y': [365 * 864e5, '1d'], '5Y': [1826 * 864e5, '1w'], '전체': [0, '1M', 0, 1] },
+  buildRail() {
+    const R = this.el.rail; R.innerHTML = ''; this.railBtns = {};
+    [['wl', '관심종목', 'star'], ['al', '알림', 'bell'], ['ob', '객체 트리', 'layers']].forEach(([k, t, ic]) => {
+      const b = h('button', { class: 'b', title: t, 'aria-label': t, html: icon(ic, 22), onclick: () => {
+        if (S.sideOpen && this.sideTab === k) S.sideOpen = false; else { S.sideOpen = true; this.sideTab = k; }
+        save(); this.buildSide(); this.mode();
+      } });
+      this.railBtns[k] = b; R.append(b);
+    });
+    R.append(h('div', { class: 'rs' }), h('button', { class: 'b', title: '스크리너', 'aria-label': '스크리너', html: icon('screener', 22), onclick: () => this.screener() }));
+  },
+  refreshRail() { if (!this.railBtns) return; for (const k in this.railBtns) this.railBtns[k].classList.toggle('on', !!S.sideOpen && this.sideTab === k); },
+  setRange(k) {
+    const [ms, iv, ytd, all] = this.RANGES[k], tgt = S.sync.iv ? App.charts : [App.chart], f = { ms, ytd: !!ytd, all: !!all };
+    tgt.forEach(c => { c.pendingFit = f; });
+    if (App.chart.cfg.iv === iv) tgt.forEach(c => { if (c.ds && c.ds.status === 'ok') { c.pendingFit = null; c.fitSpan(f); } });
+    else this.setInterval(iv);
+  },
+  gotoDlg() {
+    const d = new Date(), pad2 = n => String(n).padStart(2, '0'), v = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const inp = h('input', { type: 'date', value: v, style: { width: '100%' } });
+    dialog({ title: '날짜로 이동', body: h('div', null, h('div', { class: 'mut', style: { marginBottom: '8px' } }, '선택한 날짜가 차트 중앙에 오도록 이동합니다.'), inp), buttons: [{ label: '이동', cls: 'pri', act: () => { const t = new Date(inp.value + 'T00:00:00').getTime(); if (t === t) (S.sync.time ? App.charts : [App.chart]).forEach(c => c.gotoTime(t)); } }] });
+  },
+  buildBot() {
+    const B = this.el.bot; B.innerHTML = '';
+    Object.keys(this.RANGES).forEach(k => B.append(h('button', { class: 'rg', title: k + ' 범위 보기', onclick: () => this.setRange(k) }, k)));
+    B.append(h('div', { class: 'vsep' }), h('button', { class: 'rg', title: '날짜로 이동', onclick: () => this.gotoDlg(), html: icon('cal', 16) }));
+    B.append(h('div', { class: 'grow' }));
+    const off = -new Date().getTimezoneOffset() / 60, tz = 'UTC' + (off >= 0 ? '+' : '') + off, clk = h('span', { class: 'clk' });
+    const tick = () => { const n = new Date(), p = x => String(x).padStart(2, '0'); clk.textContent = `${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())} (${tz})`; };
+    tick(); setInterval(tick, 1000); B.append(clk);
+  },
+});
 
 /* ===== UI 대화상자: 지표, 드로잉 속성, 알림, 설정 ===== */
 const SWATCH = ['#f2b84b', '#ff9f43', '#f04452', '#ff7eb6', '#b388ff', '#3182f6', '#4cc9f0', '#2dd4bf', '#2fbf8a', '#a3e635', '#d9dfea', '#8592a6'];
@@ -1719,7 +1818,8 @@ Object.assign(UI, {
     const s = this.el.side; (this.sideOff || []).forEach(f => f()); this.sideOff = []; s.innerHTML = '';
     const tabs = h('div', { class: 'tabs' }); [['wl', '관심종목'], ['al', '알림'], ['ob', '객체']].forEach(([k, l]) => tabs.append(h('button', { class: k === this.sideTab ? 'on' : '', onclick: () => { this.sideTab = k; this.buildSide(); } }, l)));
     if (isMob()) tabs.append(h('button', { class: 'b', style: { flex: '0 0 46px', height: '38px' }, onclick: () => this.closeSheet(), html: icon('x') }));
-    const body = h('div', { class: 'pane' }); s.append(tabs, body);
+    const TT = { wl: '관심종목', al: '알림', ob: '객체 트리' };
+    const body = h('div', { class: 'pane' }); s.append(isMob() ? tabs : h('div', { class: 'phead' }, TT[this.sideTab] || '', h('div', { class: 'grow' }), h('button', { class: 'b', title: '닫기', onclick: () => { S.sideOpen = false; save(); this.mode(); }, html: icon('x') })), body);
     if (this.sideTab === 'wl') this.wlPane(body); else if (this.sideTab === 'al') this.alPane(body); else this.obPane(body);
   },
   openSheet(tab) { this.sheet = true; this.sideTab = tab; this.buildSide(); this.mode(); this.refreshBnav(); },
@@ -1826,7 +1926,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) App.
   UI.init();
   const ok = await probeNet();
   UI.buildCharts(); UI.buildSide(); Alerts.init(); UI.refreshTop();
-  if (!ok) toast(h('div', null, h('b', null, '데모 데이터로 실행 중'), h('div', { class: 'mut' }, '이 환경에서는 거래소 실시간 시세에 연결할 수 없습니다. 일반 웹 호스팅이나 로컬에서 열면 Binance 실시간 시세로 자동 전환됩니다.')), '', 9000);
+  if (!ok) toast(h('div', null, h('b', null, '데모 데이터로 실행 중'), h('div', { class: 'mut' }, '거래소에 연결할 수 없어 가상 시세입니다. 직접 호스팅하면 Binance 실시간 시세로 전환됩니다.')), '', 4500);
   window.__candela = { S, App, UI, DT, IND };
 })();
 
