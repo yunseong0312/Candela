@@ -2282,9 +2282,11 @@ function techRating(C) {
 }
 const rateTxt = v => v > .5 ? ['적극 매수', 2] : v > .1 ? ['매수', 1] : v >= -.1 ? ['중립', 0] : v >= -.5 ? ['매도', -1] : ['적극 매도', -2];
 /* ===== 알림 엔진 ===== */
-const OPS = { up: '상향 돌파', down: '하향 돌파', cross: '교차', gt: '이상이 됨', lt: '이하가 됨', enter: '채널 진입', exit: '채널 이탈' };
+const OPS = { anyd: '다이버전스 발생', bull: '상승 다이버전스 발생', bear: '하락 다이버전스 발생', up: '상향 돌파', down: '하향 돌파', cross: '교차', gt: '이상이 됨', lt: '이하가 됨', enter: '채널 진입', exit: '채널 이탈' };
 const IALERT = {
   rsi: { name: 'RSI', params: [P('len', '기간', 14), P('level', '기준값', 70, 0, 100)], ops: ['up', 'down'], ser: (C, p) => ({ src: IND.rsi.calc(C, { len: p.len }).rsi, tgt: p.level }) },
+  /* RSI 다이버전스가 확정되는 봉(피봇 오른쪽 봉 수만큼 지난 뒤)에 한 번 울립니다 */
+  rdiv: { name: 'RSI 다이버전스', params: IND.rsidiv.params.filter(q => q.k !== 'hid').concat([{ ...P('hid', '숨은 다이버전스 포함', 0), o: [[0, '아니요'], [1, '예']] }]), ops: ['anyd', 'bull', 'bear'], div: 1 },
   macd: { name: 'MACD 시그널 교차', params: [P('f', '단기', 12), P('s', '장기', 26), P('g', '시그널', 9)], ops: ['up', 'down'], ser: (C, p) => { const o = IND.macd.calc(C, p); return { src: o.macd, tgt: o.sig }; } },
   ma: { name: '이동평균 교차 (단기/장기 EMA)', params: [P('f', '단기', 20), P('s', '장기', 50)], ops: ['up', 'down'], ser: (C, p) => ({ src: ema(arr(C.c), p.f), tgt: ema(arr(C.c), p.s) }) },
   pma: { name: '가격 / EMA 교차', params: [P('len', '기간', 200)], ops: ['up', 'down'], ser: (C, p) => ({ src: arr(C.c), tgt: ema(arr(C.c), p.len) }) },
@@ -2330,6 +2332,7 @@ const Alerts = {
   },
   evalInd(a, ds) {
     if (!ds.bars.length || !a.on) return; const sp = IALERT[a.ind.t]; if (!sp) return;
+    if (sp.div) { try { const p = a.ind.p, n = ds.bars.length - 1, o = IND.rsidiv.calc(ds.C, p), st = a.st ||= {}; const d = o.dv.find(x => x.i1 + p.lbR === n && (a.op === 'anyd' || (a.op === 'bull') === !!x.bull)); if (d && st.divT !== ds.bars[n].t) { st.divT = ds.bars[n].t; st.divLab = d.lab; this.fire(a, ds.bars[n].c); } } catch (e) { } return; }
     try { const r = sp.ser(ds.C, a.ind.p), n = ds.bars.length - 1, src = r.src[n], tgt = typeof r.tgt === 'number' ? r.tgt : r.tgt[n]; if (src === src && tgt === tgt) this.check(a, src, tgt, ds.bars[n].c); } catch (e) { }
   },
   check(a, src, tgt, price) {
@@ -2356,7 +2359,7 @@ const Alerts = {
     if (a.kind === 'draw') return `드로잉 선 ${OPS[a.op]}`;
     if (a.ind.t === 'gen') { const g = a.ind.p || {}, d = IND[g.key]; if (!d) return '지표'; const pl = d.plots.find(x => x.k === g.pk), pn = pl ? plName(pl) : g.pk, tq = d.plots.find(x => x.k === g.tk), tn = g.tk === '__v' ? String(g.v) : g.tk === '__c' ? '종가' : tq ? plName(tq) : g.tk;
       return `${indLabel({ key: g.key, params: g.ip || {} })} ${pn} ${OPS[a.op]} ${tn} · ${IVLAB[a.iv] || ''}`; }
-    const sp = IALERT[a.ind.t]; return `${sp ? sp.name : '지표'} ${sp && sp.params.length ? '(' + sp.params.map(q => a.ind.p[q.k]).join(',') + ') ' : ''}${OPS[a.op]} · ${IVLAB[a.iv] || ''}`;
+    const sp = IALERT[a.ind.t]; if (sp && sp.div) return `RSI(${a.ind.p.len}) ${OPS[a.op]}${a.ind.p.hid ? ' (숨은 포함)' : ''} · ${IVLAB[a.iv] || ''}`; return `${sp ? sp.name : '지표'} ${sp && sp.params.length ? '(' + sp.params.map(q => a.ind.p[q.k]).join(',') + ') ' : ''}${OPS[a.op]} · ${IVLAB[a.iv] || ''}`;
   },
   expire() { let ch = false; const n = Date.now(); S.alerts.forEach(a => { if (a.on && a.exp && n > a.exp) { a.on = false; ch = true; } }); if (ch) { save(); this.sync(); } },
   add(a) { a.id = a.id || uid(); a.on = a.on !== false; a.st = {}; a.created = Date.now(); S.alerts.unshift(a); save(); this.sync(); App.charts.forEach(c => c.invalidate(2)); },
@@ -2997,7 +3000,7 @@ Object.assign(UI, {
           field('조건', sel(IALERT.gen.ops.map(o => [o, OPS[o]]), m.op, v => { m.op = v; })),
           field('비교 대상', sel([['__v', '값'], ['__c', '종가'], ...pls.filter(x => x.k !== g.pk).map(x => [x.k, '선: ' + plName(x)])], g.tk, v => { g.tk = v; vf.style.display = v === '__v' ? '' : 'none'; })), vf,
           field('봉 단위', sel(ivList().filter(k => ivP(k).u !== 's').map(k => [k, IVLAB[k]]), m.iv, v => { m.iv = v; }))); }
-      else { const sp = IALERT[m.ind.t]; if (!sp.ops.includes(m.op)) m.op = sp.ops[0]; sec.append(field('지표', sel(Object.entries(IALERT).map(([k, v]) => [k, v.name]), m.ind.t, v => { m.ind.t = v; m.ind.p = {}; IALERT[v].params.forEach(q => m.ind.p[q.k] = q.d); render(); })), ...sp.params.map(q => field(q.l, num(m.ind.p[q.k] != null ? m.ind.p[q.k] : q.d, v => { m.ind.p[q.k] = v; }, { min: q.min, max: q.max, step: q.step }))), field('조건', sel(sp.ops.map(o => [o, OPS[o]]), m.op, v => { m.op = v; })), field('봉 단위', sel(ivList().filter(k => ivP(k).u !== 's').map(k => [k, IVLAB[k]]), m.iv, v => { m.iv = v; }))); sp.params.forEach(q => { if (m.ind.p[q.k] == null) m.ind.p[q.k] = q.d; }); }
+      else { const sp = IALERT[m.ind.t]; if (!sp.ops.includes(m.op)) m.op = sp.ops[0]; sec.append(field('지표', sel(Object.entries(IALERT).map(([k, v]) => [k, v.name]), m.ind.t, v => { m.ind.t = v; m.ind.p = {}; IALERT[v].params.forEach(q => m.ind.p[q.k] = q.d); render(); })), ...sp.params.map(q => field(q.l, q.o ? sel(q.o, m.ind.p[q.k] != null ? m.ind.p[q.k] : q.d, v => { m.ind.p[q.k] = +v; }) : num(m.ind.p[q.k] != null ? m.ind.p[q.k] : q.d, v => { m.ind.p[q.k] = v; }, { min: q.min, max: q.max, step: q.step }))), field('조건', sel(sp.ops.map(o => [o, OPS[o]]), m.op, v => { m.op = v; })), field('봉 단위', sel(ivList().filter(k => ivP(k).u !== 's').map(k => [k, IVLAB[k]]), m.iv, v => { m.iv = v; }))); sp.params.forEach(q => { if (m.ind.p[q.k] == null) m.ind.p[q.k] = q.d; }); }
     };
     body.append(field('종목', symB), field('종류', sel([['price', '가격'], ['draw', '드로잉 선'], ['ind', '지표 조건']], m.kind, v => { m.kind = v; render(); })), sec,
       field('발동 방식', sel([['once', '한 번만'], ['bar', '봉마다 한 번'], ['every', '조건 충족 시마다 (30초 간격)']], m.freq, v => { m.freq = v; })),
