@@ -930,10 +930,10 @@ Object.assign(IND, {
   alli: { name: '윌리엄스 앨리게이터', s: 'Alligator', ov: 1, ext: () => 8, params: [P('jl', '턱 기간', 13), P('tl', '이빨 기간', 8), P('ll', '입술 기간', 5)],
     plots: [{ k: 'jaw', t: 'line', c: '#3d7cff', off: () => 8 }, { k: 'teeth', t: 'line', c: '#f04452', off: () => 5 }, { k: 'lips', t: 'line', c: '#2fbf8a', off: () => 3 }],
     calc: (X, p) => { const L = X.c.length, m = nanA(L); for (let i = 0; i < L; i++) m[i] = (X.h[i] + X.l[i]) / 2; return { jaw: shiftA(rma(m, p.jl), 8), teeth: shiftA(rma(m, p.tl), 5), lips: shiftA(rma(m, p.ll), 3) }; } },
-  piv: { name: '피봇 포인트 스탠다드', s: 'Pivots', ov: 1, nolab: 1, params: [{ ...P('ty', '종류', 1, 1, 4, 1), o: PIVT }],
+  piv: { name: '피봇 포인트 스탠다드', s: 'Pivots', ov: 1, nolab: 1, params: [{ ...P('ty', '종류', 1, 1, 4, 1), o: PIVT }, { ...P('per', '기간', 0, 0, 4, 1), o: [[0, '자동'], [1, '일'], [2, '주'], [3, '월'], [4, '연']] }],
     plots: [{ k: 'r3', tag: 'R3', seg: 'sg', t: 'line', c: '#f04452', w: 1 }, { k: 'r2', tag: 'R2', seg: 'sg', t: 'line', c: '#f04452', w: 1 }, { k: 'r1', tag: 'R1', seg: 'sg', t: 'line', c: '#f04452', w: 1 }, { k: 'pp', tag: 'P', seg: 'sg', t: 'line', c: '#f2b84b', w: 1.4 }, { k: 's1', tag: 'S1', seg: 'sg', t: 'line', c: '#2fbf8a', w: 1 }, { k: 's2', tag: 'S2', seg: 'sg', t: 'line', c: '#2fbf8a', w: 1 }, { k: 's3', tag: 'S3', seg: 'sg', t: 'line', c: '#2fbf8a', w: 1 }],
-    /* 기간 자동: 일중 → 일, 일봉 → 주, 주봉 → 월, 그 이상 → 연 (트레이딩뷰 'Auto') */
-    calc: (X, p) => { const L = X.c.length, T = X.t, ms = barMs(T), per = ms < 864e5 ? '1d' : ms < 6048e5 ? '1w' : ms < 2592e6 ? '1M' : '12M', o = {}; ['pp', 'r1', 'r2', 'r3', 's1', 's2', 's3', 'sg'].forEach(k => o[k] = nanA(L));
+    /* 기간 자동 (트레이딩뷰 'Auto'): 15분 이하 → 일, 그 밖의 일중 → 주, 일봉 → 월, 그 이상 → 연 */
+    calc: (X, p) => { const L = X.c.length, T = X.t, ms = barMs(T), per = [null, '1d', '1w', '1M', '12M'][+p.per || 0] || (ms <= 9e5 ? '1d' : ms < 864e5 ? '1w' : ms < 6048e5 ? '1M' : '12M'), o = {}; ['pp', 'r1', 'r2', 'r3', 's1', 's2', 's3', 'sg'].forEach(k => o[k] = nanA(L));
       let cur = null, prev = null, lev = null;
       for (let i = 0; i < L; i++) { const bk = ivBucket(T[i], per);
         if (!cur || bk !== cur.k) { if (cur) { prev = cur; const H = prev.h, Lo = prev.l, C = prev.c, O = prev.o, R = H - Lo, ty = +p.ty; let pp = (H + Lo + C) / 3;
