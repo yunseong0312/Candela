@@ -1695,6 +1695,9 @@ function drawingPriceAt(d, t) {
 /* ===== 드로잉 레이어: 생성, 선택, 편집 ===== */
 const App = { tool: null, stay: false, charts: [], setTool(t) { if (t !== 'measure') this.tmpMeasure = false; this.tool = t; this.charts.forEach(c => { c.dl.cancel(); c.invalidate(1); }); Bus.emit('tool', t); }, get chart() { return this.charts[S.act] || this.charts[0]; } };
 /* 드로잉 '표시 봉 단위' (트레이딩뷰 드로잉 설정의 보이기 탭): 단위별 끄기 또는 범위 */
+/* 도구별 기본 모양 (트레이딩뷰 '기본값으로 저장'). 글자 내용·레벨 값은 저장하지 않습니다 */
+const dDefSt = k => ({ ...deep(DT[k].st), ...deep(((S.dDef || {})[k] || {}).st || {}) });
+const dDefX = k => { const x = deep(DT[k].x), o = ((S.dDef || {})[k] || {}).x || {}; for (const q in o) if (q !== 'text') x[q] = deep(o[q]); return x; };
 const IVV = [['s', '초', 1, 59], ['m', '분', 1, 59], ['h', '시간', 1, 24], ['d', '일', 1, 366], ['w', '주', 1, 52], ['M', '월', 1, 12]];
 function ivVisible(d, iv) { if (!d.ivv) return true; const p = ivP(iv); if (!p) return true; const r = d.ivv[p.u]; if (r === false) return false; if (Array.isArray(r)) return p.n >= r[0] && p.n <= r[1]; return true; }
 const lum = hex => { const c = (hex || '#888').replace('#', ''); if (c.length < 6) return 128; const n = parseInt(c.slice(0, 6), 16); return ((n >> 16) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000; };
@@ -1733,7 +1736,7 @@ class DrawLayer {
   createDown(p, tool) {
     const T = DT[tool], pt = this.snap(p);
     if (!this.cre) {
-      const d = { id: uid(), type: tool, pts: [pt], st: deep(T.st), x: deep(T.x), lock: false, vis: true };
+      const d = { id: uid(), type: tool, pts: [pt], st: dDefSt(tool), x: dDefX(tool), lock: false, vis: true };
       if (T.n === 1) { this.finish(d); return true; }
       if (T.free) { this.cre = { d, free: true }; return true; }
       d.pts = T.n > 0 ? Array.from({ length: T.n }, () => ({ ...pt })) : [pt, { ...pt }]; this.cre = { d, fixed: 1, first: true };
@@ -1803,7 +1806,7 @@ class DrawLayer {
     for (const d of sels) { if (!this.vis(d)) continue; const r = d === this.cur() && !(this.cre) ? 1 : 1; for (const hd of (this.cre && d === this.cre.d ? this.px(d).map(p => ({ x: p.x, y: p.y })) : this.handles(d))) { g.beginPath(); g.arc(hd.x, hd.y, App.tool || d.lock ? 4 : 5.5, 0, 7); g.fillStyle = TH.bg; g.fill(); g.lineWidth = 2; g.strokeStyle = d.lock ? TH.mut : TH.acc; g.stroke(); } }
   }
   /* ---- 작업 ---- */
-  addH(price) { const c = this.c; const T = DT.hline, d = { id: uid(), type: 'hline', pts: [{ t: c.i2t(c.N - 1), p: price }], st: deep(T.st), x: deep(T.x), lock: false, vis: true }; DrawStore.snap(c.key); this.list.push(d); DrawStore.changed(c.key); this.select(d.id); }
+  addH(price) { const c = this.c; const T = DT.hline, d = { id: uid(), type: 'hline', pts: [{ t: c.i2t(c.N - 1), p: price }], st: dDefSt('hline'), x: dDefX('hline'), lock: false, vis: true }; DrawStore.snap(c.key); this.list.push(d); DrawStore.changed(c.key); this.select(d.id); }
   del(d) { if (!d || d.lock) return; DrawStore.snap(this.c.key); const L = this.list, k = L.indexOf(d); if (k >= 0) L.splice(k, 1); if (this.sel === d.id) this.select(null); DrawStore.changed(this.c.key); }
   delSel() { const d = this.cur(); if (d) { this.del(d); return true; } return false; }
   clone(d) { const n = deep(d); n.id = uid(); const c = this.c, di = 6; n.pts = n.pts.map(p => ({ t: c.i2t(c.t2i(p.t) + di), p: p.p })); DrawStore.snap(c.key); this.list.push(n); DrawStore.changed(c.key); this.select(n.id); }
@@ -2407,6 +2410,7 @@ Object.assign(UI, {
     if ('eL' in d.x) body.append(field('왼쪽 연장', toggle(d.x.eL, v => E(() => { d.x.eL = v; }))));
     if ('eR' in d.x) body.append(field('오른쪽 연장', toggle(d.x.eR, v => E(() => { d.x.eR = v; }))));
     if (d.x.lv) { body.append(h('div', { class: 'sech' }, '레벨')); d.x.lv.forEach(l => body.append(h('div', { class: 'fr' }, toggle(l.on, v => E(() => { l.on = v; })), num(l.v, v => E(() => { l.v = v; }), { step: 0.001 }), color(l.c, v => E(() => { l.c = v; }))))); body.append(field('레벨 가격 표시', toggle(d.x.lab !== false, v => E(() => { d.x.lab = v; })))); }
+    body.append(h('div', { class: 'sech' }, '기본 모양'), field('', h('button', { class: 'b bd', onclick: () => { (S.dDef ||= {})[d.type] = { st: deep(d.st), x: Object.fromEntries(Object.entries(deep(d.x)).filter(([q]) => q !== 'text')) }; save(); toast(T.name + ': 다음부터 이 모양으로 그립니다', 'ok', 1800); } }, '이 모양을 기본값으로'), h('button', { class: 'b bd', onclick: () => { if (S.dDef) delete S.dDef[d.type]; save(); toast(T.name + ' 기본 모양을 처음대로 돌렸습니다', '', 1600); } }, '기본값 초기화')));
     body.append(h('div', { class: 'sech' }, '표시 봉 단위'), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 6px' } }, '끄거나 범위를 좁히면 그 봉 단위 차트에서만 이 드로잉이 숨겨집니다.'),
       ...IVV.map(([u, l, mn, mx]) => { const cur = d.ivv && d.ivv[u], rg = Array.isArray(cur) ? cur : [mn, mx]; let on = cur !== false, a = rg[0], b = rg[1];
         const setR = () => E(() => { d.ivv ||= {}; if (!on) d.ivv[u] = false; else if (a <= mn && b >= mx) delete d.ivv[u]; else d.ivv[u] = [Math.min(a, b), Math.max(a, b)]; if (!Object.keys(d.ivv).length) delete d.ivv; });
