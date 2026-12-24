@@ -1567,13 +1567,13 @@ Object.assign(Chart.prototype, {
     const m = mk('main'); const title = h('div', { class: 'row' }); this.lv.title = h('span', { class: 'ttl' }); this.lv.sub = h('span', { class: 'mut' }); title.append(this.lv.title, this.lv.sub);
     this.lv.o = h('span'); this.lv.h = h('span'); this.lv.l = h('span'); this.lv.c = h('span'); this.lv.chg = h('span'); this.lv.v = h('span');
     const ohlc = h('div', { class: 'row' }, h('span', { class: 'mut' }, 'O'), this.lv.o, h('span', { class: 'mut' }, 'H'), this.lv.h, h('span', { class: 'mut' }, 'L'), this.lv.l, h('span', { class: 'mut' }, 'C'), this.lv.c, this.lv.chg);
-    const volRow = h('div', { class: 'row' }, h('span', { class: 'mut' }, 'Vol'), this.lv.v); ohlc.style.display = S.legOhlc === false ? 'none' : ''; volRow.style.display = S.legVol === false ? 'none' : '';
+    const volRow = h('div', { class: 'row' }, h('span', { class: 'mut' }, 'Vol'), this.lv.v); ohlc.style.display = S.legOhlc === false ? 'none' : ''; volRow.style.display = S.legVol === false ? 'none' : ''; this.lv.chg.style.display = S.legChg === false ? 'none' : '';
     m.append(title, ohlc, volRow);
     this.lv.cmp = {};
     (this.cfg.cmp || []).forEach(it => { const vals = h('span'); m.append(h('div', { class: 'row ir' }, h('span', { style: { color: it.c } }, '● ' + symTitle(it.p, it.s)), vals, h('button', { class: 'lb', title: '삭제', onclick: () => this.removeCmp(it.id), html: icon('x', 14) }))); this.lv.cmp[it.id] = vals; }); this.lv.ind = {};
     for (const inst of this.cfg.inds) {
       const d = IND[inst.key], ov = isOv(inst); const host = ov ? m : mk(inst.id);
-      const vals = h('span'); const nm = h('span', { class: 'mut' }, indLabel(inst, this.ms));
+      const vals = h('span', { style: S.legIVal === false ? { display: 'none' } : null }); const nm = h('span', { class: 'mut' }, S.legIArg === false ? IND[inst.key].s : indLabel(inst, this.ms));
       const row = h('div', { class: 'row ir' }, nm, vals,
         h('button', { class: 'lb', title: '표시/숨김', onclick: () => { inst.vis = inst.vis === false; save(); this.invalidate(2); this.buildLegends(); }, html: icon(inst.vis === false ? 'eyeoff' : 'eye', 14) }),
         h('button', { class: 'lb', title: '설정', onclick: () => UI.indSettings(this, inst), html: icon('gear', 14) }),
@@ -2989,7 +2989,7 @@ Object.assign(UI, {
       pScale.append(field('오른쪽 여백 (봉)', num(rMargin(), v => { S.rmargin = clamp(Math.round(v), 0, 200); save(); App.charts.forEach(c => { c.ro = rMargin(); c.clampView(); c.invalidate(2); }); }, { min: 0, max: 200, step: 1 })));
       pScale.append(field('지표 값 라벨', toggle(S.indLab !== false, v => { S.indLab = v; redraw(); })));
       pScale.append(field('가격 축 반전', toggle(!!(App.chart && App.chart.cfg.inv), v => { if (App.chart && !!App.chart.cfg.inv !== v) App.chart.toggleInv(); })), field('시간대', selBox(TZS.map(([z, l]) => [z, l]), S.tz || 'local', v => { S.tz = v; save(); UI.buildBot(); App.charts.forEach(c => c.invalidate(2)); })));
-      pStat.append(field('OHLC 값', toggle(S.legOhlc !== false, v => { S.legOhlc = v; rl(); })), field('거래량 값', toggle(S.legVol !== false, v => { S.legVol = v; rl(); })));
+      pStat.append(field('OHLC 값', toggle(S.legOhlc !== false, v => { S.legOhlc = v; rl(); })), field('거래량 값', toggle(S.legVol !== false, v => { S.legVol = v; rl(); })), field('봉 변동 값', toggle(S.legChg !== false, v => { S.legChg = v; rl(); })), field('지표 인수', toggle(S.legIArg !== false, v => { S.legIArg = v; rl(); })), field('지표 값', toggle(S.legIVal !== false, v => { S.legIVal = v; rl(); })));
     }
     sec({ k: 'data', l: '데이터' });
     const stat = h('span', { class: 'pill ' + (Net.ok && !Net.forceDemo ? 'ok' : 'warn') }, Net.ok && !Net.forceDemo ? '실시간 연결됨 (' + [Net.bn !== false && 'Binance', Net.by !== false && 'Bybit'].filter(Boolean).join(', ') + ')' : '데모 데이터');
