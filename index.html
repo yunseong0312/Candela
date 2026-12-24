@@ -2075,7 +2075,9 @@ window.Sync = Sync;
 /* ===== UI 핵심: 레이아웃, 상단 바, 도구, 차트 관리 ===== */
 const LAYOUTS = {
   '1': { n: 1, areas: [['a']], cols: '1fr', rows: '1fr', l: '1개' }, '2v': { n: 2, areas: [['a', 'b']], cols: '1fr 1fr', rows: '1fr', l: '2개 (좌우)' }, '2h': { n: 2, areas: [['a'], ['b']], cols: '1fr', rows: '1fr 1fr', l: '2개 (상하)' },
-  '3': { n: 3, areas: [['a', 'b'], ['a', 'c']], cols: '1.6fr 1fr', rows: '1fr 1fr', l: '3개 (1+2)' }, '4': { n: 4, areas: [['a', 'b'], ['c', 'd']], cols: '1fr 1fr', rows: '1fr 1fr', l: '4개' }, '6': { n: 6, areas: [['a', 'b', 'c'], ['d', 'e', 'f']], cols: '1fr 1fr 1fr', rows: '1fr 1fr', l: '6개' }
+  '3': { n: 3, areas: [['a', 'b'], ['a', 'c']], cols: '1.6fr 1fr', rows: '1fr 1fr', l: '3개 (1+2)' }, '3v': { n: 3, areas: [['a', 'b', 'c']], cols: '1fr 1fr 1fr', rows: '1fr', l: '3개 (세로 3열)' }, '3h': { n: 3, areas: [['a'], ['b'], ['c']], cols: '1fr', rows: '1fr 1fr 1fr', l: '3개 (가로 3행)' }, '3t': { n: 3, areas: [['a', 'a'], ['b', 'c']], cols: '1fr 1fr', rows: '1.6fr 1fr', l: '3개 (위 1 + 아래 2)' },
+  '4': { n: 4, areas: [['a', 'b'], ['c', 'd']], cols: '1fr 1fr', rows: '1fr 1fr', l: '4개' }, '4l': { n: 4, areas: [['a', 'b'], ['a', 'c'], ['a', 'd']], cols: '1.8fr 1fr', rows: '1fr 1fr 1fr', l: '4개 (왼쪽 1 + 오른쪽 3)' }, '4t': { n: 4, areas: [['a', 'a', 'a'], ['b', 'c', 'd']], cols: '1fr 1fr 1fr', rows: '1.6fr 1fr', l: '4개 (위 1 + 아래 3)' }, '4v': { n: 4, areas: [['a', 'b', 'c', 'd']], cols: '1fr 1fr 1fr 1fr', rows: '1fr', l: '4개 (세로 4열)' },
+  '6': { n: 6, areas: [['a', 'b', 'c'], ['d', 'e', 'f']], cols: '1fr 1fr 1fr', rows: '1fr 1fr', l: '6개' }, '8': { n: 8, areas: [['a', 'b', 'c', 'd'], ['e', 'f', 'g', 'h']], cols: '1fr 1fr 1fr 1fr', rows: '1fr 1fr', l: '8개' }
 };
 const UI = {
   el: {}, sideTab: 'wl',
@@ -2192,10 +2194,10 @@ const UI = {
   /* ---- 차트 격자 ---- */
   buildCharts() {
     App.charts.forEach(c => c.destroy()); App.charts = []; const E = this.el, L = LAYOUTS[S.layout] || LAYOUTS['1'];
-    while (S.charts.length < L.n) { const b = deep(S.charts[Math.min(S.act, S.charts.length - 1)]); b.inds = b.inds.map(i => ({ ...i, id: uid() })); b.pw = {}; if (!S.sync.sym && S.charts.length) { const alt = ['ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT'][S.charts.length % 5]; b.s = alt === b.s ? 'BTCUSDT' : alt; } S.charts.push(b); }
+    while (S.charts.length < L.n) { const b = deep(S.charts[Math.min(S.act, S.charts.length - 1)]); b.inds = b.inds.map(i => ({ ...i, id: uid() })); b.pw = {}; if (!S.sync.sym && S.charts.length) { const alt = ['ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'XRPUSDT', 'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT'][S.charts.length % 7]; b.s = alt === b.s ? 'BTCUSDT' : alt; } S.charts.push(b); }
     S.act = Math.min(S.act, L.n - 1);
     E.charts.innerHTML = ''; E.charts.style.gridTemplateColumns = L.cols; E.charts.style.gridTemplateRows = L.rows; E.charts.style.gridTemplateAreas = L.areas.map(r => '"' + r.join(' ') + '"').join(' ');
-    for (let i = 0; i < L.n; i++) { const box = h('div', { style: { gridArea: 'abcdef'[i] } }); E.charts.append(box); App.charts.push(new Chart(box, i)); }
+    for (let i = 0; i < L.n; i++) { const box = h('div', { style: { gridArea: 'abcdefgh'[i] } }); E.charts.append(box); App.charts.push(new Chart(box, i)); }
     E.charts.append(E.pbar, E.rbar, E.fab, E.fin); this.setActive(S.act, true); save();
   },
   setActive(i, force) { if (i === S.act && !force) return; S.act = i; App.charts.forEach((c, k) => c.root.classList.toggle('act', k === i && App.charts.length > 1)); save(); this.refreshTop(); this.refreshReplay(); Bus.emit('objs'); const d = App.chart.dl.cur(); this.propBar({ chart: App.chart, d }); Bus.emit('actchart'); },
@@ -2203,7 +2205,7 @@ const UI = {
   setInterval(iv) { const tgt = S.sync.iv ? App.charts : [App.chart]; tgt.forEach(c => { c.cfg.iv = iv; c.attach(); c.buildLegends(); }); save(); this.refreshTop(); },
   setLayout(k) { S.layout = k; this.buildCharts(); this.refreshTop(); },
   layoutMenu(a) {
-    const it = Object.entries(LAYOUTS).filter(([k, v]) => !isMob() || v.n <= 2).map(([k, v]) => ({ label: v.l, on: S.layout === k, act: () => this.setLayout(k) }));
+    const it = Object.entries(LAYOUTS).sort((x, y) => x[1].n - y[1].n).filter(([k, v]) => !isMob() || v.n <= 2).map(([k, v]) => ({ label: v.l, on: S.layout === k, act: () => this.setLayout(k) }));
     const sy = [['sym', '종목 동기화'], ['iv', '봉 단위 동기화'], ['xh', '십자선 동기화'], ['time', '시간 범위 동기화']].map(([k, l]) => ({ label: (S.sync[k] ? '✓ ' : '　') + l, keep: true, act: row => { S.sync[k] = !S.sync[k]; row.firstChild.nextSibling ? 0 : 0; row.querySelector('span').textContent = (S.sync[k] ? '✓ ' : '　') + l; save(); } }));
     popMenu(a, [{ hd: '화면 분할' }, ...it, { sep: 1 }, { hd: '동기화' }, ...sy, { sep: 1 }, { label: '현재 구성 저장…', icon: 'plus', act: () => this.saveLayoutDlg() }, ...S.layouts.map((l, k) => ({ label: '불러오기: ' + l.n, icon: 'layout', act: () => this.applyLayout(l) })), ...(S.layouts.length ? [{ label: '레이아웃 관리…', icon: 'layers', act: () => setTimeout(() => this.layoutsDlg(), 50) }] : [])], { minWidth: 200 });
   },
