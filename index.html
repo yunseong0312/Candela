@@ -1071,7 +1071,7 @@ class Chart {
   get N() { const n = this.ds ? this.ds.bars.length : 0; return this.rp ? Math.min(n, this.rp.idx + 1) : n; }
   get bars() { return this.ds ? this.ds.bars : []; }
   get ms() { return IVMS[this.cfg.iv]; }
-  get dec() { return this.ds ? this.ds.dec : 2; }
+  get dec() { const p = this.cfg && this.cfg.prec; return p != null && p >= 0 ? p : this.ds ? this.ds.dec : 2; }
   get plotW() { return Math.max(10, this.W - this.AW); }
   get key() { return keyOf(this.cfg.p, this.cfg.s); }
   get main() { return this.panes[0]; }
@@ -1358,10 +1358,11 @@ Object.assign(Chart.prototype, {
       for (let i = a; i <= b; i++) {
         const q = this.bar(i), x = Math.round(this.xi(i)), isUp = q.c >= q.o, col = (S.prevCol && ty !== 'ha' ? q.c >= (i ? B[i - 1].c : q.o) : isUp) ? up : dn;
         const yo = Y(q.o), yc = Y(q.c), yh = Y(q.h), yl = Y(q.l);
-        g.fillStyle = col; g.fillRect(x, Math.min(yh, yl), 1, Math.max(1, Math.abs(yl - yh)));
+        g.fillStyle = col; if (S.cWick !== false || thin) g.fillRect(x, Math.min(yh, yl), 1, Math.max(1, Math.abs(yl - yh)));
         if (thin) continue;
         const top = Math.min(yo, yc), hh = Math.max(1, Math.abs(yc - yo));
-        if (ty === 'hollow' && isUp) { g.fillStyle = TH.bg; g.fillRect(x - half, top, bw, hh); g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(x - half + .5, top + .5, bw - 1, Math.max(0, hh - 1)); }
+        if (S.cBody === false && ty !== 'renko' && ty !== 'lb') { g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(x - half + .5, top + .5, bw - 1, Math.max(0, hh - 1)); } /* 몸통 끔: 테두리만 */
+        else if (ty === 'hollow' && isUp) { g.fillStyle = TH.bg; g.fillRect(x - half, top, bw, hh); g.strokeStyle = col; g.lineWidth = 1; g.strokeRect(x - half + .5, top + .5, bw - 1, Math.max(0, hh - 1)); }
         else g.fillRect(x - half, top, bw, hh);
       }
     } else if (ty === 'ohlc') {
@@ -2835,7 +2836,8 @@ Object.assign(UI, {
       kids.forEach(k => { const lb = k.querySelector('label'); (where[lb ? lb.textContent : ''] || pSym).append(k); });
       const rl = () => { save(); App.charts.forEach(c => { c.buildLegends(); c.invalidate(2); }); };
       pCan.append(field('가로 격자', toggle(S.gridH !== false, v => { S.gridH = v; redraw(); })), field('세로 격자', toggle(S.gridV !== false, v => { S.gridV = v; redraw(); })));
-      pSym.append(field('전 봉 종가 기준 색', toggle(!!S.prevCol, v => { S.prevCol = v; redraw(); })));
+      pSym.append(field('전 봉 종가 기준 색', toggle(!!S.prevCol, v => { S.prevCol = v; redraw(); })), field('캔들 몸통', toggle(S.cBody !== false, v => { S.cBody = v; redraw(); })), field('캔들 심지', toggle(S.cWick !== false, v => { S.cWick = v; redraw(); })),
+        field('가격 소수 자리', selBox([['', '거래소 기본값'], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => [String(n), String(n) + '자리'])], App.chart && App.chart.cfg.prec != null ? String(App.chart.cfg.prec) : '', v => { const c = App.chart; if (!c) return; c.cfg.prec = v === '' ? null : +v; c.buildLegends(); redraw(); })));
       pCan.append(field('세션 구분선', toggle(!!S.sessBrk, v => { S.sessBrk = v; redraw(); })), field('종목 워터마크', toggle(!!S.wmark, v => { S.wmark = v; redraw(); })));
       pScale.append(field('전일 종가선', toggle(!!S.prevClose, v => { S.prevClose = v; redraw(); })));
       pScale.append(field('오른쪽 여백 (봉)', num(rMargin(), v => { S.rmargin = clamp(Math.round(v), 0, 200); save(); App.charts.forEach(c => { c.ro = rMargin(); c.clampView(); c.invalidate(2); }); }, { min: 0, max: 200, step: 1 })));
