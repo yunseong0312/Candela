@@ -2456,6 +2456,8 @@ const Alerts = {
     try { const r = sp.ser(ds.C, a.ind.p), n = ds.bars.length - 1, src = r.src[n], tgt = typeof r.tgt === 'number' ? r.tgt : r.tgt[n]; if (src === src && tgt === tgt) this.check(a, src, tgt, ds.bars[n].c); } catch (e) { }
   },
   check(a, src, tgt, price) {
+    /* 봉 마감 시 한 번 (트레이딩뷰 'Once per bar close'): 봉이 바뀔 때 앞 봉의 마지막 값으로만 판정 */
+    if (a.freq === 'close') { const st = a.st ||= {}, now = Date.now(); let bt; try { bt = ivBucket(now, a.iv || '1m'); } catch (e) { bt = Math.floor(now / (IVMS[a.iv] || 6e4)); } const pc = st.pc; st.pc = { bt, src, tgt, price }; if (!pc || pc.bt === bt) return; src = pc.src; tgt = pc.tgt; price = pc.price; }
     const sg = src > tgt ? 1 : src < tgt ? -1 : 0, st = a.st ||= {}, prev = st.prev; if (sg !== 0) st.prev = sg; else return;
     if (a.op === 'gt' || a.op === 'lt') { if (a.op === 'gt' ? sg > 0 : sg < 0) this.fire(a, price); return; } /* 이상·이하: 조건이 맞는 동안 (발동 방식이 반복을 정함) */
     if (prev == null) return; if (prev === sg) return;
@@ -2466,7 +2468,7 @@ const Alerts = {
     const now = Date.now(), st = a.st ||= {};
     if (a.exp && now > a.exp) { a.on = false; save(); this.sync(); return; }
     if (a.freq === 'every' && st.last && now - st.last < 30000) return;
-    const bt = Math.floor(now / (IVMS[a.iv] || 6e4)); if (a.freq === 'bar' && st.bar === bt) return; st.bar = bt; st.last = now; a.hits = (a.hits || 0) + 1;
+    const bt = Math.floor(now / (IVMS[a.iv] || 6e4)); if ((a.freq === 'bar' || a.freq === 'close') && st.bar === bt) return; st.bar = bt; st.last = now; a.hits = (a.hits || 0) + 1;
     const title = `${symTitle(a.p, a.s)} 알림`, body = (a.msg ? this.fill(a.msg, a, price, now) + ' · ' : '') + this.desc(a) + ` · 현재가 ${fmtP(price, price < 1 ? 6 : price < 100 ? 3 : 2)}`;
     S.alog.unshift({ t: now, id: a.id, k: keyOf(a.p, a.s), title, body }); if (S.alog.length > 120) S.alog.length = 120;
     if (a.freq === 'once') { a.on = false; this.sync(); }
@@ -3144,7 +3146,7 @@ Object.assign(UI, {
       else { const sp = IALERT[m.ind.t]; if (!sp.ops.includes(m.op)) m.op = sp.ops[0]; sec.append(field('지표', sel(Object.entries(IALERT).map(([k, v]) => [k, v.name]), m.ind.t, v => { m.ind.t = v; m.ind.p = {}; IALERT[v].params.forEach(q => m.ind.p[q.k] = q.d); render(); })), ...sp.params.map(q => field(q.l, q.o ? sel(q.o, m.ind.p[q.k] != null ? m.ind.p[q.k] : q.d, v => { m.ind.p[q.k] = +v; }) : num(m.ind.p[q.k] != null ? m.ind.p[q.k] : q.d, v => { m.ind.p[q.k] = v; }, { min: q.min, max: q.max, step: q.step }))), field('조건', sel(sp.ops.map(o => [o, OPS[o]]), m.op, v => { m.op = v; })), field('봉 단위', sel(ivList().filter(k => ivP(k).u !== 's').map(k => [k, IVLAB[k]]), m.iv, v => { m.iv = v; }))); sp.params.forEach(q => { if (m.ind.p[q.k] == null) m.ind.p[q.k] = q.d; }); }
     };
     body.append(field('종목', symB), field('종류', sel([['price', '가격'], ['draw', '드로잉 선'], ['ind', '지표 조건']], m.kind, v => { m.kind = v; render(); })), sec,
-      field('발동 방식', sel([['once', '한 번만'], ['bar', '봉마다 한 번'], ['every', '조건 충족 시마다 (30초 간격)']], m.freq, v => { m.freq = v; })),
+      field('발동 방식', sel([['once', '한 번만'], ['bar', '봉마다 한 번'], ['close', '봉 마감 시 한 번'], ['every', '조건 충족 시마다 (30초 간격)']], m.freq, v => { m.freq = v; })),
       field('만료', sel([['0', '없음'], ['1', '1일'], ['7', '7일'], ['30', '30일']], m.exp ? '0' : '0', v => { m.exp = +v ? Date.now() + +v * 864e5 : null; })), field('메모', (() => { const i = h('input', { type: 'text', value: m.msg || '', placeholder: '알림에 함께 표시할 문구', style: { width: '100%' } }); i.oninput = () => { m.msg = i.value; }; return i; })()), field('웹훅 URL', (() => { const i = h('input', { type: 'url', value: m.wh || '', placeholder: 'https://… (선택)', style: { width: '100%' } }); i.oninput = () => { m.wh = i.value.trim(); }; return i; })()), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 4px' } }, '웹훅을 넣으면 알림이 울릴 때 메모를 본문으로 보냅니다. 메모에 {{ticker}} {{close}} {{interval}} {{time}} {{desc}} 를 쓸 수 있습니다.'),
       h('div', { class: 'mut', style: { marginTop: '10px', lineHeight: 1.6 } }, '알림은 이 화면(탭)이 열려 있는 동안 동작합니다. 모바일은 화면을 켜 둔 상태에서만 확실히 울립니다. 설정에서 소리, 진동, 텔레그램을 켤 수 있습니다.'));
     render();
