@@ -1989,13 +1989,13 @@ const DT = {
     geo(d, P) { const dx = P[1].x - P[0].x, dy = P[1].y - P[0].y; const off = dx ? P[2].y - (P[0].y + dy * (P[2].x - P[0].x) / dx) : 0; return [[P[0].x, P[0].y, P[1].x, P[1].y], [P[0].x, P[0].y + off, P[1].x, P[1].y + off]]; },
     segs(d, c, P, W, H) { return this.geo(d, P).map(s => DU.clip(s[0], s[1], s[2], s[3], d.x.eL, d.x.eR, W, H)); },
     draw(g, d, c, P, o) { const [a, b] = this.geo(d, P); g.fillStyle = fillA(d, .1); DU.poly(g, [{ x: a[0], y: a[1] }, { x: a[2], y: a[3] }, { x: b[2], y: b[3] }, { x: b[0], y: b[1] }], true); g.fill(); DU.ls(g, o.st); this.segs(d, c, P, o.W, o.H).forEach(s => DU.line(g, s)); const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, (a[3] + b[3]) / 2]; g.setLineDash([4, 4]); g.globalAlpha = .7; DU.line(g, m); g.globalAlpha = 1; } },
-  fib: { n: 2, name: '피보나치 되돌림', ico: 'fib', st: ST('#8592a6', 1.2), x: { eR: false, lv: fibLv(FIBR), lab: true, fillOn: true },
-    lvY(d, P, v) { return P[1].y + (P[0].y - P[1].y) * v; },
-    segs(d, c, P, W) { const x1 = Math.min(P[0].x, P[1].x), x2 = d.x.eR ? W : Math.max(P[0].x, P[1].x), o = [[P[0].x, P[0].y, P[1].x, P[1].y]]; d.x.lv.forEach(l => { if (l.on) { const y = this.lvY(d, P, l.v); o.push([x1, y, x2, y]); } }); return o; },
+  fib: { n: 2, name: '피보나치 되돌림', ico: 'fib', st: ST('#8592a6', 1.2), x: { eL: false, eR: false, lv: fibLv(FIBR), lab: true, fillOn: true },
+    lvY(d, P, v) { const a = d.x.rev ? P[0] : P[1], b = d.x.rev ? P[1] : P[0]; return a.y + (b.y - a.y) * v; }, /* 반전이면 레벨 방향을 뒤집음 */
+    segs(d, c, P, W) { const x1 = d.x.eL ? 0 : Math.min(P[0].x, P[1].x), x2 = d.x.eR ? W : Math.max(P[0].x, P[1].x), o = [[P[0].x, P[0].y, P[1].x, P[1].y]]; d.x.lv.forEach(l => { if (l.on) { const y = this.lvY(d, P, l.v); o.push([x1, y, x2, y]); } }); return o; },
     draw(g, d, c, P, o) {
-      const x1 = Math.min(P[0].x, P[1].x), x2 = d.x.eR ? o.W : Math.max(P[0].x, P[1].x), on = d.x.lv.filter(l => l.on).sort((a, b) => a.v - b.v);
+      const x1 = d.x.eL ? 0 : Math.min(P[0].x, P[1].x), x2 = d.x.eR ? o.W : Math.max(P[0].x, P[1].x), on = d.x.lv.filter(l => l.on).sort((a, b) => a.v - b.v), pa = d.x.rev ? d.pts[0].p : d.pts[1].p, pb = d.x.rev ? d.pts[1].p : d.pts[0].p, lf = d.x.lfmt || 'both', lr = !!d.x.labR;
       if (d.x.fillOn !== false) for (let k = 1; k < on.length; k++) { const ya = this.lvY(d, P, on[k - 1].v), yb = this.lvY(d, P, on[k].v); g.fillStyle = hexA(on[k].c, .07); g.fillRect(x1, Math.min(ya, yb), x2 - x1, Math.abs(yb - ya)); }
-      on.forEach(l => { const y = this.lvY(d, P, l.v); g.strokeStyle = l.c; g.lineWidth = o.st.w; g.setLineDash([]); DU.line(g, [x1, y, x2, y]); if (d.x.lab !== false) { const pr = d.pts[1].p + (d.pts[0].p - d.pts[1].p) * l.v; DU.text(g, `${l.v}  (${fmtP(pr, c.dec)})`, x1 + 4, y - 7, l.c, 11); } });
+      on.forEach(l => { const y = this.lvY(d, P, l.v); g.strokeStyle = l.c; g.lineWidth = o.st.w; g.setLineDash([]); DU.line(g, [x1, y, x2, y]); if (d.x.lab !== false) { const pr = pa + (pb - pa) * l.v, t = lf === 'price' ? fmtP(pr, c.dec) : lf === 'level' ? String(l.v) : `${l.v}  (${fmtP(pr, c.dec)})`; DU.text(g, t, lr ? x2 - 4 : x1 + 4, y - 7, l.c, 11, lr ? 'right' : 'left'); } });
       g.strokeStyle = TH.mut; g.lineWidth = 1; g.setLineDash([4, 4]); DU.line(g, [P[0].x, P[0].y, P[1].x, P[1].y]); g.setLineDash([]);
     } },
   fibext: { n: 3, name: '추세 기반 피보 확장', ico: 'fibext', st: ST('#8592a6', 1.2), x: { eR: true, lv: fibLv(FIBE), lab: true },
@@ -3113,6 +3113,7 @@ Object.assign(UI, {
     if (d.st.fs !== undefined) body.append(field('글자 크기', num(d.st.fs, v => E(() => { d.st.fs = v; }), { min: 8, max: 64, step: 1 })));
     if (d.type === 'text') body.append(field('굵게', toggle(!!d.x.bold, v => E(() => { d.x.bold = v; }))), field('기울임', toggle(!!d.x.ital, v => E(() => { d.x.ital = v; }))), field('배경', toggle(!!d.x.bg, v => E(() => { d.x.bg = v ? hexA(TH.bg === '#ffffff' ? '#000000' : '#ffffff', .12) : null; }))), field('테두리', toggle(!!d.x.bd, v => E(() => { d.x.bd = v ? d.st.c : null; }))));
     if (d.x.text !== undefined) { const ta = h('textarea'); ta.value = d.x.text; ta.onchange = () => E(() => { d.x.text = ta.value; }); body.append(field('문구', ta)); }
+    if (d.type === 'fib') body.append(field('반전', toggle(!!d.x.rev, v => E(() => { d.x.rev = v; }))), field('라벨 내용', selBox([['both', '레벨과 가격'], ['level', '레벨만'], ['price', '가격만']], d.x.lfmt || 'both', v => E(() => { d.x.lfmt = v; }))), field('라벨 위치', seg([['l', '왼쪽'], ['r', '오른쪽']], d.x.labR ? 'r' : 'l', v => E(() => { d.x.labR = v === 'r'; }))), ...('eL' in d.x ? [] : [field('왼쪽 연장', toggle(false, v => E(() => { d.x.eL = v; })))]));
     if (T.ew) body.append(field('파동 등급', selBox(EW_DEG.map(([l], k) => [k, l + ' · ' + ewLabel('1', k) + ' ' + ewLabel('A', k)]), d.x.deg == null ? 5 : d.x.deg, v => E(() => { d.x.deg = +v; }))));
     if ('eL' in d.x) body.append(field('왼쪽 연장', toggle(d.x.eL, v => E(() => { d.x.eL = v; }))));
     if ('eR' in d.x) body.append(field('오른쪽 연장', toggle(d.x.eR, v => E(() => { d.x.eR = v; }))));
