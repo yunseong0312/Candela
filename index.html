@@ -1380,6 +1380,28 @@ Object.assign(Chart.prototype, {
         /* 거래량 이동평균 (트레이딩뷰 Volume 지표의 MA) */
         if (S.volMa) { const n = S.volMa, ma = this._vma && this._vma.d === this.ds && this._vma.v === this.ds.ver && this._vma.n === n ? this._vma.a : (this._vma = { d: this.ds, v: this.ds.ver, n, a: sma(arr(this.ds.C.v), n) }).a; g.beginPath(); let pen = false; for (let i = a; i <= Math.min(b, N - 1); i++) { const m = ma[i]; if (m !== m) { pen = false; continue; } const x = this.xi(i), y = bx - m / mv * hh; if (!pen) { g.moveTo(x, y); pen = true; } else g.lineTo(x, y); } g.strokeStyle = '#4cc9f0'; g.lineWidth = 1.2; g.stroke(); } }
     }
+    // 세션 거래량 프로파일 (트레이딩뷰 'Session Volume Profile'): 하루마다 가격대별 거래량을 그 날 시작 봉부터 그립니다. 하루보다 짧은 봉에서만
+    if (this.cfg.svp && this.ms < 864e5 && !this.ds.brick && !this.cfg.pct) {
+      const VP = S.vp || {}, rows = clamp(Math.round(VP.srows || 24), 6, 100), vaP = clamp((VP.va || 70) / 100, .1, 1), dk = t => { const d = tzD(t); return d.getUTCFullYear() * 400 + d.getUTCMonth() * 32 + d.getUTCDate(); };
+      let s0 = Math.max(0, a); while (s0 > 0 && dk(B[s0 - 1].t) === dk(B[s0].t)) s0--;
+      for (let i0 = s0; i0 <= Math.min(b, N - 1);) {
+        const k = dk(B[i0].t); let i1 = i0; while (i1 + 1 < N && dk(B[i1 + 1].t) === k) i1++;
+        let lo = Infinity, hi = -Infinity; for (let i = i0; i <= i1; i++) { if (B[i].l < lo) lo = B[i].l; if (B[i].h > hi) hi = B[i].h; }
+        const stp = (hi - lo) / rows;
+        if (stp > 0) {
+          const U = new Float64Array(rows), D = new Float64Array(rows);
+          for (let i = i0; i <= i1; i++) { const q = B[i], r0 = clamp(Math.floor((q.l - lo) / stp), 0, rows - 1), r1 = clamp(Math.floor((q.h - lo) / stp), 0, rows - 1), v = q.v / (r1 - r0 + 1); for (let r = r0; r <= r1; r++) (q.c >= q.o ? U : D)[r] += v; }
+          let mx = 0, poc = 0, tot = 0; for (let r = 0; r < rows; r++) { const t = U[r] + D[r]; tot += t; if (t > mx) { mx = t; poc = r; } }
+          let va0 = poc, va1 = poc, acc = mx; while (acc < tot * vaP && (va0 > 0 || va1 < rows - 1)) { const dn = va0 > 0 ? U[va0 - 1] + D[va0 - 1] : -1, upv = va1 < rows - 1 ? U[va1 + 1] + D[va1 + 1] : -1; if (upv >= dn) { va1++; acc += upv; } else { va0--; acc += dn; } }
+          const xa = this.xi(i0) - bs / 2, xb = this.xi(i1) + bs / 2, W2 = (xb - xa) * .9;
+          if (mx > 0 && xb > 0 && xa < this.plotW) {
+            for (let r = 0; r < rows; r++) { const ya = Y(lo + r * stp), yb = Y(lo + (r + 1) * stp), y0 = Math.min(ya, yb) + .5, hh = Math.max(1, Math.abs(yb - ya) - 1), wu = U[r] / mx * W2, wd = D[r] / mx * W2, inV = r >= va0 && r <= va1; g.fillStyle = hexA(up, inV ? .3 : .13); g.fillRect(xa, y0, wu, hh); g.fillStyle = hexA(dn, inV ? .3 : .13); g.fillRect(xa + wu, y0, wd, hh); }
+            const yp2 = Math.round(Y(lo + (poc + .5) * stp)) + .5; g.strokeStyle = TH.dark ? '#f2b84b' : '#c98a12'; g.lineWidth = 1; g.beginPath(); g.moveTo(xa, yp2); g.lineTo(xb, yp2); g.stroke();
+          }
+        }
+        i0 = i1 + 1;
+      }
+    }
     // 보이는 범위 거래량 프로파일 (트레이딩뷰 VPVR): 가격대별 거래량, 상승·하락 나눔, POC와 70% 가치 영역
     if (this.cfg.vpvr) {
       const VP = S.vp || {}, rows = clamp(Math.round(VP.rows || 24), 6, 200), lo = P.vmin, hi = P.vmax, toP = v => this.cfg.pct ? this.pbase * (1 + v / 100) : this.cfg.log ? Math.exp(v) : v, pl = toP(lo), ph = toP(hi), stp = (ph - pl) / rows;
@@ -2916,7 +2938,7 @@ Object.assign(UI, {
   indDlg() {
     const c = App.chart, inp = h('input', { type: 'search', placeholder: '지표 검색', style: { width: '100%', marginBottom: '8px' } }), cur = h('div'), list = h('div', { class: 'list', style: { margin: '0 -14px' } });
     const tpl = h('div');
-    const body = h('div', null, field('거래량 표시', toggle(S.vol, v => { S.vol = v; save(); App.charts.forEach(x => x.invalidate(2)); })), field('보이는 범위 거래량 프로파일', toggle(!!c.cfg.vpvr, v => { c.cfg.vpvr = v; save(); c.invalidate(2); })), field('프로파일 줄 수·폭 %·가치 영역 %', ...[['rows', 24, 6, 200], ['w', 28, 5, 90], ['va', 70, 10, 100]].map(([k, d0, mn, mx]) => { const n = num((S.vp || {})[k] || d0, v => { (S.vp ||= {})[k] = clamp(v, mn, mx); save(); App.charts.forEach(x => x.invalidate(2)); }, { min: mn, max: mx, step: 1 }); n.style.width = '64px'; return n; })), field('거래량 이동평균', num(S.volMa || 0, v => { S.volMa = Math.max(0, Math.round(v)); save(); App.charts.forEach(x => x.invalidate(2)); }, { min: 0, max: 400, step: 1 }), h('span', { class: 'mut' }, '봉 (0 = 끔)')), tpl, inp, cur, list); const dlg = dialog({ title: '지표', body });
+    const body = h('div', null, field('거래량 표시', toggle(S.vol, v => { S.vol = v; save(); App.charts.forEach(x => x.invalidate(2)); })), field('보이는 범위 거래량 프로파일', toggle(!!c.cfg.vpvr, v => { c.cfg.vpvr = v; save(); c.invalidate(2); })), field('세션(하루) 거래량 프로파일', toggle(!!c.cfg.svp, v => { c.cfg.svp = v; save(); c.invalidate(2); }), h('span', { class: 'mut' }, '하루보다 짧은 봉에서')), field('프로파일 줄 수·폭 %·가치 영역 %', ...[['rows', 24, 6, 200], ['w', 28, 5, 90], ['va', 70, 10, 100]].map(([k, d0, mn, mx]) => { const n = num((S.vp || {})[k] || d0, v => { (S.vp ||= {})[k] = clamp(v, mn, mx); save(); App.charts.forEach(x => x.invalidate(2)); }, { min: mn, max: mx, step: 1 }); n.style.width = '64px'; return n; })), field('거래량 이동평균', num(S.volMa || 0, v => { S.volMa = Math.max(0, Math.round(v)); save(); App.charts.forEach(x => x.invalidate(2)); }, { min: 0, max: 400, step: 1 }), h('span', { class: 'mut' }, '봉 (0 = 끔)')), tpl, inp, cur, list); const dlg = dialog({ title: '지표', body });
     /* 지표 템플릿 (트레이딩뷰처럼 지금 지표 묶음을 저장해 두고 한 번에 적용) */
     const drawTpl = () => { const T = S.indTpl ||= []; tpl.innerHTML = '';
       tpl.append(h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', margin: '4px 0 10px', flexWrap: 'wrap' } }, h('span', { class: 'mut' }, '템플릿'),
