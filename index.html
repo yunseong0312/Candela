@@ -837,8 +837,16 @@ function newInd(key) {
   // 같은 종류를 여러 개 추가하면 색을 순환
   return inst;
 }
-const indLabel = (i, ms) => { const d = IND[i.key]; const ps = d.params.map(q => i.params[q.k]).join(','); return d.s + (ps ? ' ' + ps : '') + (i.tf && indMtfOk(i.key) && (ms == null || ivMsOf(i.tf) > ms) ? ' · ' + IVTV[i.tf] : ''); };
+const indLabel = (i, ms) => { const d = IND[i.key]; const ps = d.params.map(q => i.params[q.k]).join(','); return d.s + (ps ? ' ' + ps : '') + (i.params.src && i.params.src !== 'close' ? ' ' + i.params.src : '') + (i.tf && indMtfOk(i.key) && (ms == null || ivMsOf(i.tf) > ms) ? ' · ' + IVTV[i.tf] : ''); };
 const indMtfOk = k => !IND[k].ext && !IND[k].plots.some(p => p.off) && k !== 'vwap';
+/* 지표 '소스' (트레이딩뷰: close, open, high, low, hl2, hlc3, ohlc4). 종가로 계산하는 지표에만 붙습니다 */
+const SRCS = [['close', '종가'], ['open', '시가'], ['high', '고가'], ['low', '저가'], ['hl2', 'hl2'], ['hlc3', 'hlc3'], ['ohlc4', 'ohlc4']];
+const SRC_OK = new Set(['sma', 'ema', 'wma', 'hma', 'vwma', 'dema', 'bb', 'env', 'rsi', 'macd', 'roc', 'mom', 'trix', 'srsi']);
+function srcX(X, p) {
+  const k = p && p.src; if (!k || k === 'close') return X; const L = X.c.length, c = new Float64Array(L);
+  for (let i = 0; i < L; i++) c[i] = k === 'open' ? X.o[i] : k === 'high' ? X.h[i] : k === 'low' ? X.l[i] : k === 'hl2' ? (X.h[i] + X.l[i]) / 2 : k === 'hlc3' ? (X.h[i] + X.l[i] + X.c[i]) / 3 : (X.o[i] + X.h[i] + X.l[i] + X.c[i]) / 4;
+  return { ...X, c };
+}
 const indPlots = inst => IND[inst.key].plots.map((p, n) => ({ ...p, c: inst.colors[p.k || 'f' + n] || p.c, pk: p.k || 'f' + n }));
 
 /* ===== 상태와 테마 ===== */
@@ -991,10 +999,10 @@ class Chart {
     if (!rt || rt.tf !== inst.tf || rt.key !== this.key || rt.p !== this.cfg.p) { if (rt) { rt.off(); DSM.rel(rt.ds); } const hd = DSM.get(this.cfg.p, this.cfg.s, inst.tf); rt = M[inst.id] = { tf: inst.tf, key: this.key, p: this.cfg.p, ds: hd, off: hd.on(() => { this.res.delete(inst.id); this.invalidate(2); }) }; }
     const ds = this.ds, H = rt.ds, pk = JSON.stringify(inst.params) + inst.tf + (inst.tfWait !== false); let r = this.res.get(inst.id);
     if (r && r.ver === ds.ver && r.hver === H.ver && r.pk === pk) return r.out;
-    const base = IND[inst.key].calc(ds.C, inst.params), out = {};
+    const base = IND[inst.key].calc(srcX(ds.C, inst.params), inst.params), out = {};
     if (H.status !== 'ok' || !H.C.t.length) { for (const k in base) out[k] = nanA(base[k].length); }
     else {
-      const hi = IND[inst.key].calc(H.C, inst.params), T = ds.C.t, HT = H.C.t; let j = 0;
+      const hi = IND[inst.key].calc(srcX(H.C, inst.params), inst.params), T = ds.C.t, HT = H.C.t; let j = 0;
       const map = new Int32Array(T.length); for (let i = 0; i < T.length; i++) { while (j + 1 < HT.length && HT[j + 1] <= T[i]) j++; map[i] = HT[j] <= T[i] ? j : -1; }
       /* '봉 마감 기다리기'(트레이딩뷰 기본값): 큰 봉이 끝나는 차트 봉부터 그 값을 쓰고, 그 전까지는 직전 큰 봉 값을 씁니다 (다시 그려지지 않음) */
       if (inst.tfWait !== false) { const lastH = HT.length - 1, m2 = new Int32Array(T.length); for (let i = 0; i < T.length; i++) { const jj = map[i]; if (jj < 0) { m2[i] = -1; continue; } const endHere = i + 1 < T.length ? map[i + 1] !== jj : jj < lastH; m2[i] = endHere ? jj : jj - 1; } map.set(m2); }
@@ -1007,7 +1015,7 @@ class Chart {
   getInd(inst) {
     if (inst.tf && ivP(inst.tf) && ivMsOf(inst.tf) > this.ms && indMtfOk(inst.key)) return this.getIndMtf(inst);
     let r = this.res.get(inst.id); const ds = this.ds;
-    if (!r || r.ver !== ds.ver || r.pk !== JSON.stringify(inst.params)) { const out = IND[inst.key].calc(ds.C, inst.params); r = { ver: ds.ver, pk: JSON.stringify(inst.params), out }; this.res.set(inst.id, r); }
+    if (!r || r.ver !== ds.ver || r.pk !== JSON.stringify(inst.params)) { const out = IND[inst.key].calc(srcX(ds.C, inst.params), inst.params); r = { ver: ds.ver, pk: JSON.stringify(inst.params), out }; this.res.set(inst.id, r); }
     return r.out;
   }
   haBars() {
@@ -2424,6 +2432,7 @@ Object.assign(UI, {
   },
   indSettings(c, inst) {
     const d = IND[inst.key], body = h('div'), upd = () => { c.res.delete(inst.id); c.buildLegends(); c.invalidate(2); save(); };
+    if (SRC_OK.has(inst.key)) body.append(field('소스', selBox(SRCS, inst.params.src || 'close', v => { inst.params.src = v; upd(); })));
     d.params.forEach(q => body.append(field(q.l, num(inst.params[q.k], v => { inst.params[q.k] = v; upd(); }, { min: q.min, max: q.max, step: q.step }))));
     const pl = indPlots(inst).filter(p => p.k && p.t !== 'fill' && p.t !== 'cloud'); if (pl.length) body.append(h('div', { class: 'sech' }, '색상')); pl.forEach(p => body.append(field(p.k, color(p.c, v => { inst.colors[p.pk] = v; upd(); }))));
     if (indMtfOk(inst.key)) { body.append(field('타임프레임', selBox([['', '차트와 같음'], ...ivList().filter(k => ivMsOf(k) > c.ms).map(k => [k, IVLAB[k]])], inst.tf || '', v => { inst.tf = v || undefined; c.clearMtf(inst.id); upd(); })), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-4px 0 8px' } }, '차트보다 큰 봉으로 계산해 겹쳐 그립니다 (예: 1시간 차트에 4시간 RSI).'), field('봉 마감 기다리기', toggle(inst.tfWait !== false, v => { inst.tfWait = v; upd(); }))); }
