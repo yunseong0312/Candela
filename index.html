@@ -910,6 +910,8 @@ let IND_ORDER = ['sma', 'ema', 'wma', 'hma', 'vwma', 'dema', 'bb', 'kc', 'env', 
 
 /* ===== 트레이딩뷰 내장 지표 추가 (2차) ===== */
 const PLN = { hist: '히스토그램', macd: 'MACD', sig: '시그널', up: '위', lo: '아래', dn: '아래', ba: '기준', ma: '평균', mid: '중간', k: '%K', d: '%D', rsi: 'RSI', cv: '전환선', bs: '기준선', lag: '후행스팬', a: '선행스팬 A', b: '선행스팬 B', t: '값', g: '시그널', p: '+', m: '−' };
+/* 지표를 차트 위/별도 패널 어디에 그릴지 (트레이딩뷰 '옮기기'). 가격 계열 지표만 새 패널로 뺄 수 있습니다 */
+const isOv = i => i.pane ? false : !!IND[i.key].ov;
 const plName = x => x.tag || PLN[x.k] || x.k;
 const shiftA = (a, d) => { const r = nanA(a.length + d); for (let i = 0; i < a.length; i++) r[i + d] = a[i]; return r; };
 const barMs = T => { const n = T.length; if (n < 3) return 864e5; const d = []; for (let i = Math.max(1, n - 50); i < n; i++) d.push(T[i] - T[i - 1]); d.sort((a, b) => a - b); return d[d.length >> 1] || 864e5; };
@@ -1136,7 +1138,7 @@ class Chart {
 
   /* ---- 패널 구성 ---- */
   layout() {
-    const ins = this.cfg.inds.filter(i => i.vis !== false || true), subs = ins.filter(i => !IND[i.key].ov);
+    const ins = this.cfg.inds.filter(i => i.vis !== false || true), subs = ins.filter(i => !isOv(i));
     const avail = Math.max(50, this.H - this.TH), pw = this.cfg.pw ||= {};
     const sw = subs.map(i => pw[i.id] || 0.28), tot = 1 + sw.reduce((a, b) => a + b, 0);
     let mh = avail / tot; const minSub = 70;
@@ -1195,7 +1197,7 @@ class Chart {
     let lo = Infinity, hi = -Infinity;
     for (let i = a; i <= b; i++) { const q = this.bar(i); const l = line ? this.ds.bars[i].c : q.l, hh = line ? this.ds.bars[i].c : q.h; if (l < lo) lo = l; if (hh > hi) hi = hh; }
     for (const inst of this.cfg.inds) {
-      const d = IND[inst.key]; if (!d.ov || inst.vis === false) continue; const out = this.getInd(inst);
+      const d = IND[inst.key]; if (!isOv(inst) || inst.vis === false) continue; const out = this.getInd(inst);
       for (const pl of d.plots) { if (!pl.k || pl.t === 'hist') continue; const arr = out[pl.k]; if (!arr) continue; const off = pl.off ? pl.off(inst.params) : 0, mx = Math.min(arr.length - 1, N - 1 + Math.max(0, off)); for (let i = Math.max(0, a); i <= Math.min(b + Math.max(0, off), mx); i++) { const v = arr[i]; if (v === v) { if (v < lo) lo = v; if (v > hi) hi = v; } } }
     }
     this.cmpK = {};
@@ -1232,6 +1234,7 @@ class Chart {
   }
   fmtAxis(P, v, st) {
     if (P.main) { if (this.cfg.pct) return this.cfg.idx ? (v + 100).toFixed(Math.abs(st || 1) < 1 ? 2 : 1) : v.toFixed(Math.abs(st || 1) < 1 ? 2 : 1) + '%'; return fmtP(this.cfg.pct ? v : (this.cfg.log ? v : this.itf(v)), this.dec); }
+    if (P.inst && P.inst.pane) return fmtP(v, this.dec); /* 새 패널로 뺀 가격 계열 지표는 가격처럼 */
     const a = Math.abs(v); if (a >= 1e6) return fmtV(v); const d = st >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(st || 1))); return v.toFixed(Math.max(0, d));
   }
   timeTicks() {
@@ -1324,7 +1327,7 @@ Object.assign(Chart.prototype, {
       }
     }
     // 지표(배경형)
-    const ovs = this.cfg.inds.filter(i => IND[i.key].ov && i.vis !== false);
+    const ovs = this.cfg.inds.filter(i => isOv(i) && i.vis !== false);
     for (const inst of ovs) this.drawPlots(g, P, inst, a, b, true);
     // 가격 계열
     if (ty === 'kagi') {
@@ -1442,7 +1445,7 @@ Object.assign(Chart.prototype, {
     const N = this.N; if (!N || !this.panes.length || !this.iR && this.iR !== 0) return; const M = this.main, pw = this.plotW;
     // 지표 마지막 값 라벨 (트레이딩뷰처럼 가격 축에 색 라벨)
     if (S.indLab !== false) for (const P of this.panes) { if (P.mini) continue;
-      const list = P.main ? this.cfg.inds.filter(i => IND[i.key].ov && i.vis !== false) : (P.inst && P.inst.vis !== false ? [P.inst] : []), labs = [];
+      const list = P.main ? this.cfg.inds.filter(i => isOv(i) && i.vis !== false) : (P.inst && P.inst.vis !== false ? [P.inst] : []), labs = [];
       for (const inst of list) {
         let out; try { out = this.getInd(inst); } catch (e) { continue; }
         for (const pl of indPlots(inst)) {
@@ -1450,7 +1453,7 @@ Object.assign(Chart.prototype, {
           let k = Math.min(N - 1, A.length - 1); while (k > 0 && A[k] !== A[k]) k--; const v = A[k]; if (v !== v) continue;
           const y = P.main ? this.py(v) : this.py(v, P); if (y < P.top + 2 || y > P.top + P.h - 2) continue;
           const col = pl.t === 'hist' ? (v >= 0 ? pl.c : (pl.c2 || pl.c)) : pl.c;
-          labs.push({ y: y - 8, col, t: P.main ? (this.cfg.pct ? this.pctTxt((v / this.pbase - 1) * 100) : fmtP(v, this.dec)) : Math.abs(v) >= 1e4 ? fmtV(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 2) });
+          labs.push({ y: y - 8, col, t: P.main || (P.inst && P.inst.pane) ? (this.cfg.pct && P.main ? this.pctTxt((v / this.pbase - 1) * 100) : fmtP(v, this.dec)) : Math.abs(v) >= 1e4 ? fmtV(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 2) });
         }
       }
       /* 겹치는 라벨은 아래로 밀어 냅니다 */
@@ -1511,14 +1514,14 @@ Object.assign(Chart.prototype, {
     this.lv.cmp = {};
     (this.cfg.cmp || []).forEach(it => { const vals = h('span'); m.append(h('div', { class: 'row ir' }, h('span', { style: { color: it.c } }, '● ' + symTitle(it.p, it.s)), vals, h('button', { class: 'lb', title: '삭제', onclick: () => this.removeCmp(it.id), html: icon('x', 14) }))); this.lv.cmp[it.id] = vals; }); this.lv.ind = {};
     for (const inst of this.cfg.inds) {
-      const d = IND[inst.key]; const host = d.ov ? m : mk(inst.id);
+      const d = IND[inst.key], ov = isOv(inst); const host = ov ? m : mk(inst.id);
       const vals = h('span'); const nm = h('span', { class: 'mut' }, indLabel(inst, this.ms));
       const row = h('div', { class: 'row ir' }, nm, vals,
         h('button', { class: 'lb', title: '표시/숨김', onclick: () => { inst.vis = inst.vis === false; save(); this.invalidate(2); this.buildLegends(); }, html: icon(inst.vis === false ? 'eyeoff' : 'eye', 14) }),
         h('button', { class: 'lb', title: '설정', onclick: () => UI.indSettings(this, inst), html: icon('gear', 14) }),
-        !d.ov && this.cfg.inds.filter(x => !IND[x.key].ov).length > 1 ? h('button', { class: 'lb', title: '패널 위로', onclick: () => this.moveSub(inst, -1), html: icon('chev', 14), style: { transform: 'rotate(180deg)' } }) : null,
-        !d.ov && this.cfg.inds.filter(x => !IND[x.key].ov).length > 1 ? h('button', { class: 'lb', title: '패널 아래로', onclick: () => this.moveSub(inst, 1), html: icon('chev', 14) }) : null,
-        !d.ov ? h('button', { class: 'lb' + (this.maxP === inst.id ? ' on' : ''), title: this.maxP === inst.id ? '패널 원래대로' : '패널 최대화', onclick: () => this.toggleMax(inst.id), html: icon('full', 14) }) : null,
+        !ov && this.cfg.inds.filter(x => !isOv(x)).length > 1 ? h('button', { class: 'lb', title: '패널 위로', onclick: () => this.moveSub(inst, -1), html: icon('chev', 14), style: { transform: 'rotate(180deg)' } }) : null,
+        !ov && this.cfg.inds.filter(x => !isOv(x)).length > 1 ? h('button', { class: 'lb', title: '패널 아래로', onclick: () => this.moveSub(inst, 1), html: icon('chev', 14) }) : null,
+        !ov ? h('button', { class: 'lb' + (this.maxP === inst.id ? ' on' : ''), title: this.maxP === inst.id ? '패널 원래대로' : '패널 최대화', onclick: () => this.toggleMax(inst.id), html: icon('full', 14) }) : null,
         h('button', { class: 'lb', title: '삭제', onclick: () => this.removeInd(inst.id), html: icon('x', 14) }));
       if (inst.vis === false) row.style.opacity = .5;
       host.append(row); this.lv.ind[inst.id] = vals;
@@ -1536,14 +1539,14 @@ Object.assign(Chart.prototype, {
     for (const r of this.cmpRt || []) { const el = L.cmp && L.cmp[r.it.id]; if (!el) continue; const j = this.cmpIdx(r, this.ds.bars[i].t); set(el, j >= 0 ? fmtP(r.ds.C.c[j], r.ds.dec) : '', r.it.c); }
     for (const inst of c.inds) {
       const el = L.ind[inst.id]; if (!el) continue; const out = this.getInd(inst); let s = '', cols = [];
-      for (const pl of indPlots(inst)) { if (!pl.k) continue; const v = out[pl.k][i]; if (v === v && v != null) { s += (s ? '  ' : '') + (IND[inst.key].ov ? fmtP(v, this.dec) : Math.abs(v) >= 1e6 ? fmtV(v) : v.toFixed(Math.abs(v) < 1 ? 4 : 2)); cols.push(pl.c); } }
+      for (const pl of indPlots(inst)) { if (!pl.k) continue; const v = out[pl.k][i]; if (v === v && v != null) { s += (s ? '  ' : '') + (isOv(inst) ? fmtP(v, this.dec) : Math.abs(v) >= 1e6 ? fmtV(v) : v.toFixed(Math.abs(v) < 1 ? 4 : 2)); cols.push(pl.c); } }
       if (el._s !== s) { el._s = s; el.innerHTML = ''; s.split('  ').forEach((x, k) => el.append(h('span', { style: { color: cols[k] || '', marginRight: '6px' } }, x))); }
     }
     if (this === App.chart && UI.sideTab === 'dw' && UI.dwUpdate) UI.dwUpdate();
   },
   /* 별도 패널 지표의 순서 바꾸기 (트레이딩뷰 '패널 위로/아래로') */
   toggleMax(id) { this.maxP = this.maxP === id ? null : id; this.buildLegends(); this.invalidate(2); },
-  moveSub(inst, dir) { const A = this.cfg.inds, subs = A.filter(x => !IND[x.key].ov), k = subs.indexOf(inst), o = subs[k + dir]; if (!o) return; const i1 = A.indexOf(inst), i2 = A.indexOf(o); [A[i1], A[i2]] = [A[i2], A[i1]]; save(); this.buildLegends(); this.invalidate(2); },
+  moveSub(inst, dir) { const A = this.cfg.inds, subs = A.filter(x => !isOv(x)), k = subs.indexOf(inst), o = subs[k + dir]; if (!o) return; const i1 = A.indexOf(inst), i2 = A.indexOf(o); [A[i1], A[i2]] = [A[i2], A[i1]]; save(); this.buildLegends(); this.invalidate(2); },
   removeInd(id) { this.cfg.inds = this.cfg.inds.filter(i => i.id !== id); this.res.delete(id); this.clearMtf(id); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); },
   addInd(key) { const inst = newInd(key); this.cfg.inds.push(inst); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); return inst; }
 });
@@ -1557,7 +1560,7 @@ Object.assign(Chart.prototype, {
     el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.drag) { this.hv = null; this.lastEmit = null; Bus.emit('xh', { from: this.id, t: null }); this.invalidate(1); } });
     el.addEventListener('wheel', e => this.onWheel(e), { passive: false });
     el.addEventListener('contextmenu', e => { e.preventDefault(); if (!(this.drag && this.drag.touch)) this.ctxMenu(e.clientX, e.clientY, this.pos(e)); });
-    el.addEventListener('dblclick', e => { const p = this.pos(e), z = this.zone(p.x, p.y); if (z.k === 'paxis') this.resetScale(); else if (z.k === 'taxis') { this.resetView(); this.viewChanged(); } else if (z.k === 'plot') { const a = window.Alerts && Alerts.hit(this, p.x, p.y); if (a) return UI.alertDlg(a); if (App.tool || this.dl.topHit(p.x, p.y, 7)) return; const P = this.paneAt(p.y); if (this.cfg.inds.some(i => !IND[i.key].ov)) this.toggleMax(P.main ? 'main' : P.inst.id); } });
+    el.addEventListener('dblclick', e => { const p = this.pos(e), z = this.zone(p.x, p.y); if (z.k === 'paxis') this.resetScale(); else if (z.k === 'taxis') { this.resetView(); this.viewChanged(); } else if (z.k === 'plot') { const a = window.Alerts && Alerts.hit(this, p.x, p.y); if (a) return UI.alertDlg(a); if (App.tool || this.dl.topHit(p.x, p.y, 7)) return; const P = this.paneAt(p.y); if (this.cfg.inds.some(i => !isOv(i))) this.toggleMax(P.main ? 'main' : P.inst.id); } });
     el.style.touchAction = 'none';
   },
   pos(e) { const r = this.tc.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; },
@@ -2678,6 +2681,7 @@ Object.assign(UI, {
     const pl = indPlots(inst).filter(p => p.k && p.t !== 'fill' && p.t !== 'cloud'); if (pl.length) body.append(h('div', { class: 'sech' }, '알림'), field('', h('button', { class: 'b bd', onclick: () => { const d0 = IND[inst.key]; this.alertDlg(null, { chart: c, ind: { t: 'gen', p: { key: inst.key, ip: deep(inst.params), pk: pl[0].k, tk: '__v', v: d0.levels ? d0.levels[d0.levels.length - 1] : +(c.getInd(inst)[pl[0].k] || [])[c.N - 1] || 0 } } }); } }, '이 지표로 알림 만들기')));
     if (pl.length) body.append(h('div', { class: 'sech' }, '색상')); pl.forEach(p => body.append(field(plName(p), color(p.c, v => { inst.colors[p.pk] = v; upd(); }))));
     if (indMtfOk(inst.key)) { body.append(field('타임프레임', selBox([['', '차트와 같음'], ...ivList().filter(k => ivMsOf(k) > c.ms).map(k => [k, IVLAB[k]])], inst.tf || '', v => { inst.tf = v || undefined; c.clearMtf(inst.id); upd(); })), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-4px 0 8px' } }, '차트보다 큰 봉으로 계산해 겹쳐 그립니다 (예: 1시간 차트에 4시간 RSI).'), field('봉 마감 기다리기', toggle(inst.tfWait !== false, v => { inst.tfWait = v; upd(); }))); }
+    if (IND[inst.key].ov) body.append(field('새 패널에 따로 표시', toggle(!!inst.pane, v => { inst.pane = v; c.maxP = null; c.buildLegends(); upd(); })));
     body.append(field('표시', toggle(inst.vis !== false, v => { inst.vis = v; upd(); })));
     dialog({ title: d.name + ' 설정', body, buttons: [{ label: '삭제', cls: 'dg bd', act: () => { c.removeInd(inst.id); } }, { label: '확인', cls: 'pri' }] });
   },
