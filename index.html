@@ -1520,6 +1520,8 @@ Object.assign(Chart.prototype, {
     const v = this.yp(hv.y, P); let txt;
     if (P.main) txt = this.cfg.pct ? this.pctTxt(this.tf(v)) : fmtP(v, this.dec); else txt = this.fmtAxis(P, v, (P.vmax - P.vmin) / 50);
     this.axisLabel(g, txt, 0, hv.y, false);
+    /* 가격 축 옆 '+' 단추 (트레이딩뷰처럼 이 가격에 알림·수평선) */
+    this.plusR = null; if (P.main && !App.tool && !isMob() && !this.rp && hv.x < pw) { const bx = pw - 20, by = Math.round(hv.y) - 9; this.plusR = { x: bx, y: by, w: 18, h: 18, v }; g.fillStyle = TH.dark ? '#2a3445' : '#e3e7ef'; rr(g, bx, by, 18, 18, 4); g.fill(); g.strokeStyle = TH.tx; g.lineWidth = 1.4; g.beginPath(); g.moveTo(bx + 5, by + 9); g.lineTo(bx + 13, by + 9); g.moveTo(bx + 9, by + 5); g.lineTo(bx + 9, by + 13); g.stroke(); }
     const t = this.i2t(i); this.axisLabel(g, fmtDT(t, this.cfg.iv), cx, this.plotH + this.TH / 2 + 1, true);
     if (S.sync.xh && this.lastEmit !== i) { this.lastEmit = i; Bus.emit('xh', { from: this.id, t }); }
   },
@@ -1641,6 +1643,8 @@ Object.assign(Chart.prototype, {
   },
   pDown(e) {
     const p = this.pos(e); Bus.emit('active', this); closeMenu();
+    const pr = this.plusR; if (pr && e.button === 0 && p.x >= pr.x && p.x <= pr.x + pr.w && p.y >= pr.y && p.y <= pr.y + pr.h) { e.preventDefault(); const v = pr.v, ps = fmtP(v, this.dec), r = this.tc.getBoundingClientRect();
+      popMenu({ x: r.left + pr.x + pr.w, y: r.top + pr.y }, [{ label: `${ps} 에 알림 추가`, icon: 'bellplus', key: 'Alt+A', act: () => window.Alerts && Alerts.openNew(this, v) }, { label: `${ps} 에 수평선 그리기`, icon: 'hline', key: 'Alt+H', act: () => this.dl.addH(v) }, { label: `가격 ${ps} 복사`, icon: 'text', act: () => copyText(String(+v.toFixed(this.dec))) }], { minWidth: 200 }); return; }
     try { this.tc.setPointerCapture(e.pointerId); } catch (x) { }
     this.ptrs.set(e.pointerId, { x: p.x, y: p.y });
     if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; this.cancelLP(); if (this.drag && this.drag.owner === 'dl') this.dl.cancel(); this.drag = null; this.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, bs0: this.bs, cx: (a.x + b.x) / 2, i0: this.ix((a.x + b.x) / 2) }; return; }
