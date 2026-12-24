@@ -308,6 +308,7 @@ function niceStep(range, target) {
 
 /* ===== 아이콘 (24x24, 선 아이콘) ===== */
 const ICO = {
+  zoomr: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5"/>',
   fibspd: '<path d="M4 20L20 4M4 20l16-6M4 20l6-16M4 20l16-11M4 20l11-16"/>', fibwedge: '<path d="M4 20L20 8M4 20l9-15"/><path d="M10 15.5a7 7 0 0 0 2-6M15 12a12 12 0 0 0 1-8"/>', fibspiral: '<path d="M12 12a2 2 0 1 1 2 2 4 4 0 1 1-4-4 7 7 0 1 1 7 7"/>', pitchfan: '<path d="M4 20L20 4M4 20L20 10M4 20L20 16M20 4v12" />', flagm: '<path d="M6 21V3M6 4l11 4-11 4"/>', signp: '<rect x="5" y="3" width="14" height="8" rx="2"/><path d="M12 11v10"/>', pnote: '<circle cx="5" cy="18" r="2"/><path d="M6.5 16.5L13 10"/><rect x="12" y="5" width="9" height="6" rx="1.5"/>',
   vcandle: '<path d="M6 3v18M18 6v12"/><rect x="3" y="7" width="6" height="9"/><rect x="16" y="9" width="4" height="5"/>',
   flat: '<path d="M3 18L21 6M3 18h18"/>', disj: '<path d="M3 16L21 6M3 8l18 10"/>', rotrect: '<path d="M8 3l13 7-5 9L3 12z"/>', curve: '<path d="M3 19C7 4 17 4 21 19"/>', arc: '<path d="M4 18a9 9 0 0 1 16 0"/><circle cx="4" cy="18" r="1.4"/><circle cx="20" cy="18" r="1.4"/>', fibttime: '<path d="M5 4v16M10 4v16M14 4v16M20 4v16"/><path d="M2 15l4-6 4 4" stroke-dasharray="2 2"/>',
@@ -2065,6 +2066,11 @@ const DT = {
   pnote: { n: 2, name: '가격 메모', ico: 'pnote', st: ST('#4cc9f0', 1.4), x: {},
     segs(d, c, P) { return [[P[0].x, P[0].y, P[1].x, P[1].y]]; },
     draw(g, d, c, P, o) { DU.ls(g, o.st); DU.line(g, [P[0].x, P[0].y, P[1].x, P[1].y]); g.fillStyle = o.st.c; g.beginPath(); g.arc(P[0].x, P[0].y, 3, 0, 7); g.fill(); DU.tag(g, fmtP(d.pts[0].p, c.dec), P[1].x, P[1].y, o.st.c, '#fff', P[1].x >= P[0].x ? 'left' : 'right', 11); } },
+  zoomr: { n: 2, name: '영역 확대', ico: 'zoomr', st: ST('#8592a6', 1, 'dash', { fa: .08 }), x: {}, fillable: true,
+    segs(d, c, P) { return DT.rect.segs(d, c, P); }, inside: (d, c, P, x, y) => DT.rect.inside(d, c, P, x, y),
+    draw(g, d, c, P, o) { const x1 = Math.min(P[0].x, P[1].x), y1 = Math.min(P[0].y, P[1].y); g.fillStyle = hexA(TH.acc, .08); g.fillRect(x1, y1, Math.abs(P[1].x - P[0].x), Math.abs(P[1].y - P[0].y)); g.strokeStyle = TH.acc; g.setLineDash([4, 3]); g.lineWidth = 1; g.strokeRect(x1 + .5, y1 + .5, Math.abs(P[1].x - P[0].x), Math.abs(P[1].y - P[0].y)); g.setLineDash([]); },
+    /* 끌어 고른 시간 구간이 화면에 꽉 차게 (트레이딩뷰 '확대' 도구) */
+    onDone(c, d) { const a = Math.min(c.t2i(d.pts[0].t), c.t2i(d.pts[1].t)), b = Math.max(c.t2i(d.pts[0].t), c.t2i(d.pts[1].t)); if (b - a < 1) return; c.bs = clamp(c.plotW / (b - a + 2), 0.2, 80); c.ro = b - c.N + 1.5; c.mr = null; c.clampView(); c.syncBtns(); c.viewChanged(); } },
 };
 DT.mschiff = { ...DT.schiff, name: '수정 쉬프 피치포크', ico: 'mschiff', mod: true };
 const DT_GROUPS = [
@@ -2169,6 +2175,7 @@ class DrawLayer {
     const T = DT[d.type]; this.cre = null; this.edit = null;
     if (T.min && d.pts.length < T.min) { this.c.invalidate(2); return; }
     if (App.tmpMeasure && d.type === 'measure') { App.tmpMeasure = false; d.tmp = true; this.list.push(d); this.select(d.id); App.setTool(null); this.c.invalidate(2); return; }
+    if (T.onDone) { App.setTool(null); T.onDone(this.c, d); this.c.invalidate(2); return; } /* 영역 확대처럼 그림을 남기지 않는 도구 */
     DrawStore.snap(this.c.key); this.list.push(d); DrawStore.changed(this.c.key); this.select(d.id);
     if (!App.stay) App.setTool(null);
     if (d.x.text !== undefined && d.x.text !== '' && T.box) setTimeout(() => UI.textDlg(d, this.c), 30);
@@ -2728,8 +2735,8 @@ const UI = {
     this.lockB = h('button', { class: 'b', title: '모든 드로잉 잠금', onclick: () => { S.lockAll = !S.lockAll; save(); this.refreshTools(); }, html: icon('lock') });
     this.hideB = h('button', { class: 'b', title: '모든 드로잉 숨기기', onclick: () => { S.hideAll = !S.hideAll; save(); this.refreshTools(); App.charts.forEach(c => c.invalidate(2)); }, html: icon('eyeall') });
     this.clrB = h('button', { class: 'b dg', title: '이 종목의 드로잉 모두 삭제', onclick: () => { const c = App.chart; if (!c.dl.list.length) return toast('삭제할 드로잉이 없습니다'); dialog({ title: '드로잉 삭제', body: h('div', null, `${symTitle(c.cfg.p, c.cfg.s)}의 드로잉 ${c.dl.list.length}개를 모두 삭제할까요? 실행 취소로 되돌릴 수 있습니다.`), buttons: [{ label: '취소' }, { label: '모두 삭제', cls: 'pri', act: () => c.dl.clearAll() }] }); }, html: icon('trashall') });
-    const zi = h('button', { class: 'b', title: '확대', onclick: () => App.chart.zoomBtn(1.25), html: icon('plus') }), zo = h('button', { class: 'b', title: '축소', onclick: () => App.chart.zoomBtn(0.8), html: icon('minus') });
-    T.append(this.magB, this.stayB, this.lockB, this.hideB, this.clrB, h('div', { class: 'hs' }), zi, zo); this.refreshTools();
+    const zr = h('button', { class: 'b', title: '영역 확대 (끌어서 고른 구간을 확대)', onclick: () => App.setTool(App.tool === 'zoomr' ? null : 'zoomr'), html: icon('zoomr') }); this.zrB = zr; const zi = h('button', { class: 'b', title: '확대', onclick: () => App.chart.zoomBtn(1.25), html: icon('plus') }), zo = h('button', { class: 'b', title: '축소', onclick: () => App.chart.zoomBtn(0.8), html: icon('minus') });
+    T.append(this.magB, this.stayB, this.lockB, this.hideB, this.clrB, h('div', { class: 'hs' }), zr, zi, zo); this.refreshTools();
   },
   setXh(k) { S.xhair = k; save(); this.buildTools(); },
   /* 도구 묶음 메뉴: 트레이딩뷰처럼 별표를 누르면 즐겨찾기 도구 막대에 올라갑니다 */
@@ -2754,6 +2761,7 @@ const UI = {
     this.buildFav && this.buildFav();
     if (!this.magB) return; this.magB.classList.toggle('on', S.magnet > 0); this.magB.style.color = S.magnet === 2 ? 'var(--acc)' : ''; this.stayB.classList.toggle('on', !!App.stay); this.lockB.classList.toggle('on', !!S.lockAll); this.lockB.innerHTML = icon(S.lockAll ? 'lock' : 'unlock'); this.hideB.classList.toggle('on', !!S.hideAll); this.hideB.innerHTML = icon(S.hideAll ? 'eyeoff' : 'eyeall');
     for (const gn in this.toolBtns) this.toolBtns[gn].upd();
+    if (this.zrB) this.zrB.classList.toggle('on', App.tool === 'zoomr');
   },
   /* ---- 리플레이 바 ---- */
   refreshReplay() {
