@@ -41,6 +41,7 @@ svg{display:block;flex:none}
 .chart{position:relative;background:var(--bg);overflow:hidden;min-width:0;min-height:0;touch-action:none}
 .chart.act{box-shadow:inset 0 0 0 1px var(--acc)}
 .chart canvas{position:absolute;left:0;top:0;display:block}
+.chart.axl .leg{left:calc(var(--aw,60px) + 8px)}.chart.axl .cbtns{right:auto;left:4px}.chart.axl .jump,.chart.axl .badge{right:12px}
 .leg{position:absolute;left:8px;pointer-events:none;font-size:12px;line-height:18px;z-index:2;max-width:calc(100% - 90px)}
 .leg .row{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;min-height:18px}
 .leg .ttl{font-weight:700;font-size:13px;color:var(--tx)}
@@ -1169,7 +1170,7 @@ class Chart {
     for (const c of [this.cv, this.tc]) { c.width = Math.round(this.W * this.dpr); c.height = Math.round(this.H * this.dpr); c.style.width = this.W + 'px'; c.style.height = this.H + 'px'; }
     this.invalidate(2);
   }
-  invalidate(l = 2) { this.dirty |= l; if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; const d = this.dirty; this.dirty = 0; if (!this.W) return; try { if (d & 2) this.draw(); this.drawTop(); } catch (e) { console.error(e); } }); }
+  invalidate(l = 2) { this.dirty |= l; if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; const d = this.dirty; this.dirty = 0; if (!this.W) return; try { if (d & 2) { this.draw(); this.swapAx(this.cv, this.g); } this.drawTop(); this.swapAx(this.tc, this.gt); } catch (e) { console.error(e); } }); }
   viewChanged() { Bus.emit('view', this); }
 
   /* ---- 좌표 변환 ---- */
@@ -1658,7 +1659,13 @@ Object.assign(Chart.prototype, {
     el.addEventListener('dblclick', e => { const p = this.pos(e), z = this.zone(p.x, p.y); if (z.k === 'paxis') this.resetScale(); else if (z.k === 'taxis') { this.resetView(); this.viewChanged(); } else if (z.k === 'plot') { const a = window.Alerts && Alerts.hit(this, p.x, p.y); if (a) return UI.alertDlg(a); if (App.tool || this.dl.topHit(p.x, p.y, 7)) return; const P = this.paneAt(p.y); if (this.cfg.inds.some(i => !isOv(i))) this.toggleMax(P.main ? 'main' : P.inst.id); } });
     el.style.touchAction = 'none';
   },
-  pos(e) { const r = this.tc.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; },
+  pos(e) { const r = this.tc.getBoundingClientRect(), x = e.clientX - r.left; return { x: S.axSide === 'left' ? (x < this.AW ? this.plotW + x : x - this.AW) : x, y: e.clientY - r.top }; },
+  /* 가격 축을 왼쪽에 (트레이딩뷰 '스케일 위치: 왼쪽'): 오른쪽 축 기준으로 그린 뒤 축 띠와 차트 띠의 자리를 바꿉니다. 포인터 좌표는 pos()에서 되돌립니다 */
+  swapAx(cv, g) {
+    const L = S.axSide === 'left'; this.root.classList.toggle('axl', L); if (L) this.root.style.setProperty('--aw', this.AW + 'px'); if (!L || !this.W) return;
+    const W = cv.width, H = cv.height, a = Math.round(this.plotW * W / this.W), t = Chart._swp ||= document.createElement('canvas'); if (t.width !== W || t.height !== H) { t.width = W; t.height = H; }
+    const tg = t.getContext('2d'); tg.clearRect(0, 0, W, H); tg.drawImage(cv, 0, 0); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(t, a, 0, W - a, H, 0, 0, W - a, H); g.drawImage(t, 0, 0, a, H, W - a, 0, a, H); g.restore();
+  },
   zone(x, y) {
     if (y >= this.plotH) return { k: 'taxis' };
     if (x >= this.plotW) return { k: 'paxis', P: this.paneAt(y) };
@@ -1777,7 +1784,7 @@ Object.assign(Chart.prototype, {
   },
   placePlus() {
     if (!this.hv) return; if (!this.plus) { this.plus = h('button', { class: 'b pri', style: { position: 'absolute', zIndex: 5, width: '30px', height: '30px', minWidth: '30px', padding: 0, borderRadius: '15px', display: 'none' }, html: icon('plus', 18), onclick: e => { e.stopPropagation(); const r = this.plus.getBoundingClientRect(); this.ctxMenu(r.left, r.bottom, { x: this.hv.x, y: this.hv.y }); } }); this.root.append(this.plus); }
-    this.plus.style.display = 'flex'; this.plus.style.left = (this.plotW - 36) + 'px'; this.plus.style.top = clamp(this.hv.y - 15, 0, this.plotH - 30) + 'px';
+    this.plus.style.display = 'flex'; this.plus.style.left = (S.axSide === 'left' ? this.AW + 6 : this.plotW - 36) + 'px'; this.plus.style.top = clamp(this.hv.y - 15, 0, this.plotH - 30) + 'px';
   },
   ctxMenu(cx, cy, p) {
     const pr = this.yp(p.y, this.main), pane = this.paneAt(p.y), i = clamp(Math.round(this.ix(p.x)), 1, this.ds.bars.length - 1), ps = fmtP(pr, this.dec);
@@ -3039,7 +3046,7 @@ Object.assign(UI, {
       pCan.append(field('세션 구분선', toggle(!!S.sessBrk, v => { S.sessBrk = v; redraw(); })), field('종목 워터마크', toggle(!!S.wmark, v => { S.wmark = v; redraw(); })));
       pScale.append(field('전일 종가선', toggle(!!S.prevClose, v => { S.prevClose = v; redraw(); })), field('보이는 구간 최고·최저가 표시', toggle(!!S.hlLab, v => { S.hlLab = v; redraw(); })), field('보이는 구간 평균 종가선', toggle(!!S.avgLine, v => { S.avgLine = v; redraw(); })));
       pScale.append(field('오른쪽 여백 (봉)', num(rMargin(), v => { S.rmargin = clamp(Math.round(v), 0, 200); save(); App.charts.forEach(c => { c.ro = rMargin(); c.clampView(); c.invalidate(2); }); }, { min: 0, max: 200, step: 1 })));
-      pScale.append(field('지표 값 라벨', toggle(S.indLab !== false, v => { S.indLab = v; redraw(); })));
+      pScale.append(field('가격 축 위치', seg([['right', '오른쪽'], ['left', '왼쪽']], S.axSide || 'right', v => { S.axSide = v; redraw(); })), field('지표 값 라벨', toggle(S.indLab !== false, v => { S.indLab = v; redraw(); })));
       pScale.append(field('가격 축 반전', toggle(!!(App.chart && App.chart.cfg.inv), v => { if (App.chart && !!App.chart.cfg.inv !== v) App.chart.toggleInv(); })), field('시간대', selBox(TZS.map(([z, l]) => [z, l]), S.tz || 'local', v => { S.tz = v; save(); UI.buildBot(); App.charts.forEach(c => c.invalidate(2)); })));
       pStat.append(field('OHLC 값', toggle(S.legOhlc !== false, v => { S.legOhlc = v; rl(); })), field('거래량 값', toggle(S.legVol !== false, v => { S.legVol = v; rl(); })), field('봉 변동 값', toggle(S.legChg !== false, v => { S.legChg = v; rl(); })), field('지표 인수', toggle(S.legIArg !== false, v => { S.legIArg = v; rl(); })), field('지표 값', toggle(S.legIVal !== false, v => { S.legIVal = v; rl(); })));
     }
