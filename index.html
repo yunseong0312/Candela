@@ -909,6 +909,8 @@ Object.assign(IND, {
 let IND_ORDER = ['sma', 'ema', 'wma', 'hma', 'vwma', 'dema', 'bb', 'kc', 'env', 'vwap', 'ichi', 'st', 'psar', 'dc', 'rsi', 'srsi', 'macd', 'stoch', 'atr', 'cci', 'mom', 'ao', 'obv', 'mfi', 'cmf', 'adx', 'aroon', 'wr', 'roc', 'trix'];
 
 /* ===== 트레이딩뷰 내장 지표 추가 (2차) ===== */
+const PLN = { hist: '히스토그램', macd: 'MACD', sig: '시그널', up: '위', lo: '아래', dn: '아래', ba: '기준', ma: '평균', mid: '중간', k: '%K', d: '%D', rsi: 'RSI', cv: '전환선', bs: '기준선', lag: '후행스팬', a: '선행스팬 A', b: '선행스팬 B', t: '값', g: '시그널', p: '+', m: '−' };
+const plName = x => x.tag || PLN[x.k] || x.k;
 const shiftA = (a, d) => { const r = nanA(a.length + d); for (let i = 0; i < a.length; i++) r[i + d] = a[i]; return r; };
 const barMs = T => { const n = T.length; if (n < 3) return 864e5; const d = []; for (let i = Math.max(1, n - 50); i < n; i++) d.push(T[i] - T[i - 1]); d.sort((a, b) => a - b); return d[d.length >> 1] || 864e5; };
 const PIVT = [[1, '전통'], [2, '피보나치'], [3, '우디'], [4, '카마릴라']];
@@ -2066,6 +2068,7 @@ const IALERT = {
   ma: { name: '이동평균 교차 (단기/장기 EMA)', params: [P('f', '단기', 20), P('s', '장기', 50)], ops: ['up', 'down'], ser: (C, p) => ({ src: ema(arr(C.c), p.f), tgt: ema(arr(C.c), p.s) }) },
   pma: { name: '가격 / EMA 교차', params: [P('len', '기간', 200)], ops: ['up', 'down'], ser: (C, p) => ({ src: arr(C.c), tgt: ema(arr(C.c), p.len) }) },
   bbu: { name: '볼린저 상단 돌파', params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], ops: ['up'], ser: (C, p) => ({ src: arr(C.c), tgt: IND.bb.calc(C, p).up }) },
+  gen: { name: '차트 지표 값 (아무 지표)', params: [], ops: ['up', 'down', 'cross', 'gt', 'lt'], ser: (C, p) => { const d = IND[p.key]; if (!d) return { src: [], tgt: NaN }; const ip = p.ip || {}, o = d.calc(srcX(C, ip), ip), n = C.c.length; return { src: o[p.pk] || [], tgt: p.tk === '__v' ? +p.v : p.tk === '__c' ? arr(C.c) : (o[p.tk] || []) }; } },
   bbl: { name: '볼린저 하단 이탈', params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], ops: ['down'], ser: (C, p) => ({ src: arr(C.c), tgt: IND.bb.calc(C, p).lo }) }
 };
 const AudioCtx = window.AudioContext || window.webkitAudioContext; let actx = null;
@@ -2124,6 +2127,8 @@ const Alerts = {
   desc(a) {
     if (a.kind === 'price') return `가격 ${fmtP(a.val, a.val < 1 ? 6 : a.val < 100 ? 3 : 2)} ${OPS[a.op]}`;
     if (a.kind === 'draw') return `드로잉 선 ${OPS[a.op]}`;
+    if (a.ind.t === 'gen') { const g = a.ind.p || {}, d = IND[g.key]; if (!d) return '지표'; const pl = d.plots.find(x => x.k === g.pk), pn = pl ? plName(pl) : g.pk, tq = d.plots.find(x => x.k === g.tk), tn = g.tk === '__v' ? String(g.v) : g.tk === '__c' ? '종가' : tq ? plName(tq) : g.tk;
+      return `${indLabel({ key: g.key, params: g.ip || {} })} ${pn} ${OPS[a.op]} ${tn} · ${IVLAB[a.iv] || ''}`; }
     const sp = IALERT[a.ind.t]; return `${sp ? sp.name : '지표'} ${sp && sp.params.length ? '(' + sp.params.map(q => a.ind.p[q.k]).join(',') + ') ' : ''}${OPS[a.op]} · ${IVLAB[a.iv] || ''}`;
   },
   expire() { let ch = false; const n = Date.now(); S.alerts.forEach(a => { if (a.on && a.exp && n > a.exp) { a.on = false; ch = true; } }); if (ch) { save(); this.sync(); } },
@@ -2664,7 +2669,8 @@ Object.assign(UI, {
     const d = IND[inst.key], body = h('div'), upd = () => { c.res.delete(inst.id); c.buildLegends(); c.invalidate(2); save(); };
     if (SRC_OK.has(inst.key)) body.append(field('소스', selBox(SRCS, inst.params.src || 'close', v => { inst.params.src = v; upd(); })));
     d.params.forEach(q => body.append(field(q.l, q.o ? selBox(q.o, inst.params[q.k], v => { inst.params[q.k] = +v; upd(); }) : num(inst.params[q.k], v => { inst.params[q.k] = v; upd(); }, { min: q.min, max: q.max, step: q.step }))));
-    const pl = indPlots(inst).filter(p => p.k && p.t !== 'fill' && p.t !== 'cloud'); if (pl.length) body.append(h('div', { class: 'sech' }, '색상')); pl.forEach(p => body.append(field(p.tag || p.k, color(p.c, v => { inst.colors[p.pk] = v; upd(); }))));
+    const pl = indPlots(inst).filter(p => p.k && p.t !== 'fill' && p.t !== 'cloud'); if (pl.length) body.append(h('div', { class: 'sech' }, '알림'), field('', h('button', { class: 'b bd', onclick: () => { const d0 = IND[inst.key]; this.alertDlg(null, { chart: c, ind: { t: 'gen', p: { key: inst.key, ip: deep(inst.params), pk: pl[0].k, tk: '__v', v: d0.levels ? d0.levels[d0.levels.length - 1] : +(c.getInd(inst)[pl[0].k] || [])[c.N - 1] || 0 } } }); } }, '이 지표로 알림 만들기')));
+    if (pl.length) body.append(h('div', { class: 'sech' }, '색상')); pl.forEach(p => body.append(field(plName(p), color(p.c, v => { inst.colors[p.pk] = v; upd(); }))));
     if (indMtfOk(inst.key)) { body.append(field('타임프레임', selBox([['', '차트와 같음'], ...ivList().filter(k => ivMsOf(k) > c.ms).map(k => [k, IVLAB[k]])], inst.tf || '', v => { inst.tf = v || undefined; c.clearMtf(inst.id); upd(); })), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-4px 0 8px' } }, '차트보다 큰 봉으로 계산해 겹쳐 그립니다 (예: 1시간 차트에 4시간 RSI).'), field('봉 마감 기다리기', toggle(inst.tfWait !== false, v => { inst.tfWait = v; upd(); }))); }
     body.append(field('표시', toggle(inst.vis !== false, v => { inst.vis = v; upd(); })));
     dialog({ title: d.name + ' 설정', body, buttons: [{ label: '삭제', cls: 'dg bd', act: () => { c.removeInd(inst.id); } }, { label: '확인', cls: 'pri' }] });
@@ -2722,12 +2728,22 @@ Object.assign(UI, {
     const c = opt.chart || App.chart, last = c.ds && c.ds.bars.length ? c.ds.bars[c.ds.bars.length - 1].c : 0;
     const m = a ? deep({ ...a, st: undefined, _pv: undefined }) : { kind: 'price', op: 'up', val: +(opt.price || last).toPrecision(8), iv: c.cfg.iv, freq: 'once', exp: null, msg: '', p: c.cfg.p, s: c.cfg.s, did: null, ind: { t: 'rsi', p: { len: 14, level: 70 } } };
     if (!m.ind) m.ind = { t: 'rsi', p: { len: 14, level: 70 } };
+    if (!a && opt.ind) { m.kind = 'ind'; m.ind = deep(opt.ind); m.op = 'up'; }
     const body = h('div'), sec = h('div'); const symB = h('button', { class: 'b bd', onclick: () => { this.symbolDlg(x => { m.p = x.p; m.s = x.s; symB.textContent = symTitle(m.p, m.s); render(); }); } }, symTitle(m.p, m.s));
     const sel = (opts, cur, fn) => { const s = h('select', { onchange: () => fn(s.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(cur) }, l))); return s; };
     const render = () => {
       sec.innerHTML = '';
       if (m.kind === 'price') { if (!['up', 'down', 'cross'].includes(m.op)) m.op = 'up'; sec.append(field('조건', sel([['up', '가격이 위로 돌파'], ['down', '가격이 아래로 돌파'], ['cross', '가격이 교차']], m.op, v => { m.op = v; })), field('가격', num(m.val, v => { m.val = v; }), h('button', { class: 'b bd', onclick: () => { m.val = last; render(); } }, '현재가'))); }
       else if (m.kind === 'draw') { const L = DrawStore.get(keyOf(m.p, m.s)).list.filter(d => ['hline', 'hray', 'trend', 'ray', 'ext', 'info'].includes(d.type)); if (!L.length) sec.append(h('div', { class: 'empty' }, '이 종목에 추세선·수평선 같은 선 드로잉이 없습니다. 먼저 선을 그려 주세요.')); else { if (!L.find(d => d.id === m.did)) m.did = L[0].id; if (!['up', 'down', 'cross'].includes(m.op)) m.op = 'cross'; sec.append(field('드로잉', sel(L.map((d, k) => [d.id, `${DT[d.type].name} #${k + 1}`]), m.did, v => { m.did = v; })), field('조건', sel([['up', '가격이 위로 돌파'], ['down', '가격이 아래로 돌파'], ['cross', '가격이 교차']], m.op, v => { m.op = v; }))); } }
+      else if (m.ind.t === 'gen') { const g = m.ind.p ||= {}; if (!IND[g.key]) g.key = 'rsi'; const d = IND[g.key]; g.ip ||= {}; d.params.forEach(q => { if (g.ip[q.k] == null) g.ip[q.k] = q.d; }); const pls = d.plots.filter(x => x.k && x.t !== 'fill' && x.t !== 'cloud'); if (!pls.find(x => x.k === g.pk)) g.pk = pls[0] && pls[0].k; g.tk ||= '__v'; if (g.v == null) g.v = d.levels ? d.levels[d.levels.length - 1] : 0; if (!IALERT.gen.ops.includes(m.op)) m.op = 'up';
+        const vf = field('값', num(g.v, v => { g.v = v; }, { step: 'any' })); vf.style.display = g.tk === '__v' ? '' : 'none';
+        sec.append(field('알림 종류', sel(Object.entries(IALERT).map(([k, v]) => [k, v.name]), m.ind.t, v => { m.ind.t = v; m.ind.p = {}; (IALERT[v].params || []).forEach(q => m.ind.p[q.k] = q.d); render(); })),
+          field('지표', sel(IND_ORDER.map(k => [k, IND[k].name + ' (' + IND[k].s + ')']), g.key, v => { g.key = v; g.ip = {}; g.pk = null; g.tk = '__v'; g.v = null; render(); })),
+          ...d.params.map(q => field(q.l, q.o ? sel(q.o, g.ip[q.k], v => { g.ip[q.k] = +v; }) : num(g.ip[q.k], v => { g.ip[q.k] = v; }, { min: q.min, max: q.max, step: q.step }))),
+          field('선', sel(pls.map(x => [x.k, plName(x)]), g.pk, v => { g.pk = v; })),
+          field('조건', sel(IALERT.gen.ops.map(o => [o, OPS[o]]), m.op, v => { m.op = v; })),
+          field('비교 대상', sel([['__v', '값'], ['__c', '종가'], ...pls.filter(x => x.k !== g.pk).map(x => [x.k, '선: ' + plName(x)])], g.tk, v => { g.tk = v; vf.style.display = v === '__v' ? '' : 'none'; })), vf,
+          field('봉 단위', sel(ivList().filter(k => ivP(k).u !== 's').map(k => [k, IVLAB[k]]), m.iv, v => { m.iv = v; }))); }
       else { const sp = IALERT[m.ind.t]; if (!sp.ops.includes(m.op)) m.op = sp.ops[0]; sec.append(field('지표', sel(Object.entries(IALERT).map(([k, v]) => [k, v.name]), m.ind.t, v => { m.ind.t = v; m.ind.p = {}; IALERT[v].params.forEach(q => m.ind.p[q.k] = q.d); render(); })), ...sp.params.map(q => field(q.l, num(m.ind.p[q.k] != null ? m.ind.p[q.k] : q.d, v => { m.ind.p[q.k] = v; }, { min: q.min, max: q.max, step: q.step }))), field('조건', sel(sp.ops.map(o => [o, OPS[o]]), m.op, v => { m.op = v; })), field('봉 단위', sel(ivList().filter(k => ivP(k).u !== 's').map(k => [k, IVLAB[k]]), m.iv, v => { m.iv = v; }))); sp.params.forEach(q => { if (m.ind.p[q.k] == null) m.ind.p[q.k] = q.d; }); }
     };
     body.append(field('종목', symB), field('종류', sel([['price', '가격'], ['draw', '드로잉 선'], ['ind', '지표 조건']], m.kind, v => { m.kind = v; render(); })), sec,
