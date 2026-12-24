@@ -1225,6 +1225,24 @@ Object.assign(Chart.prototype, {
     const g = this.gt, W = this.W, H = this.H, dpr = this.dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.font = FONT; g.textBaseline = 'middle';
     this.updLegends();
     const N = this.N; if (!N || !this.panes.length || !this.iR && this.iR !== 0) return; const M = this.main, pw = this.plotW;
+    // 지표 마지막 값 라벨 (트레이딩뷰처럼 가격 축에 색 라벨)
+    if (S.indLab !== false) for (const P of this.panes) {
+      const list = P.main ? this.cfg.inds.filter(i => IND[i.key].ov && i.vis !== false) : (P.inst && P.inst.vis !== false ? [P.inst] : []), labs = [];
+      for (const inst of list) {
+        let out; try { out = this.getInd(inst); } catch (e) { continue; }
+        for (const pl of indPlots(inst)) {
+          if (!pl.k || pl.t === 'fill' || pl.t === 'cloud' || pl.off) continue; const A = out[pl.k]; if (!A) continue;
+          let k = Math.min(N - 1, A.length - 1); while (k > 0 && A[k] !== A[k]) k--; const v = A[k]; if (v !== v) continue;
+          const y = P.main ? this.py(v) : this.py(v, P); if (y < P.top + 2 || y > P.top + P.h - 2) continue;
+          const col = pl.t === 'hist' ? (v >= 0 ? pl.c : (pl.c2 || pl.c)) : pl.c;
+          labs.push({ y: y - 8, col, t: P.main ? (this.cfg.pct ? fmtPct((v / this.pbase - 1) * 100) : fmtP(v, this.dec)) : Math.abs(v) >= 1e4 ? fmtV(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 2) });
+        }
+      }
+      /* 겹치는 라벨은 아래로 밀어 냅니다 */
+      labs.sort((a, b) => a.y - b.y); for (let i = 1; i < labs.length; i++) if (labs[i].y < labs[i - 1].y + 16) labs[i].y = labs[i - 1].y + 16;
+      const over = labs.length ? labs[labs.length - 1].y - (P.top + P.h - 16) : 0; if (over > 0) labs.forEach(l => l.y -= over);
+      g.textAlign = 'left'; for (const l of labs) { const yy = Math.round(Math.max(P.top, l.y)); g.fillStyle = l.col; g.fillRect(pw, yy, this.AW, 16); g.fillStyle = lum(l.col) > 160 ? '#111' : '#fff'; g.fillText(l.t, pw + 6, yy + 8); }
+    }
     // 현재가선
     if (S.lastLine) {
       const lb = this.ds.bars[N - 1], y = this.py(lb.c); const col = lb.c >= lb.o ? TH.up : TH.dn;
@@ -2393,6 +2411,7 @@ Object.assign(UI, {
       kids.forEach(k => { const lb = k.querySelector('label'); (where[lb ? lb.textContent : ''] || pSym).append(k); });
       const rl = () => { save(); App.charts.forEach(c => { c.buildLegends(); c.invalidate(2); }); };
       pCan.append(field('세션 구분선', toggle(!!S.sessBrk, v => { S.sessBrk = v; redraw(); })));
+      pScale.append(field('지표 값 라벨', toggle(S.indLab !== false, v => { S.indLab = v; redraw(); })));
       pScale.append(field('가격 축 반전', toggle(!!(App.chart && App.chart.cfg.inv), v => { if (App.chart && !!App.chart.cfg.inv !== v) App.chart.toggleInv(); })), field('시간대', selBox(TZS.map(([z, l]) => [z, l]), S.tz || 'local', v => { S.tz = v; save(); UI.buildBot(); App.charts.forEach(c => c.invalidate(2)); })));
       pStat.append(field('OHLC 값', toggle(S.legOhlc !== false, v => { S.legOhlc = v; rl(); })), field('거래량 값', toggle(S.legVol !== false, v => { S.legVol = v; rl(); })));
     }
