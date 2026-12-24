@@ -1036,8 +1036,8 @@ class Chart {
     root.classList.add('chart');
     this.cv = h('canvas'); this.tc = h('canvas'); this.g = this.cv.getContext('2d'); this.gt = this.tc.getContext('2d');
     this.legs = h('div'); this.badge = h('div', { class: 'badge' });
-    this.bPct = h('button', { title: '퍼센트 스케일', onclick: () => { this.cfg.pct = !this.cfg.pct; if (this.cfg.pct) this.cfg.log = false; this.resetScale(); save(); this.syncBtns(); } }, '%');
-    this.bLog = h('button', { title: '로그 스케일', onclick: () => { this.cfg.log = !this.cfg.log; if (this.cfg.log) this.cfg.pct = false; this.resetScale(); save(); this.syncBtns(); } }, 'log');
+    this.bPct = h('button', { title: '퍼센트 스케일', onclick: () => { this.cfg.pct = !this.cfg.pct; this.cfg.idx = false; if (this.cfg.pct) this.cfg.log = false; this.resetScale(); save(); this.syncBtns(); } }, '%');
+    this.bLog = h('button', { title: '로그 스케일', onclick: () => { this.cfg.log = !this.cfg.log; if (this.cfg.log) { this.cfg.pct = false; this.cfg.idx = false; } this.resetScale(); save(); this.syncBtns(); } }, 'log');
     this.bAuto = h('button', { title: '자동 스케일', onclick: () => { this.resetScale(); this.syncBtns(); } }, '자동');
     this.cb = h('div', { class: 'cbtns' }, this.bPct, this.bLog, this.bAuto);
     this.jump = h('button', { class: 'jump', title: '최신 봉으로', onclick: () => { this.ro = rMargin(); this.invalidate(); this.viewChanged(); }, html: icon('jump', 16) });
@@ -1120,6 +1120,7 @@ class Chart {
     if (i <= 0) return C[0] + i * this.ms;
     const lo = Math.floor(i); return C[lo] + (i - lo) * (C[lo + 1] - C[lo]);
   }
+  pctTxt(v) { return this.cfg.idx ? (v + 100).toFixed(2) : fmtPct(v); }
   tf(p) { return this.cfg.pct ? (p / this.pbase - 1) * 100 : this.cfg.log ? Math.log(p) : p; }
   itf(v) { return this.cfg.pct ? this.pbase * (1 + v / 100) : this.cfg.log ? Math.exp(v) : v; }
   py(p, pane = this.main) { const m = pane === this.main, v = m ? this.tf(p) : p; return pane.top + (m && this.cfg.inv ? v - pane.vmin : pane.vmax - v) / (pane.vmax - pane.vmin) * pane.h; }
@@ -1223,7 +1224,7 @@ class Chart {
     out.step = st; return out;
   }
   fmtAxis(P, v, st) {
-    if (P.main) { if (this.cfg.pct) return v.toFixed(Math.abs(st || 1) < 1 ? 2 : 1) + '%'; return fmtP(this.cfg.pct ? v : (this.cfg.log ? v : this.itf(v)), this.dec); }
+    if (P.main) { if (this.cfg.pct) return this.cfg.idx ? (v + 100).toFixed(Math.abs(st || 1) < 1 ? 2 : 1) : v.toFixed(Math.abs(st || 1) < 1 ? 2 : 1) + '%'; return fmtP(this.cfg.pct ? v : (this.cfg.log ? v : this.itf(v)), this.dec); }
     const a = Math.abs(v); if (a >= 1e6) return fmtV(v); const d = st >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(st || 1))); return v.toFixed(Math.max(0, d));
   }
   timeTicks() {
@@ -1442,7 +1443,7 @@ Object.assign(Chart.prototype, {
           let k = Math.min(N - 1, A.length - 1); while (k > 0 && A[k] !== A[k]) k--; const v = A[k]; if (v !== v) continue;
           const y = P.main ? this.py(v) : this.py(v, P); if (y < P.top + 2 || y > P.top + P.h - 2) continue;
           const col = pl.t === 'hist' ? (v >= 0 ? pl.c : (pl.c2 || pl.c)) : pl.c;
-          labs.push({ y: y - 8, col, t: P.main ? (this.cfg.pct ? fmtPct((v / this.pbase - 1) * 100) : fmtP(v, this.dec)) : Math.abs(v) >= 1e4 ? fmtV(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 2) });
+          labs.push({ y: y - 8, col, t: P.main ? (this.cfg.pct ? this.pctTxt((v / this.pbase - 1) * 100) : fmtP(v, this.dec)) : Math.abs(v) >= 1e4 ? fmtV(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 2) });
         }
       }
       /* 겹치는 라벨은 아래로 밀어 냅니다 */
@@ -1464,7 +1465,7 @@ Object.assign(Chart.prototype, {
         let cd = ''; if (S.countdown && !this.rp && !bk && this.ds.status === 'ok') { const rem = lb.t + this.ms - Date.now(); if (rem > 0 && this.ms < 2592e6) { const s = Math.floor(rem / 1000), d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; cd = d ? `${d}일 ${hh}시간` : hh ? `${pad(hh)}:${pad(m)}:${pad(ss)}` : `${pad(m)}:${pad(ss)}`; } }
         const bh = cd ? 34 : 18, yy = clamp(y - 9, M.top, M.top + M.h - bh);
         g.fillStyle = col; g.fillRect(pw, yy, this.AW, bh); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '600 ' + FONT;
-        g.fillText(this.cfg.pct ? fmtPct((lb.c / this.pbase - 1) * 100) : fmtP(lb.c, this.dec), pw + 6, yy + 9); if (cd) { g.font = FONT; g.globalAlpha = .9; g.fillText(cd, pw + 6, yy + 25); g.globalAlpha = 1; } g.font = FONT;
+        g.fillText(this.cfg.pct ? this.pctTxt((lb.c / this.pbase - 1) * 100) : fmtP(lb.c, this.dec), pw + 6, yy + 9); if (cd) { g.font = FONT; g.globalAlpha = .9; g.fillText(cd, pw + 6, yy + 25); g.globalAlpha = 1; } g.font = FONT;
       }
     }
     if (!mm) { this.dl.drawTop(g);
@@ -1486,7 +1487,7 @@ Object.assign(Chart.prototype, {
     if (st === 'cross') { g.strokeStyle = TH.xh; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, this.plotH); g.moveTo(0, Math.round(hv.y) + .5); g.lineTo(pw, Math.round(hv.y) + .5); g.stroke(); g.setLineDash([]); }
     else if (st === 'dot') { g.fillStyle = TH.xh; g.beginPath(); g.arc(cx, hv.y, 3, 0, 7); g.fill(); }
     const v = this.yp(hv.y, P); let txt;
-    if (P.main) txt = this.cfg.pct ? fmtPct(v - 0 < 0 ? this.tf(v) : this.tf(v)) : fmtP(v, this.dec); else txt = this.fmtAxis(P, v, (P.vmax - P.vmin) / 50);
+    if (P.main) txt = this.cfg.pct ? this.pctTxt(this.tf(v)) : fmtP(v, this.dec); else txt = this.fmtAxis(P, v, (P.vmax - P.vmin) / 50);
     this.axisLabel(g, txt, 0, hv.y, false);
     const t = this.i2t(i); this.axisLabel(g, fmtDT(t, this.cfg.iv), cx, this.plotH + this.TH / 2 + 1, true);
     if (S.sync.xh && this.lastEmit !== i) { this.lastEmit = i; Bus.emit('xh', { from: this.id, t }); }
@@ -1662,12 +1663,12 @@ Object.assign(Chart.prototype, {
   },
   ctxMenu(cx, cy, p) {
     const pr = this.yp(p.y, this.main), pane = this.paneAt(p.y), i = clamp(Math.round(this.ix(p.x)), 1, this.ds.bars.length - 1), ps = fmtP(pr, this.dec);
-    const cf = this.cfg, scale = (k, v) => { cf.pct = k === 'pct' && v; cf.log = k === 'log' && v; this.resetScale(); save(); this.syncBtns(); };
+    const cf = this.cfg, scale = (k, v) => { cf.pct = (k === 'pct' || k === 'idx') && v; cf.idx = k === 'idx' && v; cf.log = k === 'log' && v; this.resetScale(); save(); this.syncBtns(); };
     /* 가격 축을 우클릭하면 트레이딩뷰처럼 스케일 메뉴 */
     if (p.x >= this.plotW && pane.main) return popMenu({ x: cx, y: cy }, [
       { label: '자동 (화면에 맞춤)', icon: 'refresh', on: !this.mr, act: () => this.resetScale() },
       { sep: 1 },
-      { label: '일반', on: !cf.pct && !cf.log, act: () => scale('', false) }, { label: '퍼센트', on: !!cf.pct, act: () => scale('pct', true) }, { label: '로그', on: !!cf.log, act: () => scale('log', true) },
+      { label: '일반', on: !cf.pct && !cf.log, act: () => scale('', false) }, { label: '퍼센트', on: !!cf.pct && !cf.idx, act: () => scale('pct', true) }, { label: '100 기준 지수', on: !!cf.idx && !!cf.pct, act: () => scale('idx', true) }, { label: '로그', on: !!cf.log, act: () => scale('log', true) },
       { sep: 1 },
       { label: (cf.inv ? '✓ ' : '') + '가격 축 반전', key: 'Alt+I', act: () => this.toggleInv() }
     ], { minWidth: 210 });
@@ -2036,7 +2037,7 @@ class DrawLayer {
     const c = this.c; if (!c.N) return; const M = c.main;
     if (!S.hideAll) for (const d of this.list) {
       const T = DT[d.type]; if (!T || !T.axis || !this.vis(d)) continue; const y = c.py(d.pts[0].p); if (y < M.top + 4 || y > M.top + M.h - 4) continue;
-      g.fillStyle = d.st.c; g.fillRect(c.plotW, y - 9, c.AW, 18); g.fillStyle = lum(d.st.c) > 150 ? '#111' : '#fff'; g.font = '600 ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(c.cfg.pct ? fmtPct((d.pts[0].p / c.pbase - 1) * 100) : fmtP(d.pts[0].p, c.dec), c.plotW + 6, y);
+      g.fillStyle = d.st.c; g.fillRect(c.plotW, y - 9, c.AW, 18); g.fillStyle = lum(d.st.c) > 150 ? '#111' : '#fff'; g.font = '600 ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(c.cfg.pct ? c.pctTxt((d.pts[0].p / c.pbase - 1) * 100) : fmtP(d.pts[0].p, c.dec), c.plotW + 6, y);
     }
     const sels = [this.cur(), this.cre && this.cre.d].filter(Boolean);
     for (const d of sels) { if (!this.vis(d)) continue; const r = d === this.cur() && !(this.cre) ? 1 : 1; for (const hd of (this.cre && d === this.cre.d ? this.px(d).map(p => ({ x: p.x, y: p.y })) : this.handles(d))) { g.beginPath(); g.arc(hd.x, hd.y, App.tool || d.lock ? 4 : 5.5, 0, 7); g.fillStyle = TH.bg; g.fill(); g.lineWidth = 2; g.strokeStyle = d.lock ? TH.mut : TH.acc; g.stroke(); } }
