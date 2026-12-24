@@ -201,10 +201,23 @@ function fmtV(v) {
 const fmtPct = (v, d = 2) => (v == null || !isFinite(v)) ? '—' : (v > 0 ? '+' : '') + v.toFixed(d) + '%';
 const pad = n => String(n).padStart(2, '0');
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+/* 시간대 (트레이딩뷰 하단 바의 시간대 선택과 같음). 차트·축·십자선 시각을 이 기준으로 표시합니다 */
+const TZS = [['local', '브라우저 시간'], ['UTC', 'UTC (거래소)'], ['Asia/Seoul', '서울'], ['Asia/Tokyo', '도쿄'], ['Asia/Shanghai', '상하이'], ['Asia/Hong_Kong', '홍콩'], ['Asia/Singapore', '싱가포르'], ['Asia/Kolkata', '콜카타'], ['Asia/Dubai', '두바이'], ['Europe/London', '런던'], ['Europe/Berlin', '베를린'], ['America/New_York', '뉴욕'], ['America/Chicago', '시카고'], ['America/Los_Angeles', '로스앤젤레스'], ['Australia/Sydney', '시드니']];
+const _tzc = new Map(), _tzf = {}; let _tzk = '';
+function tzOff(t) {
+  let z = 'local'; try { z = S.tz || 'local'; } catch (e) { } if (z === 'local') return -new Date(t).getTimezoneOffset() * 6e4; if (z === 'UTC') return 0;
+  if (_tzk !== z) { _tzc.clear(); _tzk = z; } const hk = Math.floor(t / 36e5); let o = _tzc.get(hk); if (o != null) return o;
+  try { const f = _tzf[z] ||= new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }); const P = {}; for (const x of f.formatToParts(hk * 36e5)) P[x.type] = +x.value; o = Date.UTC(P.year, P.month - 1, P.day, P.hour % 24, P.minute) - hk * 36e5; } catch (e) { o = -new Date(t).getTimezoneOffset() * 6e4; }
+  if (_tzc.size > 20000) _tzc.clear(); _tzc.set(hk, o); return o;
+}
+/* 선택한 시간대의 시각을 담은 Date. 값은 getUTC* 로 읽습니다 */
+const tzD = t => new Date(t + tzOff(t));
+const tzName = () => { const o = tzOff(Date.now()) / 36e5, a = Math.abs(o), hh = Math.floor(a), mm = Math.round((a - hh) * 60); return 'UTC' + (o >= 0 ? '+' : '−') + hh + (mm ? ':' + pad(mm) : ''); };
 function fmtDT(ms, iv) {
-  const d = new Date(ms);
-  const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} (${DOW[d.getDay()]})`;
-  return (IVMS[iv] || 0) >= 864e5 ? day : `${day} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const d = tzD(ms);
+  const day = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} (${DOW[d.getUTCDay()]})`;
+  const ivm = IVMS[iv] || 0;
+  return ivm >= 864e5 ? day : `${day} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}` + (ivm < 6e4 ? ':' + pad(d.getUTCSeconds()) : '');
 }
 function fmtDur(ms) {
   const s = Math.max(0, Math.round(ms / 1000)), d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
@@ -378,6 +391,7 @@ function dialog({ title, body, buttons = [], wide, onClose, cls }) {
 function field(label, ...ctrl) { return h('div', { class: 'fr' }, h('label', null, label), h('div', { class: 'v' }, ctrl)); }
 function toggle(on, fn) { const b = h('button', { class: 'sw2' + (on ? ' on' : ''), role: 'switch', 'aria-checked': !!on }); b.onclick = () => { on = !on; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); fn(on); }; return b; }
 function seg(opts, cur, fn) { const w = h('div', { class: 'seg' }); opts.forEach(([v, l]) => { const b = h('button', { class: v === cur ? 'on' : '', onclick: () => { $$('button', w).forEach(x => x.classList.remove('on')); b.classList.add('on'); fn(v); } }, l); w.append(b); }); return w; }
+function selBox(opts, cur, fn) { const x = h('select', { onchange: () => fn(x.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(cur) }, l))); return x; }
 function num(v, fn, o = {}) { const i = h('input', { type: 'number', value: v, step: o.step || 'any', min: o.min, max: o.max }); i.onchange = () => { let x = parseFloat(i.value); if (!isFinite(x)) x = v; if (o.min != null) x = Math.max(o.min, x); if (o.max != null) x = Math.min(o.max, x); i.value = x; fn(x); }; return i; }
 function color(v, fn) { const i = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(v) ? v : '#ffffff' }); i.oninput = () => fn(i.value); return i; }
 function copyText(t) { try { navigator.clipboard.writeText(t).then(() => toast('복사했습니다', 'ok', 1800), () => toast('복사하지 못했습니다. 직접 선택해 복사해 주세요', 'bad')); } catch (e) { toast('복사하지 못했습니다. 직접 선택해 복사해 주세요', 'bad'); } }
@@ -911,8 +925,8 @@ class Chart {
   }
   tf(p) { return this.cfg.pct ? (p / this.pbase - 1) * 100 : this.cfg.log ? Math.log(p) : p; }
   itf(v) { return this.cfg.pct ? this.pbase * (1 + v / 100) : this.cfg.log ? Math.exp(v) : v; }
-  py(p, pane = this.main) { return pane.top + (pane.vmax - (pane === this.main ? this.tf(p) : p)) / (pane.vmax - pane.vmin) * pane.h; }
-  yp(y, pane = this.main) { const v = pane.vmax - (y - pane.top) / pane.h * (pane.vmax - pane.vmin); return pane === this.main ? this.itf(v) : v; }
+  py(p, pane = this.main) { const m = pane === this.main, v = m ? this.tf(p) : p; return pane.top + (m && this.cfg.inv ? v - pane.vmin : pane.vmax - v) / (pane.vmax - pane.vmin) * pane.h; }
+  yp(y, pane = this.main) { const m = pane === this.main, f = (y - pane.top) / pane.h * (pane.vmax - pane.vmin), v = m && this.cfg.inv ? pane.vmin + f : pane.vmax - f; return m ? this.itf(v) : v; }
   paneAt(y) { for (const p of this.panes) if (y >= p.top && y < p.top + p.h) return p; return this.panes[this.panes.length - 1]; }
 
   /* ---- 패널 구성 ---- */
@@ -994,12 +1008,12 @@ class Chart {
     const x0 = this.ix(0), x1 = this.ix(this.plotW), out = [], ms = this.ms;
     let pd = null;
     for (let i = Math.floor(x0) - 1; i <= Math.ceil(x1) + 1; i++) {
-      const d = new Date(this.i2t(i)); if (!pd) { pd = d; continue; }
+      const d = tzD(this.i2t(i)); if (!pd) { pd = d; continue; }
       let w = 0, lab;
-      if (d.getFullYear() !== pd.getFullYear()) { w = 70; lab = String(d.getFullYear()); }
-      else if (d.getMonth() !== pd.getMonth()) { w = 60; lab = (d.getMonth() + 1) + '월'; }
-      else if (d.getDate() !== pd.getDate()) { w = 50; lab = String(d.getDate()); }
-      else if (ms < 864e5) { const hr = d.getHours(), mi = d.getMinutes(); if (hr !== pd.getHours()) { w = 30 + (hr % 12 === 0 ? 6 : hr % 6 === 0 ? 4 : hr % 3 === 0 ? 2 : 0); } else { w = 10 + (mi % 30 === 0 ? 6 : mi % 15 === 0 ? 4 : mi % 10 === 0 ? 3 : mi % 5 === 0 ? 2 : 0); if (mi === pd.getMinutes()) w = 0; } lab = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+      if (d.getUTCFullYear() !== pd.getUTCFullYear()) { w = 70; lab = String(d.getUTCFullYear()); }
+      else if (d.getUTCMonth() !== pd.getUTCMonth()) { w = 60; lab = (d.getUTCMonth() + 1) + '월'; }
+      else if (d.getUTCDate() !== pd.getUTCDate()) { w = 50; lab = String(d.getUTCDate()); }
+      else if (ms < 864e5) { const hr = d.getUTCHours(), mi = d.getUTCMinutes(), se = d.getUTCSeconds(); if (hr !== pd.getUTCHours()) { w = 30 + (hr % 12 === 0 ? 6 : hr % 6 === 0 ? 4 : hr % 3 === 0 ? 2 : 0); } else if (mi !== pd.getUTCMinutes()) { w = 10 + (mi % 30 === 0 ? 6 : mi % 15 === 0 ? 4 : mi % 10 === 0 ? 3 : mi % 5 === 0 ? 2 : 0); } else if (ms < 6e4) { w = 2 + (se % 30 === 0 ? 4 : se % 15 === 0 ? 3 : se % 5 === 0 ? 1 : 0); } lab = pad(hr) + ':' + pad(mi) + (ms < 6e4 && w < 10 ? ':' + pad(se) : ''); }
       if (w) out.push({ i, w, lab, x: this.xi(i) }); pd = d;
     }
     out.sort((a, b) => b.w - a.w || a.x - b.x); const acc = [];
@@ -1010,7 +1024,7 @@ class Chart {
 
 /* ===== 차트 렌더링 ===== */
 Object.assign(Chart.prototype, {
-  Yf(P) { const k = P.h / (P.vmax - P.vmin), top = P.top, vmax = P.vmax; if (P.main) { const pct = this.cfg.pct, lg = this.cfg.log, b = this.pbase; return p => top + (vmax - (pct ? (p / b - 1) * 100 : lg ? Math.log(p) : p)) * k; } return v => top + (vmax - v) * k; },
+  Yf(P) { const k = P.h / (P.vmax - P.vmin), top = P.top, vmax = P.vmax, vmin = P.vmin; if (P.main) { const pct = this.cfg.pct, lg = this.cfg.log, b = this.pbase, f = p => pct ? (p / b - 1) * 100 : lg ? Math.log(p) : p; return this.cfg.inv ? p => top + (f(p) - vmin) * k : p => top + (vmax - f(p)) * k; } return v => top + (vmax - v) * k; },
   draw() {
     const g = this.g, W = this.W, H = this.H, dpr = this.dpr;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = TH.bg; g.fillRect(0, 0, W, H); g.font = FONT; g.textBaseline = 'middle';
@@ -1030,6 +1044,12 @@ Object.assign(Chart.prototype, {
       this.panes.forEach((P, k) => ptk[k].forEach(t => { const y = Math.round(t.y) + .5; g.moveTo(0, y); g.lineTo(pw, y); }));
       ttk.forEach(t => { const x = Math.round(t.x) + .5; g.moveTo(x, 0); g.lineTo(x, this.plotH); });
       g.stroke();
+    }
+    // 세션(하루) 구분선: 하루보다 짧은 봉에서 날짜가 바뀌는 곳
+    if (S.sessBrk && this.ms < 864e5) {
+      g.save(); g.strokeStyle = TH.dark ? 'rgba(120,140,180,.45)' : 'rgba(60,80,120,.35)'; g.setLineDash([5, 4]); g.lineWidth = 1; g.beginPath();
+      let pd = null; for (let i = Math.max(0, this.iL - 1); i <= Math.min(N - 1, this.iR + 1); i++) { const dd = tzD(this.bars[i].t).getUTCDate(); if (pd != null && dd !== pd) { const x = Math.round(this.xi(i) - this.bs / 2) + .5; g.moveTo(x, 0); g.lineTo(x, this.plotH); } pd = dd; }
+      g.stroke(); g.restore();
     }
     // 패널 내용
     this.panes.forEach(P => {
@@ -1235,7 +1255,7 @@ Object.assign(Chart.prototype, {
     const run = () => {
       const ds = this.ds; if (!ds || ds.status !== 'ok' || !this.N) return;
       const B = ds.bars, last = B[B.length - 1].t;
-      const from = f.all ? -Infinity : f.ytd ? new Date(new Date(last).getFullYear(), 0, 1).getTime() : last - f.ms;
+      const from = f.all ? -Infinity : f.ytd ? (y => y - tzOff(y))(Date.UTC(tzD(last).getUTCFullYear(), 0, 1)) : last - f.ms;
       if (B[0].t > from && !ds.noMore && tries++ < 8) { ds.more().then(() => setTimeout(run, 120)); return; }
       const i0 = Math.max(0, Math.round(this.t2i(Math.max(from, B[0].t)))), n = Math.max(2, this.N - i0);
       this.bs = clamp(this.plotW / (n + 5), 0.2, 80); this.ro = 4; this.mr = null; this.clampView(); this.syncBtns(); this.invalidate(2); this.viewChanged();
@@ -1298,7 +1318,7 @@ Object.assign(Chart.prototype, {
     if (!d.moved) return;
     if (d.z.k === 'plot') {
       this.ro = d.ro0 - dx / d.bs0; this.clampView();
-      if (this.mr && d.mr0) { const M = this.main, k = (d.mr0.b - d.mr0.a) / M.h; this.mr = { a: d.mr0.a + dy * k, b: d.mr0.b + dy * k }; this.syncBtns(); }
+      if (this.mr && d.mr0) { const M = this.main, k = (d.mr0.b - d.mr0.a) / M.h * (this.cfg.inv ? -1 : 1); this.mr = { a: d.mr0.a + dy * k, b: d.mr0.b + dy * k }; this.syncBtns(); }
       if (!d.touch) this.hv = { x: p.x, y: p.y }; this.invalidate(2); this.viewChanged();
     } else if (d.z.k === 'paxis') {
       if (d.z.P.main && d.mr0) { const f = Math.exp(dy * 0.006), c = (d.mr0.a + d.mr0.b) / 2, h2 = (d.mr0.b - d.mr0.a) / 2 * f; this.mr = { a: c - h2, b: c + h2 }; this.invalidate(2); this.syncBtns(); }
@@ -1326,15 +1346,34 @@ Object.assign(Chart.prototype, {
   },
   ctxMenu(cx, cy, p) {
     const pr = this.yp(p.y, this.main), pane = this.paneAt(p.y), i = clamp(Math.round(this.ix(p.x)), 1, this.ds.bars.length - 1), ps = fmtP(pr, this.dec);
+    const cf = this.cfg, scale = (k, v) => { cf.pct = k === 'pct' && v; cf.log = k === 'log' && v; this.resetScale(); save(); this.syncBtns(); };
+    /* 가격 축을 우클릭하면 트레이딩뷰처럼 스케일 메뉴 */
+    if (p.x >= this.plotW && pane.main) return popMenu({ x: cx, y: cy }, [
+      { label: '자동 (화면에 맞춤)', icon: 'refresh', on: !this.mr, act: () => this.resetScale() },
+      { sep: 1 },
+      { label: '일반', on: !cf.pct && !cf.log, act: () => scale('', false) }, { label: '퍼센트', on: !!cf.pct, act: () => scale('pct', true) }, { label: '로그', on: !!cf.log, act: () => scale('log', true) },
+      { sep: 1 },
+      { label: (cf.inv ? '✓ ' : '') + '가격 축 반전', key: 'Alt+I', act: () => this.toggleInv() }
+    ], { minWidth: 210 });
     popMenu({ x: cx, y: cy }, [
-      pane.main ? { label: `${ps} 에 알림 추가`, icon: 'bellplus', act: () => window.Alerts && Alerts.openNew(this, pr) } : null,
-      pane.main ? { label: `${ps} 에 수평선 그리기`, icon: 'hline', act: () => this.dl.addH(pr) } : null,
+      { label: '차트 보기 초기화', icon: 'refresh', key: 'Alt+R', act: () => this.resetAll() },
+      pane.main ? { label: `가격 ${ps} 복사`, icon: 'text', act: () => copyText(String(+pr.toFixed(this.dec))) } : null,
+      { sep: 1 },
+      pane.main ? { label: `${ps} 에 알림 추가`, icon: 'bellplus', key: 'Alt+A', act: () => window.Alerts && Alerts.openNew(this, pr) } : null,
+      pane.main ? { label: `${ps} 에 수평선 그리기`, icon: 'hline', key: 'Alt+H', act: () => this.dl.addH(pr) } : null,
       { label: '여기서 리플레이 시작', icon: 'replay', act: () => this.startReplay(i) },
       { sep: 1 },
+      { label: '객체 트리', icon: 'layers', act: () => { if (isMob()) UI.openSheet('ob'); else { S.sideOpen = true; UI.sideTab = 'ob'; save(); UI.buildSide(); UI.mode(); } } },
+      this.dl.list.length ? { label: `드로잉 ${this.dl.list.length}개 모두 삭제`, icon: 'trashall', act: () => this.dl.clearAll() } : null,
+      cf.inds.length ? { label: `지표 ${cf.inds.length}개 모두 삭제`, icon: 'trash', act: () => { [...cf.inds].forEach(x => this.removeInd(x.id)); } } : null,
+      { sep: 1 },
       { label: '자동 스케일', icon: 'refresh', act: () => this.resetScale() },
+      { label: (cf.inv ? '✓ ' : '') + '가격 축 반전', key: 'Alt+I', act: () => this.toggleInv() },
       { label: '차트 설정', icon: 'gear', act: () => UI.settings() }
-    ]);
+    ], { minWidth: 240 });
   },
+  toggleInv() { this.cfg.inv = !this.cfg.inv; save(); this.invalidate(2); toast(this.cfg.inv ? '가격 축을 뒤집었습니다' : '가격 축을 원래대로 돌렸습니다', '', 1400); },
+  resetAll() { this.resetView(); this.resetScale(); this.clampView && this.clampView(); this.invalidate(2); this.viewChanged && this.viewChanged(); },
   /* ---- 리플레이 ---- */
   beginReplaySel() { this.rpSel = true; toast('리플레이를 시작할 봉을 선택하세요', '', 2500); this.invalidate(1); },
   startReplay(idx) { this.rpSel = false; this.stopRp(true); this.rp = { idx: clamp(idx, 1, this.ds.bars.length - 1), playing: false, speed: 1, timer: null }; this.ro = Math.max(this.ro, 6); this.clampView(); Bus.emit('replay', this); this.invalidate(2); },
@@ -2132,17 +2171,17 @@ Object.assign(UI, {
     else this.setInterval(iv);
   },
   gotoDlg() {
-    const d = new Date(), pad2 = n => String(n).padStart(2, '0'), v = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const d = tzD(Date.now()), pad2 = n => String(n).padStart(2, '0'), v = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
     const inp = h('input', { type: 'date', value: v, style: { width: '100%' } });
-    dialog({ title: '날짜로 이동', body: h('div', null, h('div', { class: 'mut', style: { marginBottom: '8px' } }, '선택한 날짜가 차트 중앙에 오도록 이동합니다.'), inp), buttons: [{ label: '이동', cls: 'pri', act: () => { const t = new Date(inp.value + 'T00:00:00').getTime(); if (t === t) (S.sync.time ? App.charts : [App.chart]).forEach(c => c.gotoTime(t)); } }] });
+    dialog({ title: '날짜로 이동', body: h('div', null, h('div', { class: 'mut', style: { marginBottom: '8px' } }, '선택한 날짜가 차트 중앙에 오도록 이동합니다.'), inp), buttons: [{ label: '이동', cls: 'pri', act: () => { const u = Date.parse(inp.value + 'T00:00:00Z'), t = u - tzOff(u); if (t === t) (S.sync.time ? App.charts : [App.chart]).forEach(c => c.gotoTime(t)); } }] });
   },
   buildBot() {
     const B = this.el.bot; B.innerHTML = '';
     Object.keys(this.RANGES).forEach(k => B.append(h('button', { class: 'rg', title: k + ' 범위 보기', onclick: () => this.setRange(k) }, k)));
     B.append(h('div', { class: 'vsep' }), h('button', { class: 'rg', title: '날짜로 이동', onclick: () => this.gotoDlg(), html: icon('cal', 16) }));
     B.append(h('div', { class: 'grow' }));
-    const off = -new Date().getTimezoneOffset() / 60, tz = 'UTC' + (off >= 0 ? '+' : '') + off, clk = h('span', { class: 'clk' });
-    const tick = () => { const n = new Date(), p = x => String(x).padStart(2, '0'); clk.textContent = `${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())} (${tz})`; };
+    const clk = h('button', { class: 'clk rg', title: '시간대 바꾸기', onclick: e => popMenu(e.currentTarget, TZS.map(([z, l]) => ({ label: l, on: (S.tz || 'local') === z, key: (() => { const k = S.tz; S.tz = z; const n = tzName(); S.tz = k; return n; })(), act: () => { S.tz = z; save(); tick(); App.charts.forEach(c => c.invalidate(2)); Bus.emit('tz'); } })), { up: true, right: true, minWidth: 220 }) });
+    const tick = () => { const n = tzD(Date.now()); clk.textContent = `${pad(n.getUTCHours())}:${pad(n.getUTCMinutes())}:${pad(n.getUTCSeconds())} (${tzName()})`; };
     tick(); setInterval(tick, 1000); B.append(clk);
   },
 });
@@ -2234,6 +2273,8 @@ Object.assign(UI, {
       const where = { '테마': pCan, '격자': pCan, '십자선': pCan, '거래량': pCan, '현재가 선': pScale, '봉 마감 카운트다운': pScale };
       kids.forEach(k => { const lb = k.querySelector('label'); (where[lb ? lb.textContent : ''] || pSym).append(k); });
       const rl = () => { save(); App.charts.forEach(c => { c.buildLegends(); c.invalidate(2); }); };
+      pCan.append(field('세션 구분선', toggle(!!S.sessBrk, v => { S.sessBrk = v; redraw(); })));
+      pScale.append(field('가격 축 반전', toggle(!!(App.chart && App.chart.cfg.inv), v => { if (App.chart && !!App.chart.cfg.inv !== v) App.chart.toggleInv(); })), field('시간대', selBox(TZS.map(([z, l]) => [z, l]), S.tz || 'local', v => { S.tz = v; save(); UI.buildBot(); App.charts.forEach(c => c.invalidate(2)); })));
       pStat.append(field('OHLC 값', toggle(S.legOhlc !== false, v => { S.legOhlc = v; rl(); })), field('거래량 값', toggle(S.legVol !== false, v => { S.legVol = v; rl(); })));
     }
     sec({ k: 'data', l: '데이터' });
@@ -2572,9 +2613,12 @@ document.addEventListener('keydown', e => {
   if (mod && k.toLowerCase() === 'y') { e.preventDefault(); c.dl.redo(); return; }
   if (k === 'Enter') { c.dl.finishPath(); return; }
   if (e.altKey && !mod) {
-    const m = { KeyT: 'trend', KeyH: 'hline', KeyV: 'vline', KeyF: 'fib', KeyR: 'rect', KeyC: 'channel', KeyX: 'text' }[e.code];
+    const m = e.code === 'KeyR' && !e.shiftKey ? null : { KeyT: 'trend', KeyH: 'hline', KeyV: 'vline', KeyF: 'fib', KeyR: 'rect', KeyC: 'channel', KeyX: 'text' }[e.code];
     if (m) { e.preventDefault(); App.setTool(m); return; }
     if (e.code === 'KeyA') { e.preventDefault(); Alerts.openNew(c, c.hv ? c.yp(c.hv.y) : (c.ds.bars.length ? c.ds.bars[c.N - 1].c : 0)); return; }
+    if (e.code === 'KeyR') { e.preventDefault(); c.resetAll(); return; }
+    if (e.code === 'KeyI') { e.preventDefault(); c.toggleInv(); return; }
+    if (e.code === 'KeyW' && e.shiftKey) { e.preventDefault(); S.sideOpen = true; UI.sideTab = 'wl'; save(); UI.buildSide(); UI.mode(); return; }
   }
   if (k === '/' || (mod && k.toLowerCase() === 'k')) { e.preventDefault(); UI.symbolDlg(); return; }
   if (!mod && !e.altKey && !document.querySelector('.ovl')) {
