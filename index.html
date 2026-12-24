@@ -1151,7 +1151,7 @@ class Chart {
     this.invalidate(2);
   }
   resetView() { this.bs = isMob() ? 6.5 : 8; this.ro = rMargin(); this.resetScale(); }
-  resetScale() { this.mr = null; this.invalidate(2); this.syncBtns(); }
+  resetScale() { this.mr = null; if (this.cfg.lr) { this.cfg.lr = 0; save(); } this.invalidate(2); this.syncBtns(); }
   resize() {
     const r = this.root.getBoundingClientRect(); this.W = Math.floor(r.width); this.H = Math.floor(r.height); if (!this.W || !this.H) return;
     this.dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -1258,6 +1258,9 @@ class Chart {
       for (let i = a; i <= b; i++) { const j = this.cmpIdx(r, this.ds.bars[i].t); if (j < 0) continue; if (k == null) { k = this.ds.bars[i].c / Cc[j]; this.cmpK[r.it.id] = k; } const v = Cc[j] * k; if (v < lo) lo = v; if (v > hi) hi = v; }
     }
     if (!isFinite(lo)) { lo = 0; hi = 1; }
+    /* 가격 대 봉 비율 고정: 가로로 확대하면 세로도 같은 비율로 (트레이딩뷰 'Lock price to bar ratio') */
+    if (this.cfg.lr > 0 && (this.cfg.log || this.cfg.pct || this.cfg.idx)) this.cfg.lr = 0;
+    if (this.cfg.lr > 0 && M.h > 0) { const c = this.mr ? (this.mr.a + this.mr.b) / 2 : (this.tf(Math.max(lo, 1e-12)) + this.tf(Math.max(hi, 1e-12))) / 2, h2 = this.cfg.lr / this.bs * M.h / 2; this.mr = { a: c - h2, b: c + h2 }; }
     if (this.mr) { M.vmin = this.mr.a; M.vmax = this.mr.b; }
     else {
       let vl = this.tf(Math.max(lo, 1e-12)), vh = this.tf(Math.max(hi, 1e-12)); if (!(vh > vl)) { const m = Math.abs(vl) * 0.01 || 1; vl -= m; vh += m; }
@@ -1684,7 +1687,7 @@ Object.assign(Chart.prototype, {
   adoptView(c) { if (!c.ds || !this.ds || !this.N) return; this.bs = c.bs; const te = c.i2t(c.ix(c.plotW)); this.ro = this.t2i(te) - this.N + .5; this.clampView(); this.invalidate(2); },
   priceScale(P, f, anchorY) {
     if (!P.main) return; const a = P.vmin, b = P.vmax, c = anchorY == null ? (a + b) / 2 : this.cfg.inv ? P.vmin + (anchorY - P.top) / P.h * (b - a) : P.vmax - (anchorY - P.top) / P.h * (b - a), r = (b - a) * f;
-    const ra = c - (c - a) * f, rb = c + (b - c) * f; this.mr = { a: ra, b: rb }; this.invalidate(2); this.syncBtns();
+    const ra = c - (c - a) * f, rb = c + (b - c) * f; this.mr = { a: ra, b: rb }; if (this.cfg.lr) this.cfg.lr = (rb - ra) / this.main.h * this.bs; this.invalidate(2); this.syncBtns();
   },
   onWheel(e) {
     e.preventDefault(); const p = this.pos(e), z = this.zone(p.x, p.y), dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
@@ -1735,7 +1738,7 @@ Object.assign(Chart.prototype, {
       if (this.mr && d.mr0) { const M = this.main, k = (d.mr0.b - d.mr0.a) / M.h * (this.cfg.inv ? -1 : 1); this.mr = { a: d.mr0.a + dy * k, b: d.mr0.b + dy * k }; this.syncBtns(); }
       if (!d.touch) this.hv = { x: p.x, y: p.y }; this.invalidate(2); this.viewChanged();
     } else if (d.z.k === 'paxis') {
-      if (d.z.P.main && d.mr0) { const f = Math.exp(dy * 0.006), c = (d.mr0.a + d.mr0.b) / 2, h2 = (d.mr0.b - d.mr0.a) / 2 * f; this.mr = { a: c - h2, b: c + h2 }; this.invalidate(2); this.syncBtns(); }
+      if (d.z.P.main && d.mr0) { const f = Math.exp(dy * 0.006), c = (d.mr0.a + d.mr0.b) / 2, h2 = (d.mr0.b - d.mr0.a) / 2 * f; this.mr = { a: c - h2, b: c + h2 }; if (this.cfg.lr) this.cfg.lr = h2 * 2 / this.main.h * this.bs; this.invalidate(2); this.syncBtns(); }
     } else if (d.z.k === 'taxis') { this.bs = clamp(d.bs0 * Math.exp(dx * 0.005), 0.2, 80); this.clampView(); this.invalidate(2); this.viewChanged(); }
     else if (d.z.k === 'sep') {
       const hs = d.hs.slice(), k = d.z.n; let dd = dy; dd = Math.max(dd, 70 - hs[k - 1] * 0 - (hs[k - 1] - (k === 1 ? 120 : 70))); dd = clamp(dy, -(hs[k - 1] - (k === 1 ? 120 : 70)), hs[k] - 70);
@@ -1790,7 +1793,7 @@ Object.assign(Chart.prototype, {
       { sep: 1 },
       { label: '일반', on: !cf.pct && !cf.log, act: () => scale('', false) }, { label: '퍼센트', on: !!cf.pct && !cf.idx, act: () => scale('pct', true) }, { label: '100 기준 지수', on: !!cf.idx && !!cf.pct, act: () => scale('idx', true) }, { label: '로그', on: !!cf.log, act: () => scale('log', true) },
       { sep: 1 },
-      { label: (cf.inv ? '✓ ' : '') + '가격 축 반전', key: 'Alt+I', act: () => this.toggleInv() }, { label: (cf.so ? '✓ ' : '') + '가격 차트만 맞춤', act: () => { cf.so = !cf.so; this.resetScale(); save(); } }
+      { label: (cf.inv ? '✓ ' : '') + '가격 축 반전', key: 'Alt+I', act: () => this.toggleInv() }, { label: (cf.so ? '✓ ' : '') + '가격 차트만 맞춤', act: () => { cf.so = !cf.so; this.resetScale(); save(); } }, { label: (cf.lr ? '✓ ' : '') + '가격 대 봉 비율 고정', act: () => { const M = this.main; if (cf.lr) cf.lr = 0; else if (!cf.log && !cf.pct && !cf.idx) cf.lr = (M.vmax - M.vmin) / M.h * this.bs; else { toast('로그·% 스케일에서는 비율을 고정할 수 없습니다'); return; } this.invalidate(2); this.syncBtns(); save(); } }
     ], { minWidth: 210 });
     popMenu({ x: cx, y: cy }, [
       { label: '차트 보기 초기화', icon: 'refresh', key: 'Alt+R', act: () => this.resetAll() },
