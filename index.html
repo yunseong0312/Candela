@@ -993,13 +993,15 @@ function newInd(key) {
   // 같은 종류를 여러 개 추가하면 색을 순환
   return inst;
 }
-const indLabel = (i, ms) => { const d = IND[i.key]; const ps = d.params.map(q => q.o ? (q.o.find(o => o[0] == i.params[q.k]) || [0, i.params[q.k]])[1] : i.params[q.k]).join(','); return d.s + (ps ? ' ' + ps : '') + (i.params.src && i.params.src !== 'close' ? ' ' + i.params.src : '') + (i.tf && indMtfOk(i.key) && (ms == null || ivMsOf(i.tf) > ms) ? ' · ' + IVTV[i.tf] : ''); };
+/* 다른 지표를 소스로 쓰기 (트레이딩뷰 '지표 위의 지표'): src = 'i:<지표 id>:<선 키>' */
+const findInst = id => { try { for (const c of App.charts) { const x = c.cfg.inds.find(q => q.id === id); if (x) return x; } } catch (e) { } return null; };
+const indLabel = (i, ms) => { const d = IND[i.key]; const ps = d.params.map(q => q.o ? (q.o.find(o => o[0] == i.params[q.k]) || [0, i.params[q.k]])[1] : i.params[q.k]).join(','); const sk = i.params.src, si = sk && sk.startsWith('i:') ? findInst(sk.split(':')[1]) : null; return d.s + (ps ? ' ' + ps : '') + (si ? ' · ' + IND[si.key].s + ((q => q && q !== IND[si.key].s ? ' ' + q : '')(PLN[sk.split(':')[2]] || sk.split(':')[2])) : sk && sk !== 'close' && !sk.startsWith('i:') ? ' ' + sk : '') + (i.tf && indMtfOk(i.key) && (ms == null || ivMsOf(i.tf) > ms) ? ' · ' + IVTV[i.tf] : ''); };
 const indMtfOk = k => !IND[k].ext && !IND[k].plots.some(p => p.off) && k !== 'vwap';
 /* 지표 '소스' (트레이딩뷰: close, open, high, low, hl2, hlc3, ohlc4). 종가로 계산하는 지표에만 붙습니다 */
 const SRCS = [['close', '종가'], ['open', '시가'], ['high', '고가'], ['low', '저가'], ['hl2', 'hl2'], ['hlc3', 'hlc3'], ['ohlc4', 'ohlc4']];
 const SRC_OK = new Set(['sma', 'ema', 'wma', 'hma', 'vwma', 'dema', 'bb', 'env', 'rsi', 'macd', 'roc', 'mom', 'trix', 'srsi', 'tema', 'alma', 'lsma', 'bbp', 'bbw', 'dpo', 'tsi', 'cmo', 'copp']);
 function srcX(X, p) {
-  const k = p && p.src; if (!k || k === 'close') return X; const L = X.c.length, c = new Float64Array(L);
+  const k = p && p.src; if (!k || k === 'close' || String(k).startsWith('i:')) return X; const L = X.c.length, c = new Float64Array(L);
   for (let i = 0; i < L; i++) c[i] = k === 'open' ? X.o[i] : k === 'high' ? X.h[i] : k === 'low' ? X.l[i] : k === 'hl2' ? (X.h[i] + X.l[i]) / 2 : k === 'hlc3' ? (X.h[i] + X.l[i] + X.c[i]) / 3 : (X.o[i] + X.h[i] + X.l[i] + X.c[i]) / 4;
   return { ...X, c };
 }
@@ -1176,9 +1178,13 @@ class Chart {
   }
   clearMtf(id) { const M = this.mtf || {}; for (const k in M) if (id == null || k === id) { M[k].off(); DSM.rel(M[k].ds); delete M[k]; } }
   getInd(inst) {
-    if (inst.tf && ivP(inst.tf) && ivMsOf(inst.tf) > this.ms && indMtfOk(inst.key)) return this.getIndMtf(inst);
+    const sk = inst.params && inst.params.src, isI = sk && sk.startsWith('i:');
+    if (!isI && inst.tf && ivP(inst.tf) && ivMsOf(inst.tf) > this.ms && indMtfOk(inst.key)) return this.getIndMtf(inst);
     let r = this.res.get(inst.id); const ds = this.ds;
-    if (!r || r.ver !== ds.ver || r.pk !== JSON.stringify(inst.params)) { const out = IND[inst.key].calc(srcX(ds.C, inst.params), inst.params); r = { ver: ds.ver, pk: JSON.stringify(inst.params), out }; this.res.set(inst.id, r); }
+    let so = null, X = null;
+    if (isI) { const [, id, pk] = sk.split(':'), si = this.cfg.inds.find(q => q.id === id); this._dep = (this._dep || 0) + 1;
+      try { if (si && si !== inst && this._dep < 6) { const o = this.getInd(si); so = o; const a = o[pk]; if (a) { const L = ds.C.c.length, c = new Float64Array(L); for (let i = 0; i < L; i++) c[i] = a[i] != null ? a[i] : NaN; X = { ...ds.C, c }; } } } finally { this._dep--; } }
+    if (!r || r.ver !== ds.ver || r.pk !== JSON.stringify(inst.params) || r.so !== so) { const P = isI ? { ...inst.params, src: 'close' } : inst.params, out = IND[inst.key].calc(X || srcX(ds.C, P), P); r = { ver: ds.ver, pk: JSON.stringify(inst.params), out, so }; this.res.set(inst.id, r); }
     return r.out;
   }
   haBars() {
@@ -1234,7 +1240,7 @@ class Chart {
   }
   fmtAxis(P, v, st) {
     if (P.main) { if (this.cfg.pct) return this.cfg.idx ? (v + 100).toFixed(Math.abs(st || 1) < 1 ? 2 : 1) : v.toFixed(Math.abs(st || 1) < 1 ? 2 : 1) + '%'; return fmtP(this.cfg.pct ? v : (this.cfg.log ? v : this.itf(v)), this.dec); }
-    if (P.inst && P.inst.pane) return fmtP(v, this.dec); /* 새 패널로 뺀 가격 계열 지표는 가격처럼 */
+    if (P.inst && P.inst.pane && !String(P.inst.params.src || '').startsWith('i:')) return fmtP(v, this.dec); /* 새 패널로 뺀 가격 계열 지표는 가격처럼 */
     const a = Math.abs(v); if (a >= 1e6) return fmtV(v); const d = st >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(st || 1))); return v.toFixed(Math.max(0, d));
   }
   timeTicks() {
@@ -1453,7 +1459,7 @@ Object.assign(Chart.prototype, {
           let k = Math.min(N - 1, A.length - 1); while (k > 0 && A[k] !== A[k]) k--; const v = A[k]; if (v !== v) continue;
           const y = P.main ? this.py(v) : this.py(v, P); if (y < P.top + 2 || y > P.top + P.h - 2) continue;
           const col = pl.t === 'hist' ? (v >= 0 ? pl.c : (pl.c2 || pl.c)) : pl.c;
-          labs.push({ y: y - 8, col, t: P.main || (P.inst && P.inst.pane) ? (this.cfg.pct && P.main ? this.pctTxt((v / this.pbase - 1) * 100) : fmtP(v, this.dec)) : Math.abs(v) >= 1e4 ? fmtV(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 2) });
+          labs.push({ y: y - 8, col, t: P.main || (P.inst && P.inst.pane && !String(P.inst.params.src || '').startsWith('i:')) ? (this.cfg.pct && P.main ? this.pctTxt((v / this.pbase - 1) * 100) : fmtP(v, this.dec)) : Math.abs(v) >= 1e4 ? fmtV(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 2) });
         }
       }
       /* 겹치는 라벨은 아래로 밀어 냅니다 */
@@ -2693,7 +2699,8 @@ Object.assign(UI, {
   },
   indSettings(c, inst) {
     const d = IND[inst.key], body = h('div'), upd = () => { c.res.delete(inst.id); c.buildLegends(); c.invalidate(2); save(); };
-    if (SRC_OK.has(inst.key)) body.append(field('소스', selBox(SRCS, inst.params.src || 'close', v => { inst.params.src = v; upd(); })));
+    if (SRC_OK.has(inst.key)) { const others = []; c.cfg.inds.forEach(x => { if (x === inst || (x.params.src || '').includes(inst.id)) return; indPlots(x).filter(pl => pl.k && pl.t !== 'fill' && pl.t !== 'cloud').forEach(pl => others.push(['i:' + x.id + ':' + pl.k, indLabel(x) + ' · ' + plName(pl)])); });
+      body.append(field('소스', selBox(SRCS.concat(others), inst.params.src || 'close', v => { inst.params.src = v; const si = v.startsWith('i:') ? c.cfg.inds.find(q => q.id === v.split(':')[1]) : null; if (IND[inst.key].ov) inst.pane = !!(si && !isOv(si)); c.maxP = null; c.buildLegends(); upd(); }))); }
     d.params.forEach(q => body.append(field(q.l, q.o ? selBox(q.o, inst.params[q.k], v => { inst.params[q.k] = +v; upd(); }) : num(inst.params[q.k], v => { inst.params[q.k] = v; upd(); }, { min: q.min, max: q.max, step: q.step }))));
     const pl = indPlots(inst).filter(p => p.k && p.t !== 'fill' && p.t !== 'cloud'); if (pl.length) body.append(h('div', { class: 'sech' }, '알림'), field('', h('button', { class: 'b bd', onclick: () => { const d0 = IND[inst.key]; this.alertDlg(null, { chart: c, ind: { t: 'gen', p: { key: inst.key, ip: deep(inst.params), pk: pl[0].k, tk: '__v', v: d0.levels ? d0.levels[d0.levels.length - 1] : +(c.getInd(inst)[pl[0].k] || [])[c.N - 1] || 0 } } }); } }, '이 지표로 알림 만들기')));
     if (pl.length) body.append(h('div', { class: 'sech' }, '색상')); pl.forEach(p => body.append(field(plName(p), color(p.c, v => { inst.colors[p.pk] = v; upd(); }))));
