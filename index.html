@@ -64,6 +64,7 @@ svg{display:block;flex:none}
 .ivm .ivg{cursor:pointer;text-transform:none;display:flex;font-weight:600;padding:8px 10px 4px}.ivm .ivg .k svg{transition:transform .15s}
 .ivm .mi.iv{padding:4px 4px 4px 12px}.ivm .mi.iv .k{margin-left:auto}.ivm .mi.na{opacity:.4}
 .ivm .ivs,.ivm .ivx{height:26px;min-width:26px;padding:0;color:var(--mut)}.ivm .ivs.on{color:#f2b84b;background:none}.ivm .ivs.on svg{fill:#f2b84b}.ivm .ivx{visibility:hidden}.ivm .mi.iv:hover .ivx{visibility:visible}.m .ivm .ivx{visibility:visible}
+.dfav{position:absolute;left:8px;bottom:34px;z-index:7;display:none;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}.dfav .b{height:30px;min-width:30px;padding:0}
 .ivq{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);min-width:200px}
 .ivq input{width:100%;height:34px;font-size:16px;font-weight:600;margin:2px 0 6px}
 kbd{font:600 11px/1 ui-monospace,Menlo,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:4px 6px;white-space:nowrap}.chip{display:inline-flex;align-items:center}
@@ -2228,7 +2229,7 @@ const UI = {
     S.act = Math.min(S.act, L.n - 1);
     E.charts.innerHTML = ''; E.charts.style.gridTemplateColumns = L.cols; E.charts.style.gridTemplateRows = L.rows; E.charts.style.gridTemplateAreas = L.areas.map(r => '"' + r.join(' ') + '"').join(' ');
     for (let i = 0; i < L.n; i++) { const box = h('div', { style: { gridArea: 'abcdefgh'[i] } }); E.charts.append(box); App.charts.push(new Chart(box, i)); }
-    E.charts.append(E.pbar, E.rbar, E.fab, E.fin); this.setActive(S.act, true); save();
+    E.charts.append(E.pbar, E.rbar, E.fab, E.fin); this.el.fav = null; this.buildFav(); this.setActive(S.act, true); save();
   },
   setActive(i, force) { if (i === S.act && !force) return; S.act = i; App.charts.forEach((c, k) => c.root.classList.toggle('act', k === i && App.charts.length > 1)); save(); this.refreshTop(); this.refreshReplay(); Bus.emit('objs'); const d = App.chart.dl.cur(); this.propBar({ chart: App.chart, d }); Bus.emit('actchart'); },
   setSymbol(p, s) { const tgt = S.sync.sym ? App.charts : [App.chart]; tgt.forEach(c => { c.cfg.p = p; c.cfg.s = s; c.dl.select(null); c.attach(); c.buildLegends(); }); save(); this.refreshTop(); Bus.emit('objs'); Bus.emit('actchart'); },
@@ -2265,7 +2266,18 @@ const UI = {
     T.append(this.magB, this.stayB, this.lockB, this.hideB, this.clrB, h('div', { class: 'hs' }), zi, zo); this.refreshTools();
   },
   setXh(k) { S.xhair = k; save(); this.buildTools(); },
-  toolMenu(gn, keys, b) { const r = b.getBoundingClientRect(); popMenu({ x: r.right + 4, y: r.top }, [{ hd: gn }, ...keys.map(k => ({ label: DT[k].name, icon: DT[k].ico, on: App.tool === k, act: () => { this.lastTool[gn] = k; this.toolBtns[gn].upd(); App.setTool(k); } }))], { minWidth: 210 }); },
+  /* 도구 묶음 메뉴: 트레이딩뷰처럼 별표를 누르면 즐겨찾기 도구 막대에 올라갑니다 */
+  toolMenu(gn, keys, b) {
+    const r = b.getBoundingClientRect();
+    popPanel({ x: r.right + 4, y: r.top }, el => { const draw = () => { el.innerHTML = ''; el.append(h('div', { class: 'mi hd' }, gn)); const F = S.dFav ||= [];
+      keys.forEach(k => { const on = F.includes(k); el.append(h('div', { class: 'mi iv' + (App.tool === k ? ' on' : ''), onclick: () => { closeMenu(); this.lastTool[gn] = k; this.toolBtns[gn].upd(); App.setTool(k); } }, h('span', { html: icon(DT[k].ico, 17) }), h('span', null, DT[k].name), h('button', { class: 'b ivs' + (on ? ' on' : ''), style: { marginLeft: 'auto' }, title: on ? '즐겨찾기에서 빼기' : '즐겨찾기 도구 막대에 추가', onclick: e => { e.stopPropagation(); const j = F.indexOf(k); if (j >= 0) F.splice(j, 1); else F.push(k); save(); this.buildFav(); draw(); }, html: icon('star', 15) }))); }); }; draw(); }, { minWidth: 230, cls: 'ivm' });
+  },
+  buildFav() {
+    const E = this.el; if (!E.fav) { E.fav = h('div', { class: 'dfav hide-m' }); }
+    const F = (S.dFav || []).filter(k => DT[k]); E.fav.innerHTML = ''; E.fav.style.display = F.length && S.dFavBar !== false ? 'flex' : 'none';
+    F.forEach(k => E.fav.append(h('button', { class: 'b' + (App.tool === k ? ' on' : ''), title: DT[k].name, onclick: () => App.setTool(App.tool === k ? null : k), html: icon(DT[k].ico, 17) })));
+    if (E.charts && !E.fav.isConnected) E.charts.append(E.fav);
+  },
   toolSheet() {
     const body = h('div'); let dlg;
     for (const [gn, keys] of DT_GROUPS) { body.append(h('div', { class: 'sech' }, gn)); body.append(h('div', { class: 'tgrid' }, keys.map(k => h('button', { class: 'b', onclick: () => { dlg.close(); this.lastTool[gn] = k; App.setTool(k); toast(DT[k].n === 1 ? '차트를 탭해 놓으세요' : '차트를 탭하거나 끌어서 그리세요', '', 2200); }, html: icon(DT[k].ico, 22) + '<span>' + DT[k].name + '</span>' })))); }
@@ -2273,6 +2285,7 @@ const UI = {
     dlg = dialog({ title: '그리기 도구', body });
   },
   refreshTools() {
+    this.buildFav && this.buildFav();
     if (!this.magB) return; this.magB.classList.toggle('on', S.magnet > 0); this.magB.style.color = S.magnet === 2 ? 'var(--acc)' : ''; this.stayB.classList.toggle('on', !!App.stay); this.lockB.classList.toggle('on', !!S.lockAll); this.lockB.innerHTML = icon(S.lockAll ? 'lock' : 'unlock'); this.hideB.classList.toggle('on', !!S.hideAll); this.hideB.innerHTML = icon(S.hideAll ? 'eyeoff' : 'eyeall');
     for (const gn in this.toolBtns) this.toolBtns[gn].upd();
   },
