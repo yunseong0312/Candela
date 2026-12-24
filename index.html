@@ -2589,7 +2589,7 @@ const UI = {
     E.redo = h('button', { class: 'b hide-m', title: '다시 실행 (Ctrl+Y)', onclick: () => App.chart.dl.redo(), html: icon('redo') });
     E.snap = h('button', { class: 'b hide-m', title: '스냅샷', onclick: () => this.snapshot(), html: icon('camera') });
     E.theme = h('button', { class: 'b hide-m', title: '테마', onclick: () => { S.theme = S.theme === 'light' ? 'dark' : 'light'; applyTheme(); save(); App.charts.forEach(c => c.invalidate(2)); }, html: icon('eye') });
-    E.full = h('button', { class: 'b hide-m', title: '전체 화면', onclick: () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) { toast('이 환경에서는 전체 화면을 쓸 수 없습니다'); } }, html: icon('full') });
+    E.full = h('button', { class: 'b hide-m', title: '전체 화면', onclick: () => { try { const pr = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (pr && pr.catch) pr.catch(() => toast('이 환경에서는 전체 화면을 쓸 수 없습니다')); } catch (e) { toast('이 환경에서는 전체 화면을 쓸 수 없습니다'); } }, html: icon('full') });
     E.set = h('button', { class: 'b hide-m', title: '설정', onclick: () => this.settings(), html: icon('gear') });
     E.sidet = h('button', { class: 'b hide-m', title: '패널 열기/닫기', onclick: () => { S.sideOpen = !S.sideOpen; save(); this.mode(); this.refreshTop(); }, html: icon('list') });
     E.more = h('button', { class: 'b', title: '더보기', onclick: e => this.moreMenu(e.currentTarget), html: icon('more') }); E.more.style.display = 'none';
