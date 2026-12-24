@@ -89,7 +89,7 @@ input[type=range]{accent-color:var(--acc)}
 .wh{display:grid;grid-template-columns:1fr 84px 70px;gap:6px;padding:4px 10px 4px 4px;color:var(--mut);font-size:11px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
 .wsort{border:0;background:none;color:var(--mut);font-size:11px;padding:3px 0;cursor:pointer;white-space:nowrap;overflow:hidden}.wsort:hover{color:var(--tx)}.wsort.on{color:var(--acc)}
 .whd{display:flex;gap:4px;padding:8px;align-items:center}.wsel{flex:1;min-width:0}
-.wl:focus{outline:none}.wl .wr .sub{font-weight:400;font-size:11px}.wl .wr .p{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:clip;border-radius:3px}
+.wl:focus{outline:none}.wnote{display:inline-flex;vertical-align:middle;margin-left:4px;color:var(--warn)}.wnt{background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:6px;padding:6px 8px;margin-bottom:8px;font-size:12px;white-space:pre-wrap;cursor:pointer}.wl .wr .sub{font-weight:400;font-size:11px}.wl .wr .p{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:clip;border-radius:3px}
 .wfl{width:4px;height:26px;border-radius:2px;justify-self:start;cursor:pointer;opacity:0}.wr:hover .wfl{opacity:.35;background:var(--mut)}.wfl.on,.wr:hover .wfl.on{opacity:1}
 .wsec{display:flex;align-items:center;gap:6px;padding:7px 10px;font-size:11px;font-weight:700;letter-spacing:.3px;color:var(--mut);border-bottom:1px solid var(--line);cursor:pointer;background:var(--panel2);position:relative}.wsec .nm{flex:1;color:var(--tx)}.wsec.coll .chv{transform:rotate(-90deg)}.wsec .del{position:static}
 .wr.drag,.wsec.drag{opacity:.4}.wr.hot .del{display:none!important}.dropb{box-shadow:inset 0 2px var(--acc)}.dropa{box-shadow:inset 0 -2px var(--acc)}
@@ -2032,7 +2032,7 @@ const Sync = {
   on() { const I = integ(); return !!(I.url && I.token && I.sync); },
   drawKeys() { const ks = new Set(Object.keys(DrawStore.m)); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('candela:dr:')) ks.add(k.slice(11)); } } catch (e) { } return [...ks]; },
   items() {
-    const o = { layouts: S.layouts, wl: S.wl, wlf: S.wlFlags || {}, ivs: { c: S.customIv || [], f: S.favIv || [] }, alerts: S.alerts.map(a => { const r = { ...a }; delete r.st; delete r._pv; return r; }) };
+    const o = { layouts: S.layouts, wl: S.wl, wlf: S.wlFlags || {}, wln: S.wlNotes || {}, ivs: { c: S.customIv || [], f: S.favIv || [] }, alerts: S.alerts.map(a => { const r = { ...a }; delete r.st; delete r._pv; return r; }) };
     for (const k of this.drawKeys()) o['dr:' + k] = DrawStore.get(k).list;
     return o;
   },
@@ -2051,7 +2051,7 @@ const Sync = {
     if (r.status === 401) throw new Error('앱 토큰이 올바르지 않습니다'); if (!r.ok) throw new Error('서버 응답 오류 (HTTP ' + r.status + ')'); return r.json();
   },
   apply(k, d, u) {
-    if (k === 'layouts') S.layouts = d; else if (k === 'wl') S.wl = d; else if (k === 'wlf') S.wlFlags = d || {}; else if (k === 'ivs') { S.customIv = (d && d.c) || []; if (d && d.f && d.f.length) S.favIv = d.f; }
+    if (k === 'layouts') S.layouts = d; else if (k === 'wl') S.wl = d; else if (k === 'wlf') S.wlFlags = d || {}; else if (k === 'wln') S.wlNotes = d || {}; else if (k === 'ivs') { S.customIv = (d && d.c) || []; if (d && d.f && d.f.length) S.favIv = d.f; }
     else if (k === 'alerts') { const old = new Map(S.alerts.map(a => [a.id, a])); S.alerts = d.map(a => ({ ...a, st: (old.get(a.id) || {}).st || {} })); }
     else if (k.startsWith('dr:')) { const key = k.slice(3), st = DrawStore.get(key); st.list = d; st.undo = []; st.redo = []; LS.set('dr:' + key, d); }
     else return;
@@ -2570,7 +2570,7 @@ Object.assign(UI, {
     };
     const longPress = (row, fn) => { let tm = null, x0 = 0, y0 = 0; row.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; x0 = e.clientX; y0 = e.clientY; tm = setTimeout(() => { tm = null; row._lp = true; fn({ preventDefault() { }, clientX: x0, clientY: y0 }); }, 520); }); const stop = e => { if (tm && (e.type !== 'pointermove' || Math.hypot(e.clientX - x0, e.clientY - y0) > 8)) { clearTimeout(tm); tm = null; } }; ['pointerup', 'pointercancel', 'pointermove'].forEach(t => row.addEventListener(t, stop)); row.addEventListener('click', e => { if (row._lp) { row._lp = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true); row.addEventListener('contextmenu', e => { if (e.pointerType === 'touch' || row._lp) e.preventDefault(); }); };
     const rowMenu = (e, it) => { e.preventDefault(); const at = { x: e.clientX, y: e.clientY }, f = flagOf(it), others = W.lists.filter(l => l !== L);
-      popMenu(at, [{ label: '차트에서 열기', icon: 'chart', act: () => this.setSymbol(it.p, it.s) }, { label: '비교 종목으로 추가', icon: 'plus', act: () => App.chart.addCmp(it) }, { label: '알림 만들기', icon: 'bellplus', act: () => { const q = Q.get(it.p, it.s); this.setSymbol(it.p, it.s); setTimeout(() => Alerts.openNew(App.chart, q ? q.last : 0), 300); } },
+      popMenu(at, [{ label: '차트에서 열기', icon: 'chart', act: () => this.setSymbol(it.p, it.s) }, { label: (S.wlNotes || {})[wlKey(it)] ? '메모 고치기…' : '메모 남기기…', icon: 'text', act: () => this.noteDlg(it) }, { label: '비교 종목으로 추가', icon: 'plus', act: () => App.chart.addCmp(it) }, { label: '알림 만들기', icon: 'bellplus', act: () => { const q = Q.get(it.p, it.s); this.setSymbol(it.p, it.s); setTimeout(() => Alerts.openNew(App.chart, q ? q.last : 0), 300); } },
         { sep: 1 }, { hd: '플래그' }, ...FLAGC.map((c, k) => ({ label: FLAGN[k] + (f === k ? ' ✓' : ''), act: () => setFlag(it, k), icon: 'flag', col: c })), f != null ? { label: '플래그 해제', icon: 'x', act: () => setFlag(it, null) } : null,
         ...(view == null ? [{ sep: 1 }, { label: '위에 섹션 추가…', icon: 'plus', act: () => this.nameDlg('섹션 추가', '새 섹션', n => { L.it.splice(L.it.indexOf(it), 0, { sec: n, id: uid() }); save(); rows(); }) }, ...others.map(l => ({ label: `‘${l.n}’에 복사`, icon: 'layers', act: () => { if (!l.it.some(x => x.p === it.p && x.s === it.s)) { l.it.push({ p: it.p, s: it.s }); save(); toast(`‘${l.n}’에 넣었습니다`, 'ok', 1500); } } })), { label: '목록에서 삭제', icon: 'trash', act: () => { L.it.splice(L.it.indexOf(it), 1); save(); rows(); } }] : [])], { minWidth: 200 });
       $$('.mi', _menu && _menu.el).forEach(row => { const lab = row.textContent; const k = FLAGN.findIndex(n => lab.startsWith(n)); if (k >= 0) { const sv = row.querySelector('svg'); sv && (sv.style.color = FLAGC[k]); } }); };
@@ -2588,7 +2588,7 @@ Object.assign(UI, {
         }
         const act = c && c.cfg.p === it.p && c.cfg.s === it.s, f = flagOf(it);
         const fl = h('span', { class: 'wfl' + (f != null ? ' on' : ''), title: f != null ? FLAGN[f] + ' 플래그 (누르면 해제)' : '플래그 붙이기', style: f != null ? { background: FLAGC[f] } : null, onclick: e => { e.stopPropagation(); setFlag(it, f != null ? null : (this.lastFlag || 0)); } });
-        const nm = h('div', { class: 'n' }, symTitle(it.p, it.s), h('div', { class: 'sub mut' }, (PROVS[it.p] || demo).short + (isDemo(it.p) && it.p !== 'demo' ? ' · 데모' : '')));
+        const note = (S.wlNotes || {})[wlKey(it)], nm = h('div', { class: 'n', title: note || '' }, symTitle(it.p, it.s), note ? h('span', { class: 'wnote', html: icon('text', 11) }) : null, h('div', { class: 'sub mut' }, (PROVS[it.p] || demo).short + (isDemo(it.p) && it.p !== 'demo' ? ' · 데모' : '')));
         const cells = cols.map(([k]) => h('div', { class: 'p' }, '—'));
         const row = h('div', { class: 'wr' + (act ? ' sel' : '') + (hot ? ' hot' : ''), style: { gridTemplateColumns: tmpl }, 'data-k': wlKey(it), onclick: () => { if (!edit) { this.setSymbol(it.p, it.s); rowsEl.focus({ preventScroll: true }); if (isMob()) this.closeSheet(); } }, oncontextmenu: e => rowMenu(e, it) }, fl, nm, ...cells,
           h('button', { class: 'b dg del', style: edit ? { display: 'flex' } : null, title: '삭제', onclick: e => { e.stopPropagation(); if (view != null) setFlag(it, null); else { L.it.splice(L.it.indexOf(it), 1); save(); rows(); } }, html: icon('x', 14) }));
@@ -2613,7 +2613,7 @@ Object.assign(UI, {
     /* 종목 상세: 시세 + 트레이딩뷰식 기간 수익률 타일과 52주 고저 (일봉으로 계산) */
     let doff = null, pds = null, poff = null; const detail = () => { doff && doff(); poff && poff(); DSM.rel(pds); pds = null; poff = null; const c = App.chart; det.innerHTML = ''; if (!c) return;
       const t = h('div', { style: { fontWeight: 700, marginBottom: '6px' } }, symTitle(c.cfg.p, c.cfg.s)), g = h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px 12px', fontSize: '12px' } }), perf = h('div', { class: 'perf' }), wk = h('div', { class: 'mut', style: { fontSize: '11.5px', marginTop: '6px' } });
-      det.append(t, g, perf, wk);
+      const nt = (S.wlNotes || {})[keyOf(c.cfg.p, c.cfg.s)]; det.append(t, nt ? h('div', { class: 'wnt', onclick: () => this.noteDlg({ p: c.cfg.p, s: c.cfg.s }) }, nt) : null, g, perf, wk);
       doff = Q.sub(c.cfg.p, c.cfg.s, q => { g.innerHTML = ''; [['현재가', fmtLast(q.last)], ['24시간 등락', fmtPct(q.pct)], ['24시간 고가', fmtLast(q.high)], ['24시간 저가', fmtLast(q.low)], ['시가', fmtLast(q.open)], ['거래대금', fmtV(q.vol)]].forEach(([a, b]) => g.append(h('span', { class: 'mut' }, a), h('span', { style: { textAlign: 'right' } }, b))); });
       if (S.wlPerf === false) return;
       pds = DSM.get(c.cfg.p, c.cfg.s, '1d'); const drawP = () => { if (pds.status !== 'ok' || !pds.bars.length) return; const B = pds.bars, last = B[B.length - 1].c, now = B[B.length - 1].t;
@@ -2631,6 +2631,10 @@ Object.assign(UI, {
     const ex = it => it.sec != null ? '###' + it.sec : ({ bnS: 'BINANCE:', bnF: 'BINANCE:', byS: 'BYBIT:', byF: 'BYBIT:' }[it.p] || '') + it.s + (it.p === 'bnF' || it.p === 'byF' ? '.P' : '');
     const txt = L.it.map(ex).join(','), url = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })), a = h('a', { href: url, download: (L.n || 'watchlist') + '.txt' });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); toast('내보냈습니다 (트레이딩뷰에서도 가져올 수 있는 형식)', 'ok', 2200);
+  },
+  noteDlg(it) {
+    const N = S.wlNotes ||= {}, k = wlKey(it), ta = h('textarea', { placeholder: '이 종목에 대한 나만의 메모 (이 기기와 동기화에 저장)', style: { width: '100%', minHeight: '110px' } }); ta.value = N[k] || '';
+    dialog({ title: symTitle(it.p, it.s) + ' 메모', body: ta, buttons: [N[k] ? { label: '지우기', cls: 'dg bd', act: () => { delete N[k]; save(); Bus.emit('wl'); } } : null, { label: '저장', cls: 'pri', act: () => { const v = ta.value.trim(); if (v) N[k] = v; else delete N[k]; save(); Bus.emit('wl'); } }].filter(Boolean) }); setTimeout(() => ta.focus(), 60);
   },
   wlParse(txt) {
     const out = [];
