@@ -1095,6 +1095,8 @@ Object.assign(Chart.prototype, {
       ttk.forEach(t => { const x = Math.round(t.x) + .5; g.moveTo(x, 0); g.lineTo(x, this.plotH); });
       g.stroke();
     }
+    // 종목 워터마크 (트레이딩뷰 캔버스 설정)
+    if (S.wmark) { g.save(); g.globalAlpha = TH.dark ? .07 : .08; g.fillStyle = TH.txs; g.textAlign = 'center'; const fs = clamp(Math.round(pw / 9), 18, 72); g.font = '700 ' + fs + 'px ' + FONT.split('px ')[1]; g.fillText(symTitle(this.cfg.p, this.cfg.s), pw / 2, this.main.top + this.main.h / 2 - fs * .3); g.font = '600 ' + Math.round(fs * .42) + 'px ' + FONT.split('px ')[1]; g.fillText(IVLAB[this.cfg.iv] + ' · ' + provOf(this.cfg.p).sub, pw / 2, this.main.top + this.main.h / 2 + fs * .55); g.restore(); g.textAlign = 'left'; g.font = FONT; }
     // 세션(하루) 구분선: 하루보다 짧은 봉에서 날짜가 바뀌는 곳
     if (S.sessBrk && this.ms < 864e5) {
       g.save(); g.strokeStyle = TH.dark ? 'rgba(120,140,180,.45)' : 'rgba(60,80,120,.35)'; g.setLineDash([5, 4]); g.lineWidth = 1; g.beginPath();
@@ -1242,6 +1244,11 @@ Object.assign(Chart.prototype, {
       labs.sort((a, b) => a.y - b.y); for (let i = 1; i < labs.length; i++) if (labs[i].y < labs[i - 1].y + 16) labs[i].y = labs[i - 1].y + 16;
       const over = labs.length ? labs[labs.length - 1].y - (P.top + P.h - 16) : 0; if (over > 0) labs.forEach(l => l.y -= over);
       g.textAlign = 'left'; for (const l of labs) { const yy = Math.round(Math.max(P.top, l.y)); g.fillStyle = l.col; g.fillRect(pw, yy, this.AW, 16); g.fillStyle = lum(l.col) > 160 ? '#111' : '#fff'; g.fillText(l.t, pw + 6, yy + 8); }
+    }
+    // 전일 종가선 (하루보다 짧은 봉): 선택한 시간대의 어제 마지막 봉 종가
+    if (S.prevClose && this.ms < 864e5 && !this.cfg.pct) {
+      const B = this.ds.bars, lastDay = tzD(B[N - 1].t).getUTCDate(); let k = N - 1; while (k > 0 && tzD(B[k].t).getUTCDate() === lastDay) k--;
+      if (k > 0 || tzD(B[0].t).getUTCDate() !== lastDay) { const pcv = B[k].c, y = this.py(pcv); if (y >= M.top && y <= M.top + M.h) { g.save(); g.strokeStyle = TH.mut; g.setLineDash([6, 4]); g.lineWidth = 1; g.beginPath(); g.moveTo(0, Math.round(y) + .5); g.lineTo(pw, Math.round(y) + .5); g.stroke(); g.restore(); g.fillStyle = TH.lab; g.fillRect(pw, y - 8, this.AW, 16); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(fmtP(pcv, this.dec), pw + 6, y); g.fillStyle = TH.mut; g.fillText('전일 종가', 6, y - 8); } }
     }
     // 현재가선
     if (S.lastLine) {
@@ -2420,7 +2427,8 @@ Object.assign(UI, {
       const where = { '테마': pCan, '격자': pCan, '십자선': pCan, '거래량': pCan, '현재가 선': pScale, '봉 마감 카운트다운': pScale };
       kids.forEach(k => { const lb = k.querySelector('label'); (where[lb ? lb.textContent : ''] || pSym).append(k); });
       const rl = () => { save(); App.charts.forEach(c => { c.buildLegends(); c.invalidate(2); }); };
-      pCan.append(field('세션 구분선', toggle(!!S.sessBrk, v => { S.sessBrk = v; redraw(); })));
+      pCan.append(field('세션 구분선', toggle(!!S.sessBrk, v => { S.sessBrk = v; redraw(); })), field('종목 워터마크', toggle(!!S.wmark, v => { S.wmark = v; redraw(); })));
+      pScale.append(field('전일 종가선', toggle(!!S.prevClose, v => { S.prevClose = v; redraw(); })));
       pScale.append(field('지표 값 라벨', toggle(S.indLab !== false, v => { S.indLab = v; redraw(); })));
       pScale.append(field('가격 축 반전', toggle(!!(App.chart && App.chart.cfg.inv), v => { if (App.chart && !!App.chart.cfg.inv !== v) App.chart.toggleInv(); })), field('시간대', selBox(TZS.map(([z, l]) => [z, l]), S.tz || 'local', v => { S.tz = v; save(); UI.buildBot(); App.charts.forEach(c => c.invalidate(2)); })));
       pStat.append(field('OHLC 값', toggle(S.legOhlc !== false, v => { S.legOhlc = v; rl(); })), field('거래량 값', toggle(S.legVol !== false, v => { S.legVol = v; rl(); })));
