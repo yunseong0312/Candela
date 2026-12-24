@@ -846,8 +846,8 @@ function ema(a, n) { const L = a.length, r = nanA(L), f = firstOK(a), k = 2 / (n
 function rma(a, n) { const L = a.length, r = nanA(L), f = firstOK(a); let s = 0, p = NaN; for (let i = f; i < L; i++) { if (i - f < n - 1) { s += a[i]; continue; } if (i - f === n - 1) { s += a[i]; p = s / n; } else p = (p * (n - 1) + a[i]) / n; r[i] = p; } return r; }
 function wma(a, n) { const L = a.length, r = nanA(L), f = firstOK(a), den = n * (n + 1) / 2; for (let i = f + n - 1; i < L; i++) { let s = 0; for (let j = 0; j < n; j++) s += a[i - j] * (n - j); r[i] = s / den; } return r; }
 function stdev(a, n) { const L = a.length, r = nanA(L), m = sma(a, n); for (let i = n - 1; i < L; i++) { if (m[i] !== m[i]) continue; let s = 0; for (let j = 0; j < n; j++) { const d = a[i - j] - m[i]; s += d * d; } r[i] = Math.sqrt(s / n); } return r; }
-function hiN(a, n) { const L = a.length, r = nanA(L); for (let i = n - 1; i < L; i++) { let m = -Infinity; for (let j = 0; j < n; j++) if (a[i - j] > m) m = a[i - j]; r[i] = m; } return r; }
-function loN(a, n) { const L = a.length, r = nanA(L); for (let i = n - 1; i < L; i++) { let m = Infinity; for (let j = 0; j < n; j++) if (a[i - j] < m) m = a[i - j]; r[i] = m; } return r; }
+function hiN(a, n) { const L = a.length, r = nanA(L); for (let i = n - 1; i < L; i++) { let m = -Infinity; for (let j = 0; j < n; j++) if (a[i - j] > m) m = a[i - j]; r[i] = m === -Infinity ? NaN : m; } return r; } /* 값이 하나도 없는 구간은 NaN */
+function loN(a, n) { const L = a.length, r = nanA(L); for (let i = n - 1; i < L; i++) { let m = Infinity; for (let j = 0; j < n; j++) if (a[i - j] < m) m = a[i - j]; r[i] = m === Infinity ? NaN : m; } return r; }
 function trueRange(X) { const L = X.c.length, r = nanA(L); for (let i = 0; i < L; i++) r[i] = i ? Math.max(X.h[i] - X.l[i], Math.abs(X.h[i] - X.c[i - 1]), Math.abs(X.l[i] - X.c[i - 1])) : X.h[i] - X.l[i]; return r; }
 const arr = a => Float64Array.from(a);
 
@@ -1792,7 +1792,7 @@ Object.assign(Chart.prototype, {
     if (this.plus) this.plus.style.display = 'none';
     /* 트레이딩뷰처럼 Shift+클릭으로 바로 측정 */
     { const L = this.dl.list, k = L.findIndex(x => x.tmp); if (k >= 0 && !(App.tool === 'measure' && App.tmpMeasure)) { L.splice(k, 1); this.dl.select(null); this.invalidate(2); } }
-    if (e.shiftKey && !App.tool && !touch && DT.measure) { App.setTool('measure'); App.tmpMeasure = true; }
+    if (e.shiftKey && !App.tool && !touch && DT.measure) { const cd = this.dl.cur(), onH = cd && !cd.lock && this.dl.handles(cd).some(hd => Math.hypot(p.x - hd.x, p.y - hd.y) <= 10); if (!onH && !this.dl.topHit(p.x, p.y, 7)) { App.setTool('measure'); App.tmpMeasure = true; } } /* 드로잉 위에서는 Shift가 수평·수직 고정 */
     if (window.Alerts && z.P && z.P.main) { const a = Alerts.hit(this, p.x, p.y); if (a && !App.tool) { d.owner = 'al'; d.al = a; return; } }
     if (this.dl.down(this.mkp(p.x, p.y, e))) { d.owner = 'dl'; return; }
     if (touch) { this.lp = setTimeout(() => { if (this.drag === d && !d.moved && !d.owner) { d.owner = 'xh'; this.hv = { x: d.x, y: d.y }; try { navigator.vibrate && navigator.vibrate(12); } catch (x) { } this.invalidate(1); } }, 360); }
@@ -2038,7 +2038,7 @@ const DT = {
   forecast: { n: 2, name: '예측', ico: 'forecast', st: ST('#3182f6', 1.6), x: {},
     segs(d, c, P) { return [[P[0].x, P[0].y, P[1].x, P[1].y]]; },
     draw(g, d, c, P, o) { const a = d.pts[0], b = d.pts[1], up = b.p >= a.p, B = c.ds.bars, N = c.N; let st = '진행 중', col = d.st.c;
-      if (N && B[N - 1].t >= b.t) { const i0 = clamp(Math.ceil(c.t2i(a.t)), 0, N - 1), i1 = clamp(Math.floor(c.t2i(b.t)), 0, N - 1); let hit = false; for (let i = i0; i <= i1 && !hit; i++) hit = up ? B[i].h >= b.p : B[i].l <= b.p; st = hit ? '성공' : '실패'; col = hit ? '#2fbf8a' : '#f04452'; }
+      /* 시작 봉 다음부터 목표 시각의 봉까지, 그 봉이 마감된 뒤에 판정 */ if (b.t > a.t && N && B[N - 1].t > b.t) { const i0 = clamp(Math.floor(c.t2i(a.t)) + 1, 0, N - 1), i1 = clamp(Math.floor(c.t2i(b.t)), 0, N - 1); let hit = false; for (let i = i0; i <= i1 && !hit; i++) hit = up ? B[i].h >= b.p : B[i].l <= b.p; st = hit ? '성공' : '실패'; col = hit ? '#2fbf8a' : '#f04452'; } else if (b.t <= a.t) st = '목표 시각이 시작보다 앞';
       DU.ls(g, o.st); g.strokeStyle = col; DU.line(g, [P[0].x, P[0].y, P[1].x, P[1].y]); arrowHead(g, P[0].x, P[0].y, P[1].x, P[1].y); g.setLineDash([3, 3]); g.globalAlpha = .6; DU.line(g, [P[0].x, P[0].y, P[1].x, P[0].y]); DU.line(g, [P[1].x, P[0].y, P[1].x, P[1].y]); g.globalAlpha = 1; g.setLineDash([]);
       const m = meas(d, c); DU.tag(g, `${m.dp >= 0 ? '+' : ''}${fmtP(m.dp, c.dec)} (${fmtPct(m.pct)}) · ${m.bars}봉`, P[1].x, P[1].y + (up ? -14 : 14), col, '#fff', 'center'); DU.tag(g, st, P[1].x, P[1].y + (up ? -32 : 32), TH.dark ? '#2a3445' : '#394353', '#fff', 'center', 10); } },
   measure: { n: 2, name: '측정', ico: 'measure', st: ST('#3182f6', 1.5, 'solid', { fa: .14 }), x: {}, fillable: true,
@@ -2443,10 +2443,10 @@ const Alerts = {
   onQuote(p, s, q) {
     for (const a of S.alerts) {
       if (!a.on || a.p !== p || a.s !== s) continue;
-      if (a.kind === 'price' && (a.op === 'enter' || a.op === 'exit')) { const lo = Math.min(a.val, a.val2 || a.val), hi = Math.max(a.val, a.val2 || a.val), inn = q.last >= lo && q.last <= hi, st = a.st ||= {}, pv = st.pin; st.pin = inn; if (pv != null && pv !== inn && (a.op === 'enter') === inn) this.fire(a, q.last); }
+      if (a.kind === 'price' && (a.op === 'enter' || a.op === 'exit')) { const lo = Math.min(a.val, a.val2 || a.val), hi = Math.max(a.val, a.val2 || a.val); this.inOut(a, q.last >= lo && q.last <= hi, q.last); }
       else if (a.kind === 'price') this.check(a, q.last, a.val, q.last);
       else if (a.kind === 'draw') { const d = (DrawStore.get(keyOf(a.p, a.s)).list || []).find(x => x.id === a.did); if (!d) continue; const bd = drawingBandAt(d, Date.now());
-        if (bd) { /* 채널: 진입·이탈은 안팎이 바뀔 때, 위·아래 돌파는 그 선과 교차 */ if (a.op === 'enter' || a.op === 'exit') { const inn = q.last >= bd[0] && q.last <= bd[1], st = a.st ||= {}, pv = st.pin; st.pin = inn; if (pv != null && pv !== inn && (a.op === 'enter') === inn) this.fire(a, q.last); } else this.check(a, q.last, a.op === 'down' ? bd[0] : bd[1], q.last); continue; }
+        if (bd) { /* 채널: 진입·이탈은 안팎이 바뀔 때, 위·아래 돌파는 그 선과 교차 */ if (a.op === 'enter' || a.op === 'exit') this.inOut(a, q.last >= bd[0] && q.last <= bd[1], q.last); else this.check(a, q.last, a.op === 'down' ? bd[0] : bd[1], q.last); continue; }
         const v = drawingPriceAt(d, Date.now()); if (v != null) this.check(a, q.last, v, q.last); }
     }
   },
@@ -2455,9 +2455,15 @@ const Alerts = {
     if (sp.div) { try { /* 마감된 봉(n-1)에서 확정된 것만: 진행 중인 봉의 값은 바뀔 수 있습니다 */ const p = a.ind.p, n = ds.bars.length - 2, st = a.st ||= {}; if (n < 1) return; const bt = ds.bars[n].t; if (st.divT == null) { st.divT = bt; return; } if (st.divT === bt) return; const o = IND.rsidiv.calc(ds.C, p), d = o.dv.find(x => x.i1 + p.lbR === n && (a.op === 'anyd' || (a.op === 'bull') === !!x.bull)); st.divT = bt; if (d) { st.divLab = d.lab; this.fire(a, ds.bars[n].c); } } catch (e) { } return; }
     try { const r = sp.ser(ds.C, a.ind.p), n = ds.bars.length - 1, src = r.src[n], tgt = typeof r.tgt === 'number' ? r.tgt : r.tgt[n]; if (src === src && tgt === tgt) this.check(a, src, tgt, ds.bars[n].c); } catch (e) { }
   },
+  /* 봉 단위 시작 시각 (알림의 '봉마다'·'봉 마감 시' 판정용) */
+  bucket(a, now) { try { return ivBucket(now, a.iv || '1m'); } catch (e) { return Math.floor(now / (IVMS[a.iv] || 6e4)); } },
+  /* 채널 진입·이탈: 안팎이 바뀔 때. '봉 마감 시 한 번'이면 봉의 마지막 값으로만 */
+  inOut(a, inn, price) { const st = a.st ||= {};
+    if (a.freq === 'close') { const bt = this.bucket(a, Date.now()), pc = st.pc; st.pc = { bt, inn, price }; if (!pc || pc.bt === bt) return; inn = pc.inn; price = pc.price; }
+    const pv = st.pin; st.pin = inn; if (pv != null && pv !== inn && (a.op === 'enter') === inn) this.fire(a, price); },
   check(a, src, tgt, price) {
     /* 봉 마감 시 한 번 (트레이딩뷰 'Once per bar close'): 봉이 바뀔 때 앞 봉의 마지막 값으로만 판정 */
-    if (a.freq === 'close') { const st = a.st ||= {}, now = Date.now(); let bt; try { bt = ivBucket(now, a.iv || '1m'); } catch (e) { bt = Math.floor(now / (IVMS[a.iv] || 6e4)); } const pc = st.pc; st.pc = { bt, src, tgt, price }; if (!pc || pc.bt === bt) return; src = pc.src; tgt = pc.tgt; price = pc.price; }
+    if (a.freq === 'close') { const st = a.st ||= {}, bt = this.bucket(a, Date.now()), pc = st.pc; st.pc = { bt, src, tgt, price }; if (!pc || pc.bt === bt) return; src = pc.src; tgt = pc.tgt; price = pc.price; }
     const sg = src > tgt ? 1 : src < tgt ? -1 : 0, st = a.st ||= {}, prev = st.prev; if (sg !== 0) st.prev = sg; else return;
     if (a.op === 'gt' || a.op === 'lt') { if (a.op === 'gt' ? sg > 0 : sg < 0) this.fire(a, price); return; } /* 이상·이하: 조건이 맞는 동안 (발동 방식이 반복을 정함) */
     if (prev == null) return; if (prev === sg) return;
@@ -2468,7 +2474,7 @@ const Alerts = {
     const now = Date.now(), st = a.st ||= {};
     if (a.exp && now > a.exp) { a.on = false; save(); this.sync(); return; }
     if (a.freq === 'every' && st.last && now - st.last < 30000) return;
-    const bt = Math.floor(now / (IVMS[a.iv] || 6e4)); if ((a.freq === 'bar' || a.freq === 'close') && st.bar === bt) return; st.bar = bt; st.last = now; a.hits = (a.hits || 0) + 1;
+    const bt = this.bucket(a, now); if ((a.freq === 'bar' || a.freq === 'close') && st.bar === bt) return; st.bar = bt; st.last = now; a.hits = (a.hits || 0) + 1;
     const title = `${symTitle(a.p, a.s)} 알림`, body = (a.msg ? this.fill(a.msg, a, price, now) + ' · ' : '') + this.desc(a) + ` · 현재가 ${fmtP(price, price < 1 ? 6 : price < 100 ? 3 : 2)}`;
     S.alog.unshift({ t: now, id: a.id, k: keyOf(a.p, a.s), title, body }); if (S.alog.length > 120) S.alog.length = 120;
     if (a.freq === 'once') { a.on = false; this.sync(); }
@@ -2944,7 +2950,7 @@ const UI = {
   },
   /* 차트 데이터 내보내기 (트레이딩뷰 'Export chart data'): 봉 OHLCV와 보이는 지표 값. 시각은 차트 시간대 */
   exportCsv(c) {
-    const B = c.ds.bars; if (!B.length) return toast('내보낼 데이터가 없습니다', 'bad'); const cols = [], vals = [];
+    const B = c.ds && c.ds.bars ? c.ds.bars.slice(0, c.N) : []; if (!B.length) return toast('내보낼 데이터가 없습니다', 'bad'); /* 리플레이 중이면 보이는 봉까지만 */ const cols = [], vals = [];
     for (const inst of c.cfg.inds) { if (inst.vis === false) continue; let out; try { out = c.getInd(inst); } catch (e) { continue; } for (const pl of indPlots(inst)) { if (!pl.k || pl.t === 'fill' || pl.t === 'cloud' || !out[pl.k]) continue; cols.push(IND[inst.key].s + ' ' + plName(pl)); vals.push(out[pl.k]); } }
     const q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v, tzs = t => { const d = tzD(t); return d.toISOString().slice(0, 19).replace('T', ' '); };
     const lines = [['time', 'open', 'high', 'low', 'close', 'volume', ...cols].map(q).join(',')];
@@ -3133,7 +3139,7 @@ Object.assign(UI, {
     const render = () => {
       sec.innerHTML = '';
       if (m.kind === 'price') { if (!['up', 'down', 'cross', 'gt', 'lt', 'enter', 'exit'].includes(m.op)) m.op = 'up'; const ch = m.op === 'enter' || m.op === 'exit'; if (ch && !(m.val2 > 0)) m.val2 = +(m.val * 1.02).toPrecision(8); sec.append(field('조건', sel([['up', '가격이 위로 돌파'], ['down', '가격이 아래로 돌파'], ['cross', '가격이 교차'], ['gt', '가격이 이상이 됨'], ['lt', '가격이 이하가 됨'], ['enter', '채널 안으로 들어옴'], ['exit', '채널 밖으로 나감']], m.op, v => { m.op = v; render(); })), field(ch ? '아래 가격' : '가격', num(m.val, v => { m.val = v; }), h('button', { class: 'b bd', onclick: () => { m.val = last; render(); } }, '현재가')), ch ? field('위 가격', num(m.val2, v => { m.val2 = v; })) : null); }
-      else if (m.kind === 'draw') { const L = DrawStore.get(keyOf(m.p, m.s)).list.filter(d => ['hline', 'hray', 'trend', 'ray', 'ext', 'info', 'channel'].includes(d.type)); if (!L.length) sec.append(h('div', { class: 'empty' }, '이 종목에 추세선·수평선 같은 선 드로잉이 없습니다. 먼저 선을 그려 주세요.')); else { if (!L.find(d => d.id === m.did)) m.did = L[0].id; const isCh = (L.find(d => d.id === m.did) || {}).type === 'channel', ops = isCh ? [['enter', '채널 안으로 진입'], ['exit', '채널 밖으로 이탈'], ['up', '위쪽 선을 위로 돌파'], ['down', '아래쪽 선을 아래로 돌파']] : [['up', '가격이 위로 돌파'], ['down', '가격이 아래로 돌파'], ['cross', '가격이 교차']]; if (!ops.some(o => o[0] === m.op)) m.op = ops[0][0]; sec.append(field('드로잉', sel(L.map((d, k) => [d.id, `${DT[d.type].name} #${k + 1}`]), m.did, v => { m.did = v; render(); })), field('조건', sel(ops, m.op, v => { m.op = v; }))); } }
+      else if (m.kind === 'draw') { const L = DrawStore.get(keyOf(m.p, m.s)).list.filter(d => ['hline', 'hray', 'trend', 'ray', 'ext', 'info', 'channel'].includes(d.type)); if (!L.length) sec.append(h('div', { class: 'empty' }, '이 종목에 추세선·수평선 같은 선 드로잉이 없습니다. 먼저 선을 그려 주세요.')); else { if (!L.find(d => d.id === m.did)) m.did = L[0].id; const isCh = (L.find(d => d.id === m.did) || {}).type === 'channel', ops = isCh ? [['enter', '채널 안으로 진입'], ['exit', '채널 밖으로 이탈'], ['up', '위쪽 선을 위로 돌파'], ['down', '아래쪽 선을 아래로 돌파']] : [['up', '가격이 위로 돌파'], ['down', '가격이 아래로 돌파'], ['cross', '가격이 교차']]; if (!ops.some(o => o[0] === m.op)) m.op = ops[0][0]; sec.append(field('드로잉', sel(L.map((d, k) => [d.id, `${DT[d.type].name} #${k + 1}`]), m.did, v => { m.did = v; render(); })), field('조건', sel(ops, m.op, v => { m.op = v; })), isCh || ['trend', 'info'].includes((L.find(d => d.id === m.did) || {}).type) ? h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 6px' } }, '알림은 선을 오른쪽으로 이어서 지금 시각의 값과 비교합니다 (연장하지 않은 선도 같음).') : null); } }
       else if (m.ind.t === 'gen') { const g = m.ind.p ||= {}; if (!IND[g.key]) g.key = 'rsi'; const d = IND[g.key]; g.ip ||= {}; d.params.forEach(q => { if (g.ip[q.k] == null) g.ip[q.k] = q.d; }); const pls = d.plots.filter(x => x.k && x.t !== 'fill' && x.t !== 'cloud'); if (!pls.find(x => x.k === g.pk)) g.pk = pls[0] && pls[0].k; g.tk ||= '__v'; if (g.v == null) g.v = d.levels ? d.levels[d.levels.length - 1] : 0; if (!IALERT.gen.ops.includes(m.op)) m.op = 'up';
         const vf = field('값', num(g.v, v => { g.v = v; }, { step: 'any' })); vf.style.display = g.tk === '__v' ? '' : 'none';
         sec.append(field('알림 종류', sel(Object.entries(IALERT).map(([k, v]) => [k, v.name]), m.ind.t, v => { m.ind.t = v; m.ind.p = {}; (IALERT[v].params || []).forEach(q => m.ind.p[q.k] = q.d); render(); })),
@@ -3147,10 +3153,10 @@ Object.assign(UI, {
     };
     body.append(field('종목', symB), field('종류', sel([['price', '가격'], ['draw', '드로잉 선'], ['ind', '지표 조건']], m.kind, v => { m.kind = v; render(); })), sec,
       field('발동 방식', sel([['once', '한 번만'], ['bar', '봉마다 한 번'], ['close', '봉 마감 시 한 번'], ['every', '조건 충족 시마다 (30초 간격)']], m.freq, v => { m.freq = v; })),
-      field('만료', sel([['0', '없음'], ['1', '1일'], ['7', '7일'], ['30', '30일']], m.exp ? '0' : '0', v => { m.exp = +v ? Date.now() + +v * 864e5 : null; })), field('메모', (() => { const i = h('input', { type: 'text', value: m.msg || '', placeholder: '알림에 함께 표시할 문구', style: { width: '100%' } }); i.oninput = () => { m.msg = i.value; }; return i; })()), field('웹훅 URL', (() => { const i = h('input', { type: 'url', value: m.wh || '', placeholder: 'https://… (선택)', style: { width: '100%' } }); i.oninput = () => { m.wh = i.value.trim(); }; return i; })()), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 4px' } }, '웹훅을 넣으면 알림이 울릴 때 메모를 본문으로 보냅니다. 메모에 {{ticker}} {{close}} {{interval}} {{time}} {{desc}} 를 쓸 수 있습니다.'),
+      field('만료', sel([['0', '없음'], ['1', '1일'], ['7', '7일'], ['30', '30일']], m.exp ? '0' : '0', v => { m.exp = +v ? Date.now() + +v * 864e5 : null; })), field('메모', (() => { const i = h('input', { type: 'text', value: m.msg || '', placeholder: '알림에 함께 표시할 문구', style: { width: '100%' } }); i.oninput = () => { m.msg = i.value; }; return i; })()), field('웹훅 URL', (() => { const i = h('input', { type: 'url', value: m.wh || '', placeholder: 'https://… (선택)', style: { width: '100%' } }); i.oninput = () => { m.wh = i.value.trim(); }; return i; })()), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 4px' } }, '웹훅을 넣으면 알림이 울릴 때 메모를 본문으로 보냅니다 (https 주소만). 메모에 {{ticker}} {{exchange}} {{close}} {{interval}} {{time}} {{desc}} 를 쓸 수 있습니다.'),
       h('div', { class: 'mut', style: { marginTop: '10px', lineHeight: 1.6 } }, '알림은 이 화면(탭)이 열려 있는 동안 동작합니다. 모바일은 화면을 켜 둔 상태에서만 확실히 울립니다. 설정에서 소리, 진동, 텔레그램을 켤 수 있습니다.'));
     render();
-    dialog({ title: a ? '알림 수정' : '알림 만들기', body, buttons: [a ? { label: '삭제', cls: 'dg bd', act: () => { Alerts.remove(a.id); } } : { label: '취소' }, { label: '저장', cls: 'pri', act: () => { if (m.kind === 'price' && !(m.val > 0)) { toast('가격을 입력하세요', 'bad'); return false; } if (m.kind === 'price' && (m.op === 'enter' || m.op === 'exit') && !(m.val2 > 0 && m.val2 !== m.val)) { toast('채널의 위 가격을 아래 가격과 다르게 입력하세요', 'bad'); return false; } if (m.kind === 'draw' && !m.did) { toast('드로잉을 선택하세요', 'bad'); return false; } if (a) { Object.assign(a, m); a.st = {}; a.on = true; save(); Alerts.sync(); App.charts.forEach(x => x.invalidate(2)); } else Alerts.add(m); toast('알림을 저장했습니다', 'ok', 1800); } }] });
+    dialog({ title: a ? '알림 수정' : '알림 만들기', body, buttons: [a ? { label: '삭제', cls: 'dg bd', act: () => { Alerts.remove(a.id); } } : { label: '취소' }, { label: '저장', cls: 'pri', act: () => { if (m.wh && !/^https:\/\/[^\s]+$/i.test(m.wh)) { toast('웹훅 주소는 https:// 로 시작해야 합니다', 'bad'); return false; } if (m.kind === 'price' && !(m.val > 0)) { toast('가격을 입력하세요', 'bad'); return false; } if (m.kind === 'price' && (m.op === 'enter' || m.op === 'exit') && !(m.val2 > 0 && m.val2 !== m.val)) { toast('채널의 위 가격을 아래 가격과 다르게 입력하세요', 'bad'); return false; } if (m.kind === 'draw' && !m.did) { toast('드로잉을 선택하세요', 'bad'); return false; } if (a) { Object.assign(a, m); a.st = {}; a.on = true; save(); Alerts.sync(); App.charts.forEach(x => x.invalidate(2)); } else Alerts.add(m); toast('알림을 저장했습니다', 'ok', 1800); } }] });
   },
   /* ---- 설정 ---- */
   settings(tab) {
