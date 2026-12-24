@@ -345,6 +345,7 @@ const ICO = {
   arrow: '<path d="M5 19L19 5M10 5h9v9"/>', aup: '<path d="M12 20V5M6 11l6-6 6 6"/>', adn: '<path d="M12 4v15M6 13l6 6 6-6"/>', emoji: '<circle cx="12" cy="12" r="8"/><path d="M9 14c1 1.5 5 1.5 6 0M9 10h.01M15 10h.01"/>',
   measure: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M8 12l2 2M11 9l2 2M14 6l2 2"/>', prange: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>', drange: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>', dprange: '<path d="M4 20L20 4M4 20v-5M4 20h5M20 4v5M20 4h-5"/>',
   long: '<rect x="4" y="4" width="16" height="7" fill="currentColor" fill-opacity=".2"/><rect x="4" y="11" width="16" height="9"/><path d="M4 11h16"/>', short: '<rect x="4" y="13" width="16" height="7" fill="currentColor" fill-opacity=".2"/><rect x="4" y="4" width="16" height="9"/>',
+  avprof: '<path d="M5 3v18"/><path d="M5 6h7M5 10h12M5 14h9M5 18h5"/>', barpat: '<path d="M6 4v10M10 7v10M14 5v9M18 9v10" stroke-dasharray="2 2"/><rect x="5" y="7" width="2" height="4"/><rect x="13" y="7" width="2" height="4"/>',
   xabcd: '<path d="M3 18l4-11 5 8 4-9 5 10"/>', cypher: '<path d="M3 18l4-12 4 7 4-10 6 13"/>', drives: '<path d="M2 17l3-5 2 2 4-6 2 2 4-6 3 3"/>', tripat: '<path d="M3 6l5 12 4-9 4 6 5-4M3 6l18 6M8 18l13-6"/>', abcd: '<path d="M3 18l6-10 6 8 6-10"/>', elliott: '<path d="M3 19l4-7 3 4 5-10 2 5 4-6"/>', avwap: '<path d="M4 16c3-6 5 2 8-3s5-3 8-8"/><circle cx="4" cy="16" r="1.8"/>', vprof: '<path d="M4 4v16M4 6h8M4 10h13M4 14h10M4 18h6"/>',
   magnet: '<path d="M6 4v8a6 6 0 0012 0V4h-4v8a2 2 0 01-4 0V4z"/><path d="M6 8h4M14 8h4"/>', stay: '<path d="M12 3v7M8 10h8l-1 5H9zM12 15v6"/>', eyeall: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   trashall: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', more: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
@@ -2046,6 +2047,28 @@ const DT = {
   vprof: { n: 2, name: '볼륨 프로파일', ico: 'vprof', st: ST('#4cc9f0', 1), x: { rows: 32 }, segs() { return []; },
     inside(d, c, P, x, y) { return x >= Math.min(P[0].x, P[1].x) && x <= Math.max(P[0].x, P[1].x) && y >= Math.min(P[0].y, P[1].y) && y <= Math.max(P[0].y, P[1].y); },
     draw(g, d, c, P, o) { const B = c.ds.bars, N = c.N, i1 = clamp(Math.round(Math.min(c.t2i(d.pts[0].t), c.t2i(d.pts[1].t))), 0, N - 1), i2 = clamp(Math.round(Math.max(c.t2i(d.pts[0].t), c.t2i(d.pts[1].t))), 0, N - 1); let lo = Infinity, hi = -Infinity; for (let i = i1; i <= i2; i++) { lo = Math.min(lo, B[i].l); hi = Math.max(hi, B[i].h); } if (!(hi > lo)) return; const R = d.x.rows || 32, bin = new Float64Array(R), step = (hi - lo) / R; for (let i = i1; i <= i2; i++) { const tp = (B[i].h + B[i].l + B[i].c) / 3; bin[clamp(Math.floor((tp - lo) / step), 0, R - 1)] += B[i].v; } let mx = 0, poc = 0; bin.forEach((v, k) => { if (v > mx) { mx = v; poc = k; } }); const x0 = Math.min(P[0].x, P[1].x), W = Math.abs(P[1].x - P[0].x), yT = Math.min(P[0].y, P[1].y), yB = Math.max(P[0].y, P[1].y); g.strokeStyle = hexA(d.st.c, .5); g.lineWidth = 1; g.setLineDash([3, 3]); g.strokeRect(x0, yT, W, yB - yT); g.setLineDash([]); for (let k = 0; k < R; k++) { const y1 = c.py(lo + step * (k + 1)), y2 = c.py(lo + step * k), w = bin[k] / mx * W * .9; g.fillStyle = k === poc ? hexA('#f2b84b', .6) : hexA(d.st.c, .35); g.fillRect(x0, y1 + .5, w, Math.max(1, y2 - y1 - 1)); } const yp = c.py(lo + step * (poc + .5)); g.strokeStyle = '#f2b84b'; g.lineWidth = 1; DU.line(g, [x0, yp, x0 + W, yp]); } },
+  /* 고정 시작점 볼륨 프로파일 (트레이딩뷰 'Anchored Volume Profile'): 고른 봉부터 마지막 봉까지 */
+  avprof: { n: 1, name: '앵커 볼륨 프로파일', ico: 'avprof', st: ST('#4cc9f0', 1), x: { rows: 24 }, segs() { return []; },
+    inside(d, c, P, x, y) { const b = d._bb; return !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; },
+    draw(g, d, c, P, o) { const B = c.ds.bars, N = c.N; if (!N) return; const i1 = clamp(Math.round(c.t2i(d.pts[0].t)), 0, N - 1), i2 = N - 1; let lo = Infinity, hi = -Infinity; for (let i = i1; i <= i2; i++) { lo = Math.min(lo, B[i].l); hi = Math.max(hi, B[i].h); } if (!(hi > lo)) return;
+      const R = d.x.rows || 24, U = new Float64Array(R), D = new Float64Array(R), step = (hi - lo) / R; for (let i = i1; i <= i2; i++) { const q = B[i], r0 = clamp(Math.floor((q.l - lo) / step), 0, R - 1), r1 = clamp(Math.floor((q.h - lo) / step), 0, R - 1), v = q.v / (r1 - r0 + 1); for (let r = r0; r <= r1; r++) (q.c >= q.o ? U : D)[r] += v; }
+      let mx = 0, poc = 0; for (let k = 0; k < R; k++) { const t = U[k] + D[k]; if (t > mx) { mx = t; poc = k; } } const x0 = c.xi(i1), x1 = c.xi(i2) + c.bs / 2, W = Math.max(20, (x1 - x0) * .6), yT = c.py(hi), yB = c.py(lo);
+      d._bb = { x: x0, y: Math.min(yT, yB), w: x1 - x0, h: Math.abs(yB - yT) }; g.strokeStyle = hexA(d.st.c, .45); g.lineWidth = 1; g.setLineDash([3, 3]); g.strokeRect(x0, Math.min(yT, yB), x1 - x0, Math.abs(yB - yT)); g.setLineDash([]);
+      for (let k = 0; k < R; k++) { const y1 = c.py(lo + step * (k + 1)), y2 = c.py(lo + step * k), wu = U[k] / mx * W, wd = D[k] / mx * W, top = Math.min(y1, y2) + .5, hh = Math.max(1, Math.abs(y2 - y1) - 1); g.fillStyle = hexA(TH.up, .3); g.fillRect(x0, top, wu, hh); g.fillStyle = hexA(TH.dn, .3); g.fillRect(x0 + wu, top, wd, hh); }
+      const yp = c.py(lo + step * (poc + .5)); g.strokeStyle = '#f2b84b'; g.lineWidth = 1; DU.line(g, [x0, yp, x1, yp]); g.fillStyle = d.st.c; g.beginPath(); g.arc(P[0].x, c.py(B[i1].l), 3, 0, 7); g.fill(); } },
+  /* 바 패턴 (트레이딩뷰 'Bars Pattern'): 두 점 사이의 봉을 복사해 두고, 옮겨서 비교합니다 */
+  barpat: { n: 2, name: '바 패턴', ico: 'barpat', st: ST('#4cc9f0', 1), x: { mode: 'hl' }, segs() { return []; },
+    inside(d, c, P, x, y) { const b = d._bb; return !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h; },
+    draw(g, d, c, P, o) { const B = c.ds.bars, N = c.N; if (!N) return;
+      if (!d.x.bars) { /* 그리는 중: 고를 구간만 표시 */ const xa = Math.min(P[0].x, P[1].x), xb = Math.max(P[0].x, P[1].x); g.fillStyle = hexA(d.st.c, .1); g.fillRect(xa, 0, xb - xa, o.H || c.plotH); return; }
+      const bars = d.x.bars, i0 = c.t2i(d.pts[0].t), base = d.pts[0].p, bw = Math.max(1, c.bs * .6); let mnY = Infinity, mxY = -Infinity;
+      g.strokeStyle = d.st.c; g.fillStyle = hexA(d.st.c, .35); g.lineWidth = 1;
+      bars.forEach((q, k) => { const x = c.xi(i0 + k), yo = c.py(q[0] * base), yh = c.py(q[1] * base), yl = c.py(q[2] * base), yc = c.py(q[3] * base); mnY = Math.min(mnY, yh, yl); mxY = Math.max(mxY, yh, yl);
+        g.beginPath(); g.moveTo(x, yh); g.lineTo(x, yl); g.stroke(); if (d.x.mode !== 'line') { const t = Math.min(yo, yc), hh = Math.max(1, Math.abs(yc - yo)); if (q[3] >= q[0]) g.strokeRect(x - bw / 2, t, bw, hh); else g.fillRect(x - bw / 2, t, bw, hh); } });
+      const xa = c.xi(i0) - c.bs / 2, xb = c.xi(i0 + bars.length - 1) + c.bs / 2; d._bb = { x: xa, y: mnY, w: xb - xa, h: mxY - mnY }; },
+    /* 다 그렸을 때 그 구간의 봉을 첫 봉 종가에 대한 비율로 복사 */
+    onCreate(c, d) { const B = c.ds.bars, N = c.N, a = clamp(Math.round(Math.min(c.t2i(d.pts[0].t), c.t2i(d.pts[1].t))), 0, N - 1), b = clamp(Math.round(Math.max(c.t2i(d.pts[0].t), c.t2i(d.pts[1].t))), 0, N - 1), b0 = B[a] && B[a].c || 1; if (b - a < 1) return false;
+      d.x.bars = []; for (let i = a; i <= Math.min(b, a + 500); i++) d.x.bars.push([B[i].o / b0, B[i].h / b0, B[i].l / b0, B[i].c / b0]); d.pts[0] = { t: B[a].t, p: B[a].c }; d.pts[1] = { t: B[Math.min(b, a + 500)].t, p: B[Math.min(b, a + 500)].c }; return true; } },
   xabcd: polyT('XABCD 패턴', 'xabcd', 5, ['X', 'A', 'B', 'C', 'D'], [[0, 2], [1, 3], [2, 4], [0, 4]], (g, d, c, P) => { const p = d.pts.map(q => q.p), r = [[1, rt(p[2] - p[1], p[1] - p[0])], [2, rt(p[3] - p[2], p[2] - p[1])], [3, rt(p[4] - p[3], p[3] - p[2])]]; r.forEach(([k, t]) => { const q = { x: (P[k].x + P[k + 1].x) / 2 - 0, y: (P[k].y + P[k + 1].y) / 2 }; DU.text(g, t, q.x + 6, q.y, TH.mut, 10); }); }),
   abcd: polyT('ABCD 패턴', 'abcd', 4, ['A', 'B', 'C', 'D'], [[0, 2], [1, 3]], (g, d, c, P) => { const p = d.pts.map(q => q.p); [[1, rt(p[2] - p[1], p[1] - p[0])], [2, rt(p[3] - p[2], p[2] - p[1])]].forEach(([k, t]) => DU.text(g, t, (P[k].x + P[k + 1].x) / 2 + 6, (P[k].y + P[k + 1].y) / 2, TH.mut, 10)); }),
   cypher: polyT('사이퍼 패턴', 'cypher', 5, ['X', 'A', 'B', 'C', 'D'], [[0, 2], [1, 3], [2, 4], [0, 4]], (g, d, c, P) => { const p = d.pts.map(q => q.p); /* 사이퍼: B = XA 되돌림, C = XA 확장(XC/XA), D = XC 되돌림 */ [[1, rt(p[2] - p[1], p[1] - p[0])], [2, rt(p[3] - p[0], p[1] - p[0])], [3, rt(p[4] - p[3], p[3] - p[0])]].forEach(([k, t]) => DU.text(g, t, (P[k].x + P[k + 1].x) / 2 + 6, (P[k].y + P[k + 1].y) / 2, TH.mut, 10)); }),
@@ -2188,7 +2211,7 @@ const DT_GROUPS = [
   ['피보나치 · 피치포크', ['fib', 'fibext', 'fibchan', 'fibtime', 'fibttime', 'fibfan', 'fibspd', 'fibcirc', 'fibwedge', 'fibspiral', 'pitch', 'schiff', 'mschiff', 'pitchfan']],
   ['갠 · 주기', ['gannbox', 'gannfan', 'cycle', 'timecyc', 'sine']],
   ['패턴', ['xabcd', 'cypher', 'abcd', 'tripat', 'drives', 'hs', 'elliott', 'elabc', 'eltri', 'elwxy']],
-  ['예측 · 측정', ['long', 'short', 'measure', 'prange', 'drange', 'avwap', 'vprof']],
+  ['예측 · 측정', ['long', 'short', 'measure', 'prange', 'drange', 'avwap', 'vprof', 'avprof', 'barpat']],
   ['도형', ['rect', 'rotrect', 'circle', 'ellipse', 'tri', 'arc', 'curve', 'path', 'brush', 'hl']],
   ['주석', ['text', 'note', 'callout', 'plabel', 'pnote', 'signp', 'flagm', 'arrow', 'aup', 'adn', 'emoji']]
 ];
@@ -2288,6 +2311,7 @@ class DrawLayer {
     if (T.min && d.pts.length < T.min) { this.c.invalidate(2); return; }
     if (App.tmpMeasure && d.type === 'measure') { App.tmpMeasure = false; d.tmp = true; this.list.push(d); this.select(d.id); App.setTool(null); this.c.invalidate(2); return; }
     if (T.onDone) { App.setTool(null); T.onDone(this.c, d); this.c.invalidate(2); return; } /* 영역 확대처럼 그림을 남기지 않는 도구 */
+    if (T.onCreate && T.onCreate(this.c, d) === false) { this.c.invalidate(2); return; }
     DrawStore.snap(this.c.key); this.list.push(d); DrawStore.changed(this.c.key); this.select(d.id);
     if (!App.stay) App.setTool(null);
     if (d.x.text !== undefined && d.x.text !== '' && T.box) setTimeout(() => UI.textDlg(d, this.c), 30);
@@ -3045,13 +3069,13 @@ Object.assign(UI, {
         h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '2px 0 6px' } }, '손절에 닿으면 계좌의 리스크 %만큼 잃도록 수량을 계산합니다. 수수료는 빠져 있습니다.')); }
     if (d.x.lv) { body.append(h('div', { class: 'sech' }, '레벨')); d.x.lv.forEach(l => body.append(h('div', { class: 'fr' }, toggle(l.on, v => E(() => { l.on = v; })), num(l.v, v => E(() => { l.v = v; }), { step: 0.001 }), color(l.c, v => E(() => { l.c = v; }))))); body.append(field('레벨 가격 표시', toggle(d.x.lab !== false, v => E(() => { d.x.lab = v; })))); }
     { /* 템플릿 (트레이딩뷰 드로잉 '템플릿'): 이름을 붙여 모양을 저장하고 골라 씁니다 */
-      const TP = S.dTpl ||= {}, list = TP[d.type] ||= [], snap = () => ({ st: deep(d.st), x: Object.fromEntries(Object.entries(deep(d.x)).filter(([q]) => q !== 'text')) });
+      const TP = S.dTpl ||= {}, list = TP[d.type] ||= [], snap = () => ({ st: deep(d.st), x: Object.fromEntries(Object.entries(deep(d.x)).filter(([q]) => q !== 'text' && q !== 'bars')) });
       const nm = h('input', { type: 'text', placeholder: '템플릿 이름', style: { width: '140px' } }), row = h('div', { class: 'v', style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } });
       const paint = () => { row.innerHTML = ''; list.forEach((t, k) => row.append(h('span', { class: 'chip' }, h('button', { class: 'b bd', title: '이 모양 적용', onclick: () => { E(() => { Object.assign(d.st, deep(t.st)); for (const q in t.x) d.x[q] = deep(t.x[q]); }); dlg && dlg.close && dlg.close(); this.drawSettings(c, d); } }, t.name), h('button', { class: 'b', title: '템플릿 삭제', onclick: () => { list.splice(k, 1); save(); paint(); }, html: icon('x', 12) })))); if (!list.length) row.append(h('span', { class: 'mut' }, '저장한 템플릿이 없습니다')); };
       paint();
       body.append(h('div', { class: 'sech' }, '템플릿'), row, field('', nm, h('button', { class: 'b bd', onclick: () => { const n = nm.value.trim() || ('템플릿 ' + (list.length + 1)); const i = list.findIndex(t => t.name === n); const t = { name: n, ...snap() }; if (i >= 0) list[i] = t; else list.push(t); nm.value = ''; save(); paint(); toast('템플릿을 저장했습니다: ' + n, 'ok', 1500); } }, '현재 모양 저장')));
     }
-    body.append(h('div', { class: 'sech' }, '기본 모양'), field('', h('button', { class: 'b bd', onclick: () => { (S.dDef ||= {})[d.type] = { st: deep(d.st), x: Object.fromEntries(Object.entries(deep(d.x)).filter(([q]) => q !== 'text')) }; save(); toast(T.name + ': 다음부터 이 모양으로 그립니다', 'ok', 1800); } }, '이 모양을 기본값으로'), h('button', { class: 'b bd', onclick: () => { if (S.dDef) delete S.dDef[d.type]; save(); toast(T.name + ' 기본 모양을 처음대로 돌렸습니다', '', 1600); } }, '기본값 초기화')));
+    body.append(h('div', { class: 'sech' }, '기본 모양'), field('', h('button', { class: 'b bd', onclick: () => { (S.dDef ||= {})[d.type] = { st: deep(d.st), x: Object.fromEntries(Object.entries(deep(d.x)).filter(([q]) => q !== 'text' && q !== 'bars')) }; save(); toast(T.name + ': 다음부터 이 모양으로 그립니다', 'ok', 1800); } }, '이 모양을 기본값으로'), h('button', { class: 'b bd', onclick: () => { if (S.dDef) delete S.dDef[d.type]; save(); toast(T.name + ' 기본 모양을 처음대로 돌렸습니다', '', 1600); } }, '기본값 초기화')));
     body.append(h('div', { class: 'sech' }, '표시 봉 단위'), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 6px' } }, '끄거나 범위를 좁히면 그 봉 단위 차트에서만 이 드로잉이 숨겨집니다.'),
       ...IVV.map(([u, l, mn, mx]) => { const cur = d.ivv && d.ivv[u], rg = Array.isArray(cur) ? cur : [mn, mx]; let on = cur !== false, a = rg[0], b = rg[1];
         const setR = () => E(() => { d.ivv ||= {}; if (!on) d.ivv[u] = false; else if (a <= mn && b >= mx) delete d.ivv[u]; else d.ivv[u] = [Math.min(a, b), Math.max(a, b)]; if (!Object.keys(d.ivv).length) delete d.ivv; });
