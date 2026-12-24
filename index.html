@@ -2813,7 +2813,7 @@ const UI = {
   },
   refreshTop() {
     const E = this.el, c = App.chart; if (!c) return; const m = isMob(), cfg = c.cfg;
-    E.sym.innerHTML = `${icon('search', 16)}<span>${symTitle(cfg.p, cfg.s)}</span><small class="hide-m">${provOf(cfg.p).short || ''}</small>`;
+    E.sym.innerHTML = icon('search', 16); E.sym.append(h('span', null, symTitle(cfg.p, cfg.s)), h('small', { class: 'hide-m' }, provOf(cfg.p).short || ''));
     E.ivs.innerHTML = ''; S.favIv.filter(ivP).sort(ivCmp).forEach(iv => E.ivs.append(h('button', { class: 'b' + (iv === cfg.iv ? ' on' : ''), onclick: () => this.setInterval(iv) }, IVTV[iv])));
     if (!S.favIv.includes(cfg.iv)) E.ivs.append(h('button', { class: 'b on', onclick: () => this.setInterval(cfg.iv) }, IVTV[cfg.iv]));
     E.ivb.innerHTML = m ? `<b>${IVSHORT[cfg.iv]}</b>` : icon('chev', 16); E.ivb.classList.remove('on');
@@ -3448,7 +3448,7 @@ Object.assign(UI, {
       t = t.trim(); if (!t) continue;
       if (t.startsWith('###')) { out.push({ sec: t.slice(3).trim() || '섹션', id: uid() }); continue; }
       let [ex, sym] = t.includes(':') ? t.split(':') : ['', t]; ex = ex.toUpperCase(); sym = sym.toUpperCase();
-      const perp = /\.P$/.test(sym); sym = sym.replace(/\.P$/, '');
+      const perp = /\.P$/.test(sym); sym = sym.replace(/\.P$/, ''); if (!/^[\p{L}\p{N}._\-\/=^!&]{1,40}$/u.test(sym)) continue; // 종목명이 아닌 글자는 받지 않습니다
       const p = ex === 'BINANCE' ? (perp ? 'bnF' : 'bnS') : ex === 'BYBIT' ? (perp ? 'byF' : 'byS') : /USDT$|USDC$/.test(sym) && !ex ? 'bnS' : 'demo';
       if (!out.some(x => x.p === p && x.s === sym)) out.push({ p, s: sym });
     }
