@@ -915,7 +915,7 @@ const PLN = { hist: '히스토그램', macd: 'MACD', sig: '시그널', up: '위'
 /* 지표를 차트 위/별도 패널 어디에 그릴지 (트레이딩뷰 '옮기기'). 가격 계열 지표만 새 패널로 뺄 수 있습니다 */
 const isOv = i => i.pane ? false : !!IND[i.key].ov;
 /* 지표 분류 (트레이딩뷰 지표 창의 분류처럼) */
-const IND_CAT = [['ma', '이동평균', 'sma ema wma hma vwma dema tema alma lsma alli'], ['trend', '추세·채널', 'bb kc env dc ichi st psar piv zz vwap'], ['osc', '오실레이터', 'rsi srsi macd stoch cci mom ao wr roc trix tsi uo cmo fisher copp dpo bbp'], ['vol', '변동성·추세 강도', 'atr bbw chop hv vortex adx aroon'], ['volu', '거래량', 'obv mfi cmf ad chosc pvt efi']];
+const IND_CAT = [['ma', '이동평균', 'sma ema wma hma vwma dema tema alma lsma alli'], ['trend', '추세·채널', 'bb kc env dc ichi st psar piv zz afib vwap'], ['osc', '오실레이터', 'rsi srsi macd stoch cci mom ao wr roc trix tsi uo cmo fisher copp dpo bbp'], ['vol', '변동성·추세 강도', 'atr bbw chop hv vortex adx aroon'], ['volu', '거래량', 'obv mfi cmf ad chosc pvt efi']];
 const indCat = k => { for (const [c, , ks] of IND_CAT) if (ks.split(' ').includes(k)) return c; return 'etc'; };
 const plName = x => x.tag || PLN[x.k] || x.k;
 const shiftA = (a, d) => { const r = nanA(a.length + d); for (let i = 0; i < a.length; i++) r[i + d] = a[i]; return r; };
@@ -958,6 +958,12 @@ Object.assign(IND, {
       for (let g = 0; g < 2000; g++) { let k = -1; for (let j = 1; j < pv.length - 2; j++) if (pv[j + 1][0] - pv[j][0] < p.dep) { k = j; break; } if (k < 0) break; const hi = pv[k][1] > pv[k + 1][1]; if (hi ? pv[k][1] > pv[k + 2][1] : pv[k][1] < pv[k + 2][1]) pv[k + 2] = pv[k]; pv.splice(k, 2); }
       for (let k = 1; k < pv.length; k++) { const [i0, v0] = pv[k - 1], [i1, v1] = pv[k]; for (let i = i0; i <= i1; i++) z[i] = i1 === i0 ? v1 : v0 + (v1 - v0) * (i - i0) / (i1 - i0); }
       return { z }; } },
+  afib: { name: '자동 피보나치 되돌림', s: 'Auto Fib', ov: 1, nolab: 1, params: [P('dev', '편차 %', 3, .1, 100, .1), P('dep', '깊이', 10, 1, 100, 1)],
+    plots: [[0, '#8592a6'], [.236, '#f04452'], [.382, '#f2b84b'], [.5, '#2fbf8a'], [.618, '#4cc9f0'], [.786, '#b388ff'], [1, '#8592a6']].map(([v, c], k) => ({ k: 'f' + k, tag: String(v), t: 'line', c, w: 1 })),
+    /* 지그재그의 마지막 확정 구간(두 꼭짓점)에 피보나치 되돌림을 그립니다 (트레이딩뷰 Auto Fib Retracement) */
+    calc: (X, p) => { const L = X.c.length, o = {}; for (let k = 0; k < 7; k++) o['f' + k] = nanA(L); const z = IND.zz.calc(X, p).z, pv = []; for (let i = 1; i < L - 1; i++) { const a = z[i - 1], b = z[i], c = z[i + 1]; if (b === b && a === a && c === c && (b - a) * (c - b) < 0) pv.push(i); }
+      if (pv.length < 1) return o; const i1 = pv[pv.length - 1], i0 = pv.length > 1 ? pv[pv.length - 2] : 0, v0 = z[i0], v1 = z[i1]; if (!(v0 === v0 && v1 === v1)) return o;
+      [0, .236, .382, .5, .618, .786, 1].forEach((r, k) => { const y = v1 + (v0 - v1) * r; for (let i = i0; i < L; i++) o['f' + k][i] = y; }); return o; } },
   bbp: { name: '볼린저 밴드 %B', s: '%B', params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], levels: [0, 1], plots: [{ k: 'b', t: 'line', c: '#4cc9f0' }],
     calc: (X, p) => { const c = arr(X.c), m = sma(c, p.len), sd = stdev(c, p.len), r = nanA(c.length); for (let i = 0; i < c.length; i++) { const w = 2 * p.mult * sd[i]; r[i] = w ? (c[i] - (m[i] - p.mult * sd[i])) / w : NaN; } return { b: r }; } },
   bbw: { name: '볼린저 밴드 폭', s: 'BBW', params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], plots: [{ k: 'w', t: 'line', c: '#ff9f43' }],
@@ -990,7 +996,7 @@ Object.assign(IND, {
     calc: (X, p) => { const c = X.c, L = c.length, r = nanA(L); for (let i = Math.max(p.l, p.s); i < L; i++) r[i] = 100 * ((c[i] - c[i - p.l]) / c[i - p.l] + (c[i] - c[i - p.s]) / c[i - p.s]); return { c: wma(r, p.w) }; } }
 });
 IND_ORDER.splice(IND_ORDER.indexOf('dema') + 1, 0, 'tema', 'alma', 'lsma', 'alli');
-IND_ORDER.splice(IND_ORDER.indexOf('dc') + 1, 0, 'piv', 'zz');
+IND_ORDER.splice(IND_ORDER.indexOf('dc') + 1, 0, 'piv', 'zz', 'afib');
 IND_ORDER.push('bbp', 'bbw', 'chop', 'vortex', 'dpo', 'hv', 'tsi', 'uo', 'efi', 'ad', 'chosc', 'pvt', 'cmo', 'fisher', 'copp');
 function newInd(key) {
   const d = IND[key], inst = { id: uid(), key, params: {}, colors: {}, vis: true };
