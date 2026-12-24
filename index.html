@@ -1096,7 +1096,7 @@ function srcX(X, p) {
   for (let i = 0; i < L; i++) c[i] = k === 'open' ? X.o[i] : k === 'high' ? X.h[i] : k === 'low' ? X.l[i] : k === 'hl2' ? (X.h[i] + X.l[i]) / 2 : k === 'hlc3' ? (X.h[i] + X.l[i] + X.c[i]) / 3 : (X.o[i] + X.h[i] + X.l[i] + X.c[i]) / 4;
   return { ...X, c };
 }
-const indPlots = inst => IND[inst.key].plots.map((p, n) => ({ ...p, c: inst.colors[p.k || 'f' + n] || p.c, pk: p.k || 'f' + n }));
+const indPlots = inst => IND[inst.key].plots.map((p, n) => { const pk = p.k || 'f' + n; return { ...p, c: inst.colors[pk] || p.c, pk, w: (inst.wd || {})[pk] || p.w, hid: !!(inst.hp || {})[pk] }; }); /* 선별 색·두께·숨기기 (트레이딩뷰 지표 '스타일' 탭) */
 
 /* ===== 상태와 테마 ===== */
 const DEF = {
@@ -1539,7 +1539,7 @@ Object.assign(Chart.prototype, {
   },
   drawPlots(g, P, inst, a, b, back) {
     const d = IND[inst.key], out = this.getInd(inst), Y = this.Yf(P), plots = indPlots(inst), N = this.N, bs = this.bs, prm = inst.params;
-    for (const pl of plots) {
+    for (const pl of plots) { if (pl.hid) continue;
       const isBack = pl.t === 'fill' || pl.t === 'cloud'; if (isBack !== back && P.main) continue; if (!P.main && isBack !== back && false) continue;
       const off = pl.off ? pl.off(prm) : 0;
       if (pl.t === 'fill') {
@@ -1582,7 +1582,7 @@ Object.assign(Chart.prototype, {
       const list = P.main ? this.cfg.inds.filter(i => isOv(i) && indOn(this, i)) : (P.inst && indOn(this, P.inst) ? [P.inst] : []), labs = [];
       for (const inst of list) {
         let out; try { out = this.getInd(inst); } catch (e) { continue; }
-        for (const pl of indPlots(inst)) {
+        for (const pl of indPlots(inst)) { if (pl.hid) continue;
           if (!pl.k || pl.t === 'fill' || pl.t === 'cloud' || pl.off || IND[inst.key].nolab) continue; const A = out[pl.k]; if (!A) continue;
           let k = Math.min(N - 1, A.length - 1); while (k > 0 && A[k] !== A[k]) k--; const v = A[k]; if (v !== v) continue;
           const y = P.main ? this.py(v) : this.py(v, P); if (y < P.top + 2 || y > P.top + P.h - 2) continue;
@@ -1691,7 +1691,7 @@ Object.assign(Chart.prototype, {
     for (const r of this.cmpRt || []) { const el = L.cmp && L.cmp[r.it.id]; if (!el) continue; const j = this.cmpIdx(r, this.ds.bars[i].t); set(el, j >= 0 ? fmtP(r.ds.C.c[j], r.ds.dec) : '', r.it.c); }
     for (const inst of c.inds) {
       const el = L.ind[inst.id]; if (!el) continue; const out = this.getInd(inst); let s = '', cols = [];
-      for (const pl of indPlots(inst)) { if (!pl.k) continue; const v = out[pl.k][i]; if (v === v && v != null) { s += (s ? '  ' : '') + (isOv(inst) ? fmtP(v, this.dec) : Math.abs(v) >= 1e6 ? fmtV(v) : v.toFixed(Math.abs(v) < 1 ? 4 : 2)); cols.push(pl.c); } }
+      for (const pl of indPlots(inst)) { if (!pl.k || pl.hid) continue; const v = out[pl.k][i]; if (v === v && v != null) { s += (s ? '  ' : '') + (isOv(inst) ? fmtP(v, this.dec) : Math.abs(v) >= 1e6 ? fmtV(v) : v.toFixed(Math.abs(v) < 1 ? 4 : 2)); cols.push(pl.c); } }
       if (el._s !== s) { el._s = s; el.innerHTML = ''; s.split('  ').forEach((x, k) => el.append(h('span', { style: { color: cols[k] || '', marginRight: '6px' } }, x))); }
     }
     if (this === App.chart && UI.sideTab === 'dw' && UI.dwUpdate) UI.dwUpdate();
@@ -3063,7 +3063,7 @@ Object.assign(UI, {
       body.append(field('소스', selBox(SRCS.concat(others), inst.params.src || 'close', v => { const was = String(inst.params.src || '').startsWith('i:'); inst.params.src = v; const si = v.startsWith('i:') ? c.cfg.inds.find(q => q.id === v.split(':')[1]) : null; if (IND[inst.key].ov && (si || was)) inst.pane = !!(si && !isOv(si)); c.maxP = null; c.buildLegends(); upd(); }))); }
     d.params.forEach(q => body.append(field(q.l, q.o ? selBox(q.o, inst.params[q.k], v => { inst.params[q.k] = +v; upd(); }) : num(inst.params[q.k], v => { inst.params[q.k] = v; upd(); }, { min: q.min, max: q.max, step: q.step }))));
     const pl = indPlots(inst).filter(p => p.k && p.t !== 'fill' && p.t !== 'cloud'); if (pl.length) body.append(h('div', { class: 'sech' }, '알림'), field('', h('button', { class: 'b bd', onclick: () => { if (String(inst.params.src || '').startsWith('i:')) return toast('다른 지표를 소스로 쓰는 지표에는 아직 알림을 걸 수 없습니다', 'bad', 2600); const d0 = IND[inst.key]; this.alertDlg(null, { chart: c, iv: inst.tf && indMtfOk(inst.key) && ivMsOf(inst.tf) > c.ms ? inst.tf : null, ind: { t: 'gen', p: { key: inst.key, ip: deep(inst.params), pk: pl[0].k, tk: '__v', v: d0.levels ? d0.levels[d0.levels.length - 1] : +(c.getInd(inst)[pl[0].k] || [])[c.N - 1] || 0 } } }); } }, '이 지표로 알림 만들기')));
-    if (pl.length) body.append(h('div', { class: 'sech' }, '색상')); pl.forEach(p => body.append(field(plName(p), color(p.c, v => { inst.colors[p.pk] = v; upd(); }))));
+    if (pl.length) body.append(h('div', { class: 'sech' }, '스타일')); pl.forEach(p => { const wn = num(p.w || 1.5, v => { (inst.wd ||= {})[p.pk] = clamp(v, .5, 6); upd(); }, { min: .5, max: 6, step: .5 }); wn.style.width = '64px'; wn.title = '두께'; body.append(field(plName(p), toggle(!p.hid, v => { inst.hp ||= {}; if (v) delete inst.hp[p.pk]; else inst.hp[p.pk] = 1; upd(); }), color(p.c, v => { inst.colors[p.pk] = v; upd(); }), p.t === 'line' || !p.t ? wn : null)); });
     if (indMtfOk(inst.key) && !String(inst.params.src || '').startsWith('i:')) { body.append(field('타임프레임', selBox([['', '차트와 같음'], ...ivList().filter(k => ivMsOf(k) > c.ms).map(k => [k, IVLAB[k]])], inst.tf || '', v => { inst.tf = v || undefined; c.clearMtf(inst.id); upd(); })), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-4px 0 8px' } }, '차트보다 큰 봉으로 계산해 겹쳐 그립니다 (예: 1시간 차트에 4시간 RSI).'), field('봉 마감 기다리기', toggle(inst.tfWait !== false, v => { inst.tfWait = v; upd(); }))); }
     if (IND[inst.key].ov) body.append(field('새 패널에 따로 표시', toggle(!!inst.pane, v => { inst.pane = v; c.maxP = null; c.buildLegends(); upd(); })));
     body.append(field('표시', toggle(inst.vis !== false, v => { inst.vis = v; upd(); })));
