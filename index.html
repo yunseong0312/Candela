@@ -1133,12 +1133,23 @@ const keyOf = (p, s) => p + ':' + s;
 /* 오른쪽 여백 (트레이딩뷰 설정의 '오른쪽 여백', 봉 개수) */
 const rMargin = () => S.rmargin != null ? S.rmargin : isMob() ? 3 : 8;
 
+/* 점선을 그릴 때 화면에서 아주 먼 점까지 이어진 선은 브라우저가 점을 수백만 개 만들다 멈춥니다.
+   점선일 때만 각 선분을 화면 주변 상자 안으로 잘라 그립니다 (방향은 그대로) */
+function safeDash(g) {
+  const L = 2e4; let dashed = false, lx = 0, ly = 0, has = false; const mv = g.moveTo.bind(g), ln = g.lineTo.bind(g), sd = g.setLineDash.bind(g), bp = g.beginPath.bind(g);
+  const clip = (x1, y1, x2, y2) => { let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1; for (const [p, q] of [[-dx, x1 + L], [dx, L - x1], [-dy, y1 + L], [dy, L - y1]]) { if (p === 0) { if (q < 0) return null; } else { const r = q / p; if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; } } } return [x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy]; };
+  g.setLineDash = a => { dashed = !!(a && a.length && a.some(v => v > 0)); return sd(a); };
+  g.beginPath = () => { has = false; return bp(); };
+  g.moveTo = (x, y) => { lx = x; ly = y; has = true; return dashed && !(Math.abs(x) < L && Math.abs(y) < L) ? undefined : mv(x, y); };
+  g.lineTo = (x, y) => { if (!dashed || (Math.abs(x) < L && Math.abs(y) < L && Math.abs(lx) < L && Math.abs(ly) < L) || !has) { const r = ln(x, y); lx = x; ly = y; has = true; return r; }
+    const c = clip(lx, ly, x, y); lx = x; ly = y; if (!c) return; mv(c[0], c[1]); ln(c[2], c[3]); };
+}
 /* ===== 차트 엔진: 구조, 좌표, 스케일 ===== */
 class Chart {
   constructor(root, idx) {
     this.idx = idx; this.root = root; this.cfg = S.charts[idx]; this.id = uid();
     root.classList.add('chart');
-    this.cv = h('canvas'); this.tc = h('canvas'); this.g = this.cv.getContext('2d'); this.gt = this.tc.getContext('2d');
+    this.cv = h('canvas'); this.tc = h('canvas'); this.g = this.cv.getContext('2d'); this.gt = this.tc.getContext('2d'); safeDash(this.g); safeDash(this.gt);
     this.legs = h('div'); this.badge = h('div', { class: 'badge' });
     this.bPct = h('button', { title: '퍼센트 스케일', onclick: () => { this.cfg.pct = !this.cfg.pct; this.cfg.idx = false; if (this.cfg.pct) this.cfg.log = false; this.resetScale(); save(); this.syncBtns(); } }, '%');
     this.bLog = h('button', { title: '로그 스케일', onclick: () => { this.cfg.log = !this.cfg.log; if (this.cfg.log) { this.cfg.pct = false; this.cfg.idx = false; } this.resetScale(); save(); this.syncBtns(); } }, 'log');
@@ -1723,7 +1734,7 @@ Object.assign(Chart.prototype, {
 Object.assign(Chart.prototype, {
   bindInput() {
     const el = this.tc; this.ptrs = new Map(); this.drag = null; this.pinch = null; this.plus = null;
-    el.addEventListener('pointerdown', e => this.pDown(e)); el.addEventListener('pointermove', e => this.pMove(e));
+    /* 첫 화면 배치 전(패널 없음)에 들어온 포인터는 무시 */ el.addEventListener('pointerdown', e => { if (this.main) this.pDown(e); }); el.addEventListener('pointermove', e => { if (this.main) this.pMove(e); });
     el.addEventListener('pointerup', e => this.pUp(e)); el.addEventListener('pointercancel', e => this.pUp(e));
     el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.drag) { this.hv = null; this.lastEmit = null; Bus.emit('xh', { from: this.id, t: null }); this.invalidate(1); } });
     el.addEventListener('wheel', e => this.onWheel(e), { passive: false });
@@ -2112,7 +2123,9 @@ const DT = {
       DU.ls(g, o.st); DU.poly(g, P); g.stroke();
       if (P.length === 4) { const L = (a, b) => ({ a, b }), l1 = L(P[0], P[2]), l2 = L(P[1], P[3]); const d1x = l1.b.x - l1.a.x, d1y = l1.b.y - l1.a.y, d2x = l2.b.x - l2.a.x, d2y = l2.b.y - l2.a.y, den = d1x * d2y - d1y * d2x;
         const dir = Math.sign(P[3].x - P[0].x) || 1; let ex = (dir > 0 ? Math.max(P[2].x, P[3].x) : Math.min(P[2].x, P[3].x)) + 60 * dir; if (Math.abs(den) > 1e-6) { const t = ((l2.a.x - l1.a.x) * d2y - (l2.a.y - l1.a.y) * d2x) / den, ix = l1.a.x + t * d1x, dd = (ix - P[3].x) * dir; if (dd > 0 && dd < 4000) ex = ix; } /* 오른쪽에서 왼쪽으로 그려도 꼭짓점 쪽으로 */
-        const yAt = (l, x) => l.a.y + (l.b.y - l.a.y) * (x - l.a.x) / ((l.b.x - l.a.x) || 1e-9);
+        /* 두 점의 x가 같으면 연장하지 않음: 아주 긴 점선은 브라우저를 멈추게 합니다. 좌표도 화면 근처로 자름 */
+        if (Math.abs(d1x) < 1 || Math.abs(d2x) < 1) { P.forEach((p, k) => DU.tag(g, 'ABCD'[k], p.x, p.y - 13, TH.dark ? '#2a3445' : '#394353', '#fff', 'center', 10)); return; }
+        ex = clamp(ex, -o.W, o.W * 2); const yAt = (l, x) => clamp(l.a.y + (l.b.y - l.a.y) * (x - l.a.x) / (l.b.x - l.a.x), -o.H * 2, o.H * 3);
         g.fillStyle = fillA(d, .1); g.beginPath(); g.moveTo(P[0].x, P[0].y); g.lineTo(ex, yAt(l1, ex)); g.lineTo(ex, yAt(l2, ex)); g.lineTo(P[1].x, P[1].y); g.closePath(); g.fill();
         g.setLineDash([5, 4]); g.beginPath(); g.moveTo(P[0].x, P[0].y); g.lineTo(ex, yAt(l1, ex)); g.moveTo(P[1].x, P[1].y); g.lineTo(ex, yAt(l2, ex)); g.stroke(); g.setLineDash([]); }
       P.forEach((p, k) => { const up = k > 0 ? P[k].y < P[k - 1].y : P[1] && P[0].y > P[1].y; DU.tag(g, 'ABCD'[k], p.x, p.y + (up ? -13 : 13), TH.dark ? '#2a3445' : '#394353', '#fff', 'center', 10); }); } },
