@@ -1709,6 +1709,16 @@ Object.assign(Chart.prototype, {
         { label: '맨 앞으로', icon: 'front', act: () => this.dl.order(dh, 'front') }, { label: '맨 뒤로', icon: 'back', act: () => this.dl.order(dh, 'back') },
         { sep: 1 },
         dh.lock ? null : { label: '삭제', icon: 'trash', key: 'Del', act: () => this.dl.del(dh) }], { minWidth: 200 }); }
+    /* 지표 패널에서 우클릭: 그 지표 메뉴 */
+    if (!pane.main && pane.inst && p.x < this.plotW) { const it = pane.inst, subs = cf.inds.filter(x => !isOv(x)), k = subs.indexOf(it);
+      return popMenu({ x: cx, y: cy }, [{ hd: indLabel(it, this.ms) },
+        { label: '설정…', icon: 'gear', act: () => UI.indSettings(this, it) },
+        { label: it.vis === false ? '보이기' : '숨기기', icon: it.vis === false ? 'eye' : 'eyeoff', act: () => { it.vis = it.vis === false; save(); this.buildLegends(); this.invalidate(2); } },
+        { label: this.maxP === it.id ? '패널 원래대로' : '패널 최대화', icon: 'full', act: () => this.toggleMax(it.id) },
+        k > 0 ? { label: '패널 위로', act: () => this.moveSub(it, -1) } : null, k >= 0 && k < subs.length - 1 ? { label: '패널 아래로', act: () => this.moveSub(it, 1) } : null,
+        { sep: 1 },
+        { label: '이 지표로 알림 만들기', icon: 'bellplus', act: () => { const pl = indPlots(it).filter(q => q.k && q.t !== 'fill' && q.t !== 'cloud'); if (!pl.length) return; if (String(it.params.src || '').startsWith('i:')) return toast('다른 지표를 소스로 쓰는 지표에는 아직 알림을 걸 수 없습니다', 'bad', 2600); const d0 = IND[it.key]; UI.alertDlg(null, { chart: this, ind: { t: 'gen', p: { key: it.key, ip: deep(it.params), pk: pl[0].k, tk: '__v', v: d0.levels ? d0.levels[d0.levels.length - 1] : 0 } } }); } },
+        { label: '삭제', icon: 'trash', act: () => this.removeInd(it.id) }], { minWidth: 200 }); }
     /* 가격 축을 우클릭하면 트레이딩뷰처럼 스케일 메뉴 */
     if (p.x >= this.plotW && pane.main) return popMenu({ x: cx, y: cy }, [
       { label: '자동 (화면에 맞춤)', icon: 'refresh', on: !this.mr, act: () => this.resetScale() },
