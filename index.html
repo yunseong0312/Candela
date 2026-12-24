@@ -2845,7 +2845,7 @@ const UI = {
   },
   keysDlg() {
     const K = [['차트', [['숫자 입력 후 Enter', '봉 단위 바꾸기 (5, 2h, 1D, 1W, 3M, 30S)'], ['영문자 입력', '종목 검색'], ['/', '종목 검색'], ['Ctrl+K', '빠른 검색 (지표·도구·명령)'], [',', '봉 단위 입력 상자'], ['Alt+R', '차트 보기 초기화'], ['Alt+I', '가격 축 반전'], ['Alt+G', '날짜로 이동'], ['Alt+A', '알림 만들기'], ['Shift+클릭', '측정'], ['← →', '좌우 이동 (Shift: 크게)'], ['+ −', '확대·축소'], ['End', '최신 봉으로']]],
-      ['그리기', [['Alt+T', '추세선'], ['Alt+H', '수평선'], ['Alt+V', '수직선'], ['Alt+F', '피보나치 되돌림'], ['Alt+Shift+R', '사각형'], ['Alt+C', '평행 채널'], ['Alt+X', '텍스트'], ['Delete', '선택한 드로잉 삭제'], ['Ctrl+Z / Ctrl+Y', '실행 취소 / 다시 실행'], ['Esc', '그리기 취소·선택 해제']]],
+      ['그리기', [['Alt+T', '추세선'], ['Alt+H', '수평선'], ['Alt+V', '수직선'], ['Alt+F', '피보나치 되돌림'], ['Alt+Shift+R', '사각형'], ['Alt+C', '평행 채널'], ['Alt+X', '텍스트'], ['Delete', '선택한 드로잉 삭제'], ['Ctrl+C / Ctrl+V', '드로잉 복사·붙여넣기 (다른 차트에도)'], ['Shift (그리는 중)', '수평·수직으로 고정'], ['Ctrl+Z / Ctrl+Y', '실행 취소 / 다시 실행'], ['Esc', '그리기 취소·선택 해제']]],
       ['관심종목', [['↑ ↓', '위아래 종목으로 (목록을 누른 뒤)'], ['Delete', '선택한 종목 빼기'], ['우클릭', '플래그·섹션·복사 메뉴'], ['Ctrl+클릭 · Shift+클릭', '여러 종목 선택'], ['끌어 놓기', '순서 바꾸기'], ['Alt+W', '현재 종목 관심종목에 추가·빼기'], ['Alt+Enter', '현재 종목에 플래그'], ['Alt+Shift+W', '관심종목 열기']]]];
     dialog({ title: '단축키', body: h('div', null, ...K.map(([t, rows]) => h('div', null, h('div', { class: 'sech' }, t), ...rows.map(([a, b]) => h('div', { class: 'fr', style: { padding: '5px 0' } }, h('label', { style: { width: '190px', flex: '0 0 190px' } }, h('kbd', null, a)), h('span', { class: 'mut' }, b)))))) });
   },
@@ -3573,6 +3573,9 @@ document.addEventListener('keydown', e => {
   const c = App.chart; if (!c) return; const k = e.key, mod = e.ctrlKey || e.metaKey;
   if (k === 'Escape') { closeMenu(); if (c.rpSel) c.stopRp(); else if (c.dl.cre) c.dl.cancel(); else if (App.tool) App.setTool(null); else c.dl.select(null); return; }
   if (k === 'Delete' || k === 'Backspace') { if (c.dl.delSel()) e.preventDefault(); return; }
+  /* 드로잉 복사·붙여넣기 (트레이딩뷰처럼 다른 차트·종목에도): 같은 시각·가격에 붙입니다. 같은 차트면 몇 봉 옆에 */
+  if (mod && k.toLowerCase() === 'c' && !String(window.getSelection && window.getSelection() || '')) { const d = c.dl.cur(); if (d) { App.dclip = { d: deep(d), key: c.key }; toast('드로잉을 복사했습니다 (Ctrl+V로 붙여넣기)', 'ok', 1400); e.preventDefault(); } return; }
+  if (mod && k.toLowerCase() === 'v' && App.dclip) { e.preventDefault(); const n = deep(App.dclip.d); n.id = uid(); n.lock = false; if (App.dclip.key === c.key) n.pts = n.pts.map(p => ({ t: c.i2t(c.t2i(p.t) + 6), p: p.p })); DrawStore.snap(c.key); c.dl.list.push(n); DrawStore.changed(c.key); c.dl.select(n.id); c.invalidate(2); return; }
   if (mod && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? c.dl.redo() : c.dl.undo(); return; }
   if (mod && k.toLowerCase() === 'y') { e.preventDefault(); c.dl.redo(); return; }
   if (k === 'Enter' && !e.altKey) { c.dl.finishPath(); return; }
