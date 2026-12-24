@@ -2061,7 +2061,7 @@ class DrawLayer {
 }
 
 /* ===== 알림 엔진 ===== */
-const OPS = { up: '상향 돌파', down: '하향 돌파', cross: '교차', gt: '이상이 됨', lt: '이하가 됨' };
+const OPS = { up: '상향 돌파', down: '하향 돌파', cross: '교차', gt: '이상이 됨', lt: '이하가 됨', enter: '채널 진입', exit: '채널 이탈' };
 const IALERT = {
   rsi: { name: 'RSI', params: [P('len', '기간', 14), P('level', '기준값', 70, 0, 100)], ops: ['up', 'down'], ser: (C, p) => ({ src: IND.rsi.calc(C, { len: p.len }).rsi, tgt: p.level }) },
   macd: { name: 'MACD 시그널 교차', params: [P('f', '단기', 12), P('s', '장기', 26), P('g', '시그널', 9)], ops: ['up', 'down'], ser: (C, p) => { const o = IND.macd.calc(C, p); return { src: o.macd, tgt: o.sig }; } },
@@ -2069,6 +2069,8 @@ const IALERT = {
   pma: { name: '가격 / EMA 교차', params: [P('len', '기간', 200)], ops: ['up', 'down'], ser: (C, p) => ({ src: arr(C.c), tgt: ema(arr(C.c), p.len) }) },
   bbu: { name: '볼린저 상단 돌파', params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], ops: ['up'], ser: (C, p) => ({ src: arr(C.c), tgt: IND.bb.calc(C, p).up }) },
   gen: { name: '차트 지표 값 (아무 지표)', params: [], ops: ['up', 'down', 'cross', 'gt', 'lt'], ser: (C, p) => { const d = IND[p.key]; if (!d) return { src: [], tgt: NaN }; const ip = p.ip || {}, o = d.calc(srcX(C, ip), ip), n = C.c.length; return { src: o[p.pk] || [], tgt: p.tk === '__v' ? +p.v : p.tk === '__c' ? arr(C.c) : (o[p.tk] || []) }; } },
+  mup: { name: '가격이 % 이상 오름 (N봉 동안)', params: [P('pct', '%', 3, .01, 1000, .01), P('bars', '봉 수', 10, 1, 500, 1)], ops: ['up'], ser: (C, p) => { const c = C.c, L = c.length, r = nanA(L); for (let i = p.bars; i < L; i++) r[i] = (c[i] / c[i - p.bars] - 1) * 100; return { src: r, tgt: p.pct }; } },
+  mdn: { name: '가격이 % 이상 내림 (N봉 동안)', params: [P('pct', '%', 3, .01, 1000, .01), P('bars', '봉 수', 10, 1, 500, 1)], ops: ['down'], ser: (C, p) => { const c = C.c, L = c.length, r = nanA(L); for (let i = p.bars; i < L; i++) r[i] = (c[i] / c[i - p.bars] - 1) * 100; return { src: r, tgt: -p.pct }; } },
   bbl: { name: '볼린저 하단 이탈', params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], ops: ['down'], ser: (C, p) => ({ src: arr(C.c), tgt: IND.bb.calc(C, p).lo }) }
 };
 const AudioCtx = window.AudioContext || window.webkitAudioContext; let actx = null;
@@ -2100,7 +2102,8 @@ const Alerts = {
   onQuote(p, s, q) {
     for (const a of S.alerts) {
       if (!a.on || a.p !== p || a.s !== s) continue;
-      if (a.kind === 'price') this.check(a, q.last, a.val, q.last);
+      if (a.kind === 'price' && (a.op === 'enter' || a.op === 'exit')) { const lo = Math.min(a.val, a.val2 || a.val), hi = Math.max(a.val, a.val2 || a.val), inn = q.last >= lo && q.last <= hi, st = a.st ||= {}, pv = st.pin; st.pin = inn; if (pv != null && pv !== inn && (a.op === 'enter') === inn) this.fire(a, q.last); }
+      else if (a.kind === 'price') this.check(a, q.last, a.val, q.last);
       else if (a.kind === 'draw') { const d = (DrawStore.get(keyOf(a.p, a.s)).list || []).find(x => x.id === a.did); if (!d) continue; const v = drawingPriceAt(d, Date.now()); if (v != null) this.check(a, q.last, v, q.last); }
     }
   },
@@ -2125,7 +2128,9 @@ const Alerts = {
     save(); notify(title, body, a); Bus.emit('alerts');
   },
   desc(a) {
-    if (a.kind === 'price') return `가격 ${fmtP(a.val, a.val < 1 ? 6 : a.val < 100 ? 3 : 2)} ${OPS[a.op]}`;
+    const fp = v => fmtP(v, v < 1 ? 6 : v < 100 ? 3 : 2);
+    if (a.kind === 'price' && (a.op === 'enter' || a.op === 'exit')) return `가격 ${fp(Math.min(a.val, a.val2 || a.val))} ~ ${fp(Math.max(a.val, a.val2 || a.val))} ${OPS[a.op]}`;
+    if (a.kind === 'price') return `가격 ${fp(a.val)} ${OPS[a.op]}`;
     if (a.kind === 'draw') return `드로잉 선 ${OPS[a.op]}`;
     if (a.ind.t === 'gen') { const g = a.ind.p || {}, d = IND[g.key]; if (!d) return '지표'; const pl = d.plots.find(x => x.k === g.pk), pn = pl ? plName(pl) : g.pk, tq = d.plots.find(x => x.k === g.tk), tn = g.tk === '__v' ? String(g.v) : g.tk === '__c' ? '종가' : tq ? plName(tq) : g.tk;
       return `${indLabel({ key: g.key, params: g.ip || {} })} ${pn} ${OPS[a.op]} ${tn} · ${IVLAB[a.iv] || ''}`; }
@@ -2137,13 +2142,14 @@ const Alerts = {
   toggle(a) { a.on = !a.on; a.st = {}; save(); this.sync(); App.charts.forEach(c => c.invalidate(2)); },
   setPrice(a, v) { a.val = v; a.st = {}; save(); Bus.emit('alerts'); App.charts.forEach(c => c.invalidate(2)); },
   openNew(chart, price) { UI.alertDlg(null, { chart, price }); },
+  vals(a) { const v = a._pv != null ? a._pv : a.val; return (a.op === 'enter' || a.op === 'exit') && a.val2 > 0 ? [v, a.val2] : [v]; },
   forChart(c) { return S.alerts.filter(a => a.kind === 'price' && a.p === c.cfg.p && a.s === c.cfg.s); },
   hit(c, x, y) { if (!c.N) return null; for (const a of this.forChart(c)) { const v = a._pv != null ? a._pv : a.val, yy = c.py(v); if (Math.abs(yy - y) <= 6) return a; } return null; },
   drawLines(c, g, P) {
-    for (const a of this.forChart(c)) { const v = a._pv != null ? a._pv : a.val, y = Math.round(c.py(v)) + .5; if (y < P.top || y > P.top + P.h) continue; g.strokeStyle = a.on ? '#f2b84b' : TH.mut; g.lineWidth = 1.2; g.setLineDash(a.on ? [8, 4] : [2, 4]); g.beginPath(); g.moveTo(0, y); g.lineTo(c.plotW, y); g.stroke(); g.setLineDash([]); DU.tag(g, '알림', c.plotW - 6, y - 11, a.on ? '#f2b84b' : TH.mut, '#1a1200', 'right', 10); }
+    for (const a of this.forChart(c)) for (const v of this.vals(a)) { const y = Math.round(c.py(v)) + .5; if (y < P.top || y > P.top + P.h) continue; g.strokeStyle = a.on ? '#f2b84b' : TH.mut; g.lineWidth = 1.2; g.setLineDash(a.on ? [8, 4] : [2, 4]); g.beginPath(); g.moveTo(0, y); g.lineTo(c.plotW, y); g.stroke(); g.setLineDash([]); DU.tag(g, '알림', c.plotW - 6, y - 11, a.on ? '#f2b84b' : TH.mut, '#1a1200', 'right', 10); }
   },
   drawTop(c, g) {
-    for (const a of this.forChart(c)) { const v = a._pv != null ? a._pv : a.val, y = c.py(v); if (y < 0 || y > c.main.h) continue; g.fillStyle = a.on ? '#f2b84b' : TH.mut; g.fillRect(c.plotW, y - 9, c.AW, 18); g.fillStyle = '#1a1200'; g.font = '600 ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(fmtP(v, c.dec), c.plotW + 6, y); }
+    for (const a of this.forChart(c)) for (const v of this.vals(a)) { const y = c.py(v); if (y < 0 || y > c.main.h) continue; g.fillStyle = a.on ? '#f2b84b' : TH.mut; g.fillRect(c.plotW, y - 9, c.AW, 18); g.fillStyle = '#1a1200'; g.font = '600 ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(fmtP(v, c.dec), c.plotW + 6, y); }
   }
 };
 window.Alerts = Alerts;
@@ -2733,7 +2739,7 @@ Object.assign(UI, {
     const sel = (opts, cur, fn) => { const s = h('select', { onchange: () => fn(s.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(cur) }, l))); return s; };
     const render = () => {
       sec.innerHTML = '';
-      if (m.kind === 'price') { if (!['up', 'down', 'cross'].includes(m.op)) m.op = 'up'; sec.append(field('조건', sel([['up', '가격이 위로 돌파'], ['down', '가격이 아래로 돌파'], ['cross', '가격이 교차']], m.op, v => { m.op = v; })), field('가격', num(m.val, v => { m.val = v; }), h('button', { class: 'b bd', onclick: () => { m.val = last; render(); } }, '현재가'))); }
+      if (m.kind === 'price') { if (!['up', 'down', 'cross', 'gt', 'lt', 'enter', 'exit'].includes(m.op)) m.op = 'up'; const ch = m.op === 'enter' || m.op === 'exit'; if (ch && !(m.val2 > 0)) m.val2 = +(m.val * 1.02).toPrecision(8); sec.append(field('조건', sel([['up', '가격이 위로 돌파'], ['down', '가격이 아래로 돌파'], ['cross', '가격이 교차'], ['gt', '가격이 이상이 됨'], ['lt', '가격이 이하가 됨'], ['enter', '채널 안으로 들어옴'], ['exit', '채널 밖으로 나감']], m.op, v => { m.op = v; render(); })), field(ch ? '아래 가격' : '가격', num(m.val, v => { m.val = v; }), h('button', { class: 'b bd', onclick: () => { m.val = last; render(); } }, '현재가')), ch ? field('위 가격', num(m.val2, v => { m.val2 = v; })) : null); }
       else if (m.kind === 'draw') { const L = DrawStore.get(keyOf(m.p, m.s)).list.filter(d => ['hline', 'hray', 'trend', 'ray', 'ext', 'info'].includes(d.type)); if (!L.length) sec.append(h('div', { class: 'empty' }, '이 종목에 추세선·수평선 같은 선 드로잉이 없습니다. 먼저 선을 그려 주세요.')); else { if (!L.find(d => d.id === m.did)) m.did = L[0].id; if (!['up', 'down', 'cross'].includes(m.op)) m.op = 'cross'; sec.append(field('드로잉', sel(L.map((d, k) => [d.id, `${DT[d.type].name} #${k + 1}`]), m.did, v => { m.did = v; })), field('조건', sel([['up', '가격이 위로 돌파'], ['down', '가격이 아래로 돌파'], ['cross', '가격이 교차']], m.op, v => { m.op = v; }))); } }
       else if (m.ind.t === 'gen') { const g = m.ind.p ||= {}; if (!IND[g.key]) g.key = 'rsi'; const d = IND[g.key]; g.ip ||= {}; d.params.forEach(q => { if (g.ip[q.k] == null) g.ip[q.k] = q.d; }); const pls = d.plots.filter(x => x.k && x.t !== 'fill' && x.t !== 'cloud'); if (!pls.find(x => x.k === g.pk)) g.pk = pls[0] && pls[0].k; g.tk ||= '__v'; if (g.v == null) g.v = d.levels ? d.levels[d.levels.length - 1] : 0; if (!IALERT.gen.ops.includes(m.op)) m.op = 'up';
         const vf = field('값', num(g.v, v => { g.v = v; }, { step: 'any' })); vf.style.display = g.tk === '__v' ? '' : 'none';
