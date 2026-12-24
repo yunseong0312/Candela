@@ -315,7 +315,7 @@ const ICO = {
   flat: '<path d="M3 18L21 6M3 18h18"/>', disj: '<path d="M3 16L21 6M3 8l18 10"/>', rotrect: '<path d="M8 3l13 7-5 9L3 12z"/>', curve: '<path d="M3 19C7 4 17 4 21 19"/>', arc: '<path d="M4 18a9 9 0 0 1 16 0"/><circle cx="4" cy="18" r="1.4"/><circle cx="20" cy="18" r="1.4"/>', fibttime: '<path d="M5 4v16M10 4v16M14 4v16M20 4v16"/><path d="M2 15l4-6 4 4" stroke-dasharray="2 2"/>',
   renko: '<path d="M4 18h5v-5H4zM9 13h5V8H9zM14 8h5V3h-5z"/>', lb: '<path d="M5 19V9h4v10zM10 12V4h4v8zM15 16V7h4v9z"/>', kagi: '<path d="M3 18h4V6h5v9h4V4h5"/>', pnf: '<path d="M4 6l4 4M8 6l-4 4M4 13l4 4M8 13l-4 4"/><circle cx="16" cy="9" r="2.5"/><circle cx="16" cy="16" r="2.5"/>', range: '<path d="M6 4v16M5 8h2M5 16h2M12 6v12M11 9h2M11 14h2M18 3v16M17 7h2M17 15h2"/>',
   chevl: '<path d="M15 6l-6 6 6 6"/>', chevr: '<path d="M9 6l6 6-6 6"/>',
-  elabc: '<path d="M3 6l6 12 5-6 7 9"/>', elwxy: '<path d="M3 5l5 9 4-4 5 9 4-4"/>', eltri: '<path d="M3 4l4 15 4-11 4 8 4-5 2 3"/>', hs: '<path d="M2 18l4-7 3 4 4-11 4 11 3-4 3 7"/><path d="M7 15h12" stroke-dasharray="2 2"/>',
+  elabc: '<path d="M3 6l6 12 5-6 7 9"/>', elwxyxz: '<path d="M2 5l4 8 3-3 4 8 3-3 4 6"/>', elwxy: '<path d="M3 5l5 9 4-4 5 9 4-4"/>', eltri: '<path d="M3 4l4 15 4-11 4 8 4-5 2 3"/>', hs: '<path d="M2 18l4-7 3 4 4-11 4 11 3-4 3 7"/><path d="M7 15h12" stroke-dasharray="2 2"/>',
   regr: '<path d="M3 17L21 7"/><path d="M3 13L21 3M3 21l18-10" stroke-dasharray="2 2"/>', circle: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1"/>', tangle: '<path d="M4 19L19 6M4 19h14"/><path d="M11 19a7 7 0 00-2-5"/>',
   cols: '<path d="M6 20v-7M10 20V9M14 20v-5M18 20V5" stroke-width="2.6"/>', linemk: '<path d="M4 16l5-6 4 4 7-8"/><circle cx="9" cy="10" r="1.4"/><circle cx="13" cy="14" r="1.4"/><circle cx="4" cy="16" r="1.4"/><circle cx="20" cy="6" r="1.4"/>',
   step: '<path d="M3 17h5v-6h5v3h4V7h4"/>', hlcarea: '<path d="M3 9l5-3 5 4 8-5M3 17l5-3 5 3 8-5"/><path d="M3 13l5-2 5 3 8-4" stroke-dasharray="2 2"/>', base: '<path d="M3 12h18" stroke-dasharray="2 2"/><path d="M3 15l4-6 4 3 3 6 3-9 4 3"/>',
@@ -1952,14 +1952,18 @@ const infoBox = (g, lines, x, y, bg) => { g.font = '600 11px ' + FONT.split('px 
 const arrowHead = (g, x1, y1, x2, y2, s = 9) => { const a = Math.atan2(y2 - y1, x2 - x1); g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - s * Math.cos(a - .45), y2 - s * Math.sin(a - .45)); g.moveTo(x2, y2); g.lineTo(x2 - s * Math.cos(a + .45), y2 - s * Math.sin(a + .45)); g.stroke(); };
 const meas = (d, c) => { const p0 = d.pts[0], p1 = d.pts[1], dp = p1.p - p0.p, bars = Math.round(c.t2i(p1.t) - c.t2i(p0.t)); return { dp, pct: dp / p0.p * 100, bars, dur: fmtDur(Math.abs(p1.t - p0.t)) }; };
 const fillA = (d, a) => hexA(d.st.fill || d.st.c, d.st.fa != null ? d.st.fa : a);
-function polyT(name, ico, n, labels, dashes, ratios, nf) {
-  return { n, name, ico, st: ST('#4cc9f0', 1.8), x: {}, fillable: true,
+/* 엘리어트 파동 등급 (트레이딩뷰와 같은 표기) */
+const EW_DEG = [['그랜드 슈퍼사이클', 'R', 2], ['슈퍼사이클', 'R', 1], ['사이클', 'R', 0], ['프라이머리', 'N', 2], ['인터미디어트', 'N', 1], ['마이너', 'N', 0], ['미뉴트', 'r', 2], ['미뉴에트', 'r', 1], ['서브미뉴에트', 'r', 0]];
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+function ewLabel(l, deg) { const D = EW_DEG[deg == null ? 5 : deg] || EW_DEG[5]; if (l === '0') return l; let t = /^[1-5]$/.test(l) ? (D[1] === 'R' ? ROMAN[+l] : D[1] === 'r' ? ROMAN[+l].toLowerCase() : l) : (D[1] === 'r' ? l.toLowerCase() : l); return D[2] === 2 ? '((' + t + '))' : D[2] === 1 ? '(' + t + ')' : t; }
+function polyT(name, ico, n, labels, dashes, ratios, nf, ew) {
+  return { n, name, ico, ew, st: ST('#4cc9f0', 1.8), x: ew ? { deg: 5 } : {}, fillable: true,
     segs(d, c, P) { const o = []; for (let i = 1; i < P.length; i++) o.push([P[i - 1].x, P[i - 1].y, P[i].x, P[i].y]); return o; },
     draw(g, d, c, P, o) {
       if (!nf && P.length >= 3 && n > 3 && labels.length >= 5) { g.fillStyle = fillA(d, .1); DU.poly(g, [P[0], P[1], P[2]]); g.fill(); if (P[4]) { DU.poly(g, [P[2], P[3], P[4]]); g.fill(); } }
       DU.ls(g, o.st); DU.poly(g, P); g.stroke();
       g.setLineDash([4, 4]); g.globalAlpha = .7; (dashes || []).forEach(([a, b]) => { if (P[a] && P[b]) { g.beginPath(); g.moveTo(P[a].x, P[a].y); g.lineTo(P[b].x, P[b].y); g.stroke(); } }); g.globalAlpha = 1; g.setLineDash([]);
-      P.forEach((p, k) => { const up = k > 0 ? P[k].y < P[k - 1].y : P[1] && P[0].y > P[1].y, ty = p.y + (up ? -13 : 13); if (labels[k]) DU.tag(g, labels[k], p.x, ty, TH.dark ? '#2a3445' : '#394353', '#fff', 'center', 10); });
+      P.forEach((p, k) => { const up = k > 0 ? P[k].y < P[k - 1].y : P[1] && P[0].y > P[1].y, ty = p.y + (up ? -13 : 13); if (labels[k]) DU.tag(g, ew ? ewLabel(labels[k], d.x.deg) : labels[k], p.x, ty, TH.dark ? '#2a3445' : '#394353', '#fff', 'center', 10); });
       if (ratios) ratios(g, d, c, P);
     } };
 }
@@ -2083,10 +2087,11 @@ const DT = {
         g.fillStyle = fillA(d, .1); g.beginPath(); g.moveTo(P[0].x, P[0].y); g.lineTo(ex, yAt(l1, ex)); g.lineTo(ex, yAt(l2, ex)); g.lineTo(P[1].x, P[1].y); g.closePath(); g.fill();
         g.setLineDash([5, 4]); g.beginPath(); g.moveTo(P[0].x, P[0].y); g.lineTo(ex, yAt(l1, ex)); g.moveTo(P[1].x, P[1].y); g.lineTo(ex, yAt(l2, ex)); g.stroke(); g.setLineDash([]); }
       P.forEach((p, k) => { const up = k > 0 ? P[k].y < P[k - 1].y : P[1] && P[0].y > P[1].y; DU.tag(g, 'ABCD'[k], p.x, p.y + (up ? -13 : 13), TH.dark ? '#2a3445' : '#394353', '#fff', 'center', 10); }); } },
-  elliott: polyT('엘리어트 충격파', 'elliott', 6, ['0', '1', '2', '3', '4', '5'], []),
-  elabc: polyT('엘리어트 조정파 (ABC)', 'elabc', 4, ['0', 'A', 'B', 'C'], []),
-  elwxy: polyT('엘리어트 이중 조합 (WXY)', 'elwxy', 4, ['0', 'W', 'X', 'Y'], []),
-  eltri: polyT('엘리어트 삼각형 (ABCDE)', 'eltri', 6, ['0', 'A', 'B', 'C', 'D', 'E'], [[1, 3], [2, 4]], null, true),
+  elliott: polyT('엘리어트 충격파', 'elliott', 6, ['0', '1', '2', '3', '4', '5'], [], null, false, true),
+  elabc: polyT('엘리어트 조정파 (ABC)', 'elabc', 4, ['0', 'A', 'B', 'C'], [], null, false, true),
+  elwxy: polyT('엘리어트 이중 조합 (WXY)', 'elwxy', 4, ['0', 'W', 'X', 'Y'], [], null, false, true),
+  elwxyxz: polyT('엘리어트 삼중 조합 (WXYXZ)', 'elwxyxz', 6, ['0', 'W', 'X', 'Y', 'X', 'Z'], [], null, true, true),
+  eltri: polyT('엘리어트 삼각형 (ABCDE)', 'eltri', 6, ['0', 'A', 'B', 'C', 'D', 'E'], [[1, 3], [2, 4]], null, true, true),
   hs: polyT('머리어깨 패턴', 'hs', 7, ['', '왼쪽 어깨', '', '머리', '', '오른쪽 어깨', ''], [[2, 4]], null, true),
   /* 회귀 추세: 두 점 사이 종가의 선형 회귀선과 ±표준편차 채널 (트레이딩뷰 기본 2) */
   regr: { n: 2, name: '회귀 추세', ico: 'regr', st: ST('#ff9f43', 1.6, 'solid', { fa: .08 }), x: { dev: 2 }, fillable: true,
@@ -2210,7 +2215,7 @@ const DT_GROUPS = [
   ['선', ['trend', 'ray', 'info', 'ext', 'tangle', 'hline', 'hray', 'vline', 'xline', 'channel', 'regr', 'flat', 'disj']],
   ['피보나치 · 피치포크', ['fib', 'fibext', 'fibchan', 'fibtime', 'fibttime', 'fibfan', 'fibspd', 'fibcirc', 'fibwedge', 'fibspiral', 'pitch', 'schiff', 'mschiff', 'pitchfan']],
   ['갠 · 주기', ['gannbox', 'gannfan', 'cycle', 'timecyc', 'sine']],
-  ['패턴', ['xabcd', 'cypher', 'abcd', 'tripat', 'drives', 'hs', 'elliott', 'elabc', 'eltri', 'elwxy']],
+  ['패턴', ['xabcd', 'cypher', 'abcd', 'tripat', 'drives', 'hs', 'elliott', 'elabc', 'eltri', 'elwxy', 'elwxyxz']],
   ['예측 · 측정', ['long', 'short', 'measure', 'prange', 'drange', 'avwap', 'vprof', 'avprof', 'barpat']],
   ['도형', ['rect', 'rotrect', 'circle', 'ellipse', 'tri', 'arc', 'curve', 'path', 'brush', 'hl']],
   ['주석', ['text', 'note', 'callout', 'plabel', 'pnote', 'signp', 'flagm', 'arrow', 'aup', 'adn', 'emoji']]
@@ -3061,6 +3066,7 @@ Object.assign(UI, {
     if (T.fillable || d.st.fa != null) { body.append(field('채우기 색', color(d.st.fill || d.st.c, v => E(() => { d.st.fill = v; }))), field('채우기 투명도', (() => { const r = h('input', { type: 'range', min: 0, max: 100, value: Math.round((d.st.fa != null ? d.st.fa : .14) * 100) }); r.onchange = () => E(() => { d.st.fa = r.value / 100; }); return r; })())); }
     if (d.st.fs !== undefined) body.append(field('글자 크기', num(d.st.fs, v => E(() => { d.st.fs = v; }), { min: 8, max: 64, step: 1 })));
     if (d.x.text !== undefined) { const ta = h('textarea'); ta.value = d.x.text; ta.onchange = () => E(() => { d.x.text = ta.value; }); body.append(field('문구', ta)); }
+    if (T.ew) body.append(field('파동 등급', selBox(EW_DEG.map(([l], k) => [k, l + ' · ' + ewLabel('1', k) + ' ' + ewLabel('A', k)]), d.x.deg == null ? 5 : d.x.deg, v => E(() => { d.x.deg = +v; }))));
     if ('eL' in d.x) body.append(field('왼쪽 연장', toggle(d.x.eL, v => E(() => { d.x.eL = v; }))));
     if ('eR' in d.x) body.append(field('오른쪽 연장', toggle(d.x.eR, v => E(() => { d.x.eR = v; }))));
     if (d.type === 'long' || d.type === 'short') { const L = DT[d.type], nf = (v, fn, o) => num(v, fn, o || { step: 'any' });
