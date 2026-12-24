@@ -799,7 +799,31 @@ const IND = {
     calc: (X, p) => { const H = hiN(arr(X.h), p.len), Lw = loN(arr(X.l), p.len), r = nanA(X.c.length); for (let i = 0; i < r.length; i++) r[i] = H[i] > Lw[i] ? -100 * (H[i] - X.c[i]) / (H[i] - Lw[i]) : NaN; return { wr: r }; } },
   roc: { name: 'ROC 변화율', s: 'ROC', params: [P('len', '기간', 9)], levels: [0], plots: [{ k: 'roc', t: 'line', c: '#b388ff' }], calc: (X, p) => { const r = nanA(X.c.length); for (let i = p.len; i < r.length; i++) r[i] = (X.c[i] / X.c[i - p.len] - 1) * 100; return { roc: r }; } }
 };
-const IND_ORDER = ['sma', 'ema', 'wma', 'bb', 'vwap', 'ichi', 'st', 'psar', 'dc', 'rsi', 'macd', 'stoch', 'atr', 'cci', 'obv', 'mfi', 'adx', 'wr', 'roc'];
+/* 트레이딩뷰 기본 지표 가운데 자주 쓰는 것을 더합니다 */
+Object.assign(IND, {
+  hma: { name: 'HMA 헐 이동평균', s: 'HMA', ov: 1, params: [P('len', '기간', 9)], plots: [{ k: 'ma', t: 'line', c: '#ff9f43' }],
+    calc: (X, p) => { const c = arr(X.c), n = p.len, a = wma(c, Math.max(1, Math.round(n / 2))), b = wma(c, n), d = nanA(c.length); for (let i = 0; i < d.length; i++) d[i] = 2 * a[i] - b[i]; return { ma: wma(d, Math.max(1, Math.round(Math.sqrt(n)))) }; } },
+  vwma: { name: 'VWMA 거래량 가중 이동평균', s: 'VWMA', ov: 1, params: [P('len', '기간', 20)], plots: [{ k: 'ma', t: 'line', c: '#2dd4bf' }],
+    calc: (X, p) => { const L = X.c.length, pv = nanA(L), v = arr(X.v); for (let i = 0; i < L; i++) pv[i] = X.c[i] * X.v[i]; const a = sma(pv, p.len), b = sma(v, p.len), r = nanA(L); for (let i = 0; i < L; i++) r[i] = b[i] ? a[i] / b[i] : NaN; return { ma: r }; } },
+  kc: { name: '켈트너 채널', s: 'KC', ov: 1, params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], plots: [{ k: 'up', t: 'line', c: '#3d7cff' }, { k: 'ba', t: 'line', c: '#f2b84b', w: 1 }, { k: 'lo', t: 'line', c: '#3d7cff' }, { t: 'fill', a: 'up', b: 'lo', c: '#3d7cff' }],
+    calc: (X, p) => { const b = ema(arr(X.c), p.len), r = ema(trueRange(X), p.len), up = nanA(b.length), lo = nanA(b.length); for (let i = 0; i < b.length; i++) { up[i] = b[i] + p.mult * r[i]; lo[i] = b[i] - p.mult * r[i]; } return { ba: b, up, lo }; } },
+  env: { name: '엔벨로프', s: 'Env', ov: 1, params: [P('len', '기간', 20), P('pct', '폭 %', 10, .1, 100, .1)], plots: [{ k: 'up', t: 'line', c: '#4cc9f0' }, { k: 'ba', t: 'line', c: '#ff9f43', w: 1 }, { k: 'lo', t: 'line', c: '#4cc9f0' }],
+    calc: (X, p) => { const b = sma(arr(X.c), p.len), up = nanA(b.length), lo = nanA(b.length); for (let i = 0; i < b.length; i++) { up[i] = b[i] * (1 + p.pct / 100); lo[i] = b[i] * (1 - p.pct / 100); } return { ba: b, up, lo }; } },
+  srsi: { name: '스토캐스틱 RSI', s: 'Stoch RSI', params: [P('k', '%K', 3), P('d', '%D', 3), P('rl', 'RSI 기간', 14), P('sl', '스토캐스틱 기간', 14)], levels: [20, 80], range: [0, 100], plots: [{ k: 'k', t: 'line', c: '#4cc9f0' }, { k: 'd', t: 'line', c: '#ff9f43' }],
+    calc: (X, p) => { const r = IND.rsi.calc(X, { len: p.rl }).rsi, H = hiN(r, p.sl), Lw = loN(r, p.sl), f = nanA(r.length); for (let i = 0; i < f.length; i++) f[i] = H[i] > Lw[i] ? (r[i] - Lw[i]) / (H[i] - Lw[i]) * 100 : (H[i] === H[i] ? 0 : NaN); const k = sma(f, p.k); return { k, d: sma(k, p.d) }; } },
+  mom: { name: '모멘텀', s: 'Mom', params: [P('len', '기간', 10)], levels: [0], plots: [{ k: 'm', t: 'line', c: '#4cc9f0' }], calc: (X, p) => { const r = nanA(X.c.length); for (let i = p.len; i < r.length; i++) r[i] = X.c[i] - X.c[i - p.len]; return { m: r }; } },
+  ao: { name: '어썸 오실레이터', s: 'AO', params: [], levels: [0], plots: [{ k: 'ao', t: 'hist', hc: 'sign', c: '#2fbf8a', c2: '#f04452' }],
+    calc: X => { const L = X.c.length, m = nanA(L); for (let i = 0; i < L; i++) m[i] = (X.h[i] + X.l[i]) / 2; const a = sma(m, 5), b = sma(m, 34), r = nanA(L); for (let i = 0; i < L; i++) r[i] = a[i] - b[i]; return { ao: r }; } },
+  cmf: { name: 'CMF 차이킨 자금흐름', s: 'CMF', params: [P('len', '기간', 20)], levels: [0], plots: [{ k: 'cmf', t: 'line', c: '#a3e635' }],
+    calc: (X, p) => { const L = X.c.length, mf = nanA(L), v = arr(X.v); for (let i = 0; i < L; i++) { const hl = X.h[i] - X.l[i]; mf[i] = hl ? ((X.c[i] - X.l[i]) - (X.h[i] - X.c[i])) / hl * X.v[i] : 0; } const a = sma(mf, p.len), b = sma(v, p.len), r = nanA(L); for (let i = 0; i < L; i++) r[i] = b[i] ? a[i] / b[i] : NaN; return { cmf: r }; } },
+  aroon: { name: '아룬', s: 'Aroon', params: [P('len', '기간', 14)], range: [0, 100], plots: [{ k: 'up', t: 'line', c: '#ff9f43' }, { k: 'dn', t: 'line', c: '#3d7cff' }],
+    calc: (X, p) => { const L = X.c.length, n = p.len, up = nanA(L), dn = nanA(L); for (let i = n; i < L; i++) { let hi = -Infinity, lo = Infinity, hk = 0, lk = 0; for (let j = 0; j <= n; j++) { if (X.h[i - j] >= hi) { if (X.h[i - j] > hi) hk = j; hi = Math.max(hi, X.h[i - j]); } if (X.l[i - j] <= lo) { if (X.l[i - j] < lo) lk = j; lo = Math.min(lo, X.l[i - j]); } } up[i] = 100 * (n - hk) / n; dn[i] = 100 * (n - lk) / n; } return { up, dn }; } },
+  trix: { name: 'TRIX', s: 'TRIX', params: [P('len', '기간', 18)], levels: [0], plots: [{ k: 't', t: 'line', c: '#ff7eb6' }],
+    calc: (X, p) => { const L = X.c.length, lc = nanA(L); for (let i = 0; i < L; i++) lc[i] = Math.log(X.c[i]); const e = ema(ema(ema(lc, p.len), p.len), p.len), r = nanA(L); for (let i = 1; i < L; i++) r[i] = (e[i] - e[i - 1]) * 1e4; return { t: r }; } },
+  dema: { name: 'DEMA 이중 지수이동평균', s: 'DEMA', ov: 1, params: [P('len', '기간', 9)], plots: [{ k: 'ma', t: 'line', c: '#ff7eb6' }],
+    calc: (X, p) => { const a = ema(arr(X.c), p.len), b = ema(a, p.len), r = nanA(a.length); for (let i = 0; i < r.length; i++) r[i] = 2 * a[i] - b[i]; return { ma: r }; } }
+});
+const IND_ORDER = ['sma', 'ema', 'wma', 'hma', 'vwma', 'dema', 'bb', 'kc', 'env', 'vwap', 'ichi', 'st', 'psar', 'dc', 'rsi', 'srsi', 'macd', 'stoch', 'atr', 'cci', 'mom', 'ao', 'obv', 'mfi', 'cmf', 'adx', 'aroon', 'wr', 'roc', 'trix'];
 function newInd(key) {
   const d = IND[key], inst = { id: uid(), key, params: {}, colors: {}, vis: true };
   d.params.forEach(q => inst.params[q.k] = q.d);
@@ -2226,8 +2250,11 @@ Object.assign(UI, {
     const body = h('div', null, field('거래량 표시', toggle(S.vol, v => { S.vol = v; save(); App.charts.forEach(x => x.invalidate(2)); })), inp, cur, list); const dlg = dialog({ title: '지표', body });
     const render = () => {
       cur.innerHTML = ''; if (c.cfg.inds.length) { cur.append(h('div', { class: 'sech' }, '적용 중')); c.cfg.inds.forEach(i => cur.append(h('div', { class: 'it' }, h('span', { style: { color: indPlots(i)[0].c } }, '●'), h('div', { class: 'nm' }, indLabel(i)), h('div', { class: 'r' }, h('button', { class: 'b', onclick: () => { dlg.close(); this.indSettings(c, i); }, html: icon('gear', 16) }), h('button', { class: 'b dg', onclick: () => { c.removeInd(i.id); render(); }, html: icon('trash', 16) }))))); }
-      list.innerHTML = ''; const q = inp.value.trim().toLowerCase(); let last = null;
-      IND_ORDER.filter(k => !q || (IND[k].name + IND[k].s).toLowerCase().includes(q)).forEach(k => { const d = IND[k], grp = d.ov ? '차트 위에 표시' : '별도 패널'; if (grp !== last) { list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, grp)); last = grp; } list.append(h('div', { class: 'it', onclick: () => { const inst = c.addInd(k); dlg.close(); toast(d.name + ' 추가됨 — 범례의 톱니바퀴에서 설정하세요', 'ok', 2500); } }, h('div', { class: 'nm' }, d.name), h('div', { class: 'r mut' }, d.s))); });
+      list.innerHTML = ''; const q = inp.value.trim().toLowerCase(); let last = null; const fav = S.indFav ||= [];
+      const row = k => { const d = IND[k], on = fav.includes(k); return h('div', { class: 'it', onclick: () => { c.addInd(k); dlg.close(); toast(d.name + ' 추가됨 — 범례의 톱니바퀴에서 설정하세요', 'ok', 2500); } }, h('div', { class: 'nm' }, d.name), h('div', { class: 'r mut' }, d.s), h('button', { class: 'b', title: on ? '즐겨찾기에서 빼기' : '즐겨찾기', style: { color: on ? '#f2b84b' : '' }, onclick: e => { e.stopPropagation(); const j = fav.indexOf(k); if (j >= 0) fav.splice(j, 1); else fav.push(k); save(); render(); }, html: icon('star', 16) })); };
+      const hit = k => !q || (IND[k].name + IND[k].s).toLowerCase().includes(q);
+      const fv = fav.filter(k => IND[k] && hit(k)); if (fv.length) { list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, '즐겨찾기')); fv.forEach(k => list.append(row(k))); }
+      IND_ORDER.filter(hit).forEach(k => { const d = IND[k], grp = d.ov ? '차트 위에 표시' : '별도 패널'; if (grp !== last) { list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, grp)); last = grp; } list.append(row(k)); });
     };
     inp.oninput = render; render();
   },
