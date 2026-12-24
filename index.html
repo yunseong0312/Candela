@@ -1976,7 +1976,7 @@ const Sync = {
   on() { const I = integ(); return !!(I.url && I.token && I.sync); },
   drawKeys() { const ks = new Set(Object.keys(DrawStore.m)); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('candela:dr:')) ks.add(k.slice(11)); } } catch (e) { } return [...ks]; },
   items() {
-    const o = { layouts: S.layouts, wl: S.wl, alerts: S.alerts.map(a => { const r = { ...a }; delete r.st; delete r._pv; return r; }) };
+    const o = { layouts: S.layouts, wl: S.wl, wlf: S.wlFlags || {}, ivs: { c: S.customIv || [], f: S.favIv || [] }, alerts: S.alerts.map(a => { const r = { ...a }; delete r.st; delete r._pv; return r; }) };
     for (const k of this.drawKeys()) o['dr:' + k] = DrawStore.get(k).list;
     return o;
   },
@@ -1995,7 +1995,7 @@ const Sync = {
     if (r.status === 401) throw new Error('앱 토큰이 올바르지 않습니다'); if (!r.ok) throw new Error('서버 응답 오류 (HTTP ' + r.status + ')'); return r.json();
   },
   apply(k, d, u) {
-    if (k === 'layouts') S.layouts = d; else if (k === 'wl') S.wl = d;
+    if (k === 'layouts') S.layouts = d; else if (k === 'wl') S.wl = d; else if (k === 'wlf') S.wlFlags = d || {}; else if (k === 'ivs') { S.customIv = (d && d.c) || []; if (d && d.f && d.f.length) S.favIv = d.f; }
     else if (k === 'alerts') { const old = new Map(S.alerts.map(a => [a.id, a])); S.alerts = d.map(a => ({ ...a, st: (old.get(a.id) || {}).st || {} })); }
     else if (k.startsWith('dr:')) { const key = k.slice(3), st = DrawStore.get(key); st.list = d; st.undo = []; st.redo = []; LS.set('dr:' + key, d); }
     else return;
