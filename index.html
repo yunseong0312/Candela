@@ -643,11 +643,12 @@ const isBrick = ty => !!BRICK[ty];
 const brickNice = v => { if (!(v > 0)) return 0; const e = Math.pow(10, Math.floor(Math.log10(v))), m = v / e; return (m < 1.5 ? 1 : m < 2.25 ? 2 : m < 3.5 ? 2.5 : m < 7.5 ? 5 : 10) * e; };
 function brickAtr(B, n = 14) { const L = B.length; if (L < 2) return 0; const tr = []; for (let i = 1; i < L; i++) tr.push(Math.max(B[i].h - B[i].l, Math.abs(B[i].h - B[i - 1].c), Math.abs(B[i].l - B[i - 1].c))); const k = Math.min(n, tr.length); let s = 0; for (let i = tr.length - k; i < tr.length; i++) s += tr[i]; return s / k; }
 /* 벽돌 크기: 0이면 ATR(14)을 보기 좋은 숫자로 맞춘 값 (트레이딩뷰 기본값처럼 ATR 기준) */
-function brickBox(ty, B, o) { const v = +(o && o.box) || 0; if (v > 0) return v; const a = brickAtr(B, 14); return brickNice(ty === 'range' ? a * 1.0 : ty === 'pnf' ? a * 0.5 : a); }
+const BRICK_MAX = 20000;
+function brickBox(ty, B, o) { const v = +(o && o.box) || 0, a = brickAtr(B, 14); if (v > 0) return Math.max(v, a / 50 || 0, B.length ? Math.abs(B[B.length - 1].c) * 1e-6 : 0); /* 너무 작은 값은 멈춤을 막으려고 ATR/50까지 올립니다 */ return brickNice(ty === 'range' ? a * 1.0 : ty === 'pnf' ? a * 0.5 : a); }
 function brickBuild(ty, B, o) {
   const out = [], box = brickBox(ty, B, o), L = B.length; if (!L || !(box > 0)) return { bars: out, box };
   let lt = -Infinity, vol = 0;
-  const push = (b, t) => { b.t = Math.max(t, lt + 1); lt = b.t; b.v = vol; vol = 0; out.push(b); return b; };
+  const push = (b, t) => { b.t = Math.max(t, lt + 1); lt = b.t; b.v = vol; vol = 0; out.push(b); if (out.length > BRICK_MAX * 1.5) out.splice(0, out.length - BRICK_MAX); return b; }; /* 너무 많으면 오래된 벽돌부터 버립니다 */
   if (ty === 'renko') {
     let hi = Math.floor(B[0].c / box) * box + box, lo = hi - box;
     for (const q of B) { vol += q.v; const c = q.c;
@@ -684,7 +685,7 @@ function brickBuild(ty, B, o) {
         if (v > cur.l + box) { const c = cur.l + box; cur.h = c; cur.c = c; push(cur, cur.t); cur = { o: c, h: c, l: c, c, t }; }
         else if (v < cur.h - box) { const c = cur.h - box; cur.l = c; cur.c = c; push(cur, cur.t); cur = { o: c, h: c, l: c, c, t }; }
         else { cur.h = Math.max(cur.h, v); cur.l = Math.min(cur.l, v); cur.c = v; break; } } };
-    for (const q of B) { const path = q.c >= q.o ? [q.o, q.l, q.h, q.c] : [q.o, q.h, q.l, q.c]; path.forEach(v => feed(v, q.t)); vol += q.v; }
+    for (const q of B) { const path = q.c >= q.o ? [q.o, q.l, q.h, q.c] : [q.o, q.h, q.l, q.c]; vol += q.v; path.forEach(v => feed(v, q.t)); }
     if (cur) { cur.live = true; push(cur, Math.max(cur.t, B[L - 1].t)); }
   }
   return { bars: out, box };
@@ -692,7 +693,7 @@ function brickBuild(ty, B, o) {
 class BrickDS {
   constructor(base, ty, o) { this.base = base; this.ty = ty; this.o = o || {}; this.p = base.p; this.sym = base.sym; this.iv = base.iv; this.ms = base.ms; this.bars = []; this.C = { t: [], o: [], h: [], l: [], c: [], v: [] }; this.ver = 0; this.ls = new Set(); this.box = 0; this.brick = true;
     this.off = base.on(t => this.sync(t)); if (base.status === 'ok') this.compute(); }
-  get status() { return this.base.status; } get err() { return this.base.err; } get noMore() { return this.base.noMore; } get dec() { return this.base.dec; } get loadingMore() { return this.base.loadingMore; } get rc() { return this.base.rc; }
+  get status() { return this.base.status; } get err() { return this.base.err; } get noMore() { return this.base.noMore || !!this.nm; } get dec() { return this.base.dec; } get loadingMore() { return this.base.loadingMore || !!this.busy; } get rc() { return this.base.rc; }
   on(f) { this.ls.add(f); return () => this.ls.delete(f); }
   emit(t, x) { this.ver++; this.ls.forEach(f => { try { f(t, x); } catch (e) { console.error(e); } }); }
   compute() { const r = brickBuild(this.ty, this.base.bars, this.o); this.bars = r.bars; this.box = r.box; const C = this.C; for (const k of ['t', 'o', 'h', 'l', 'c', 'v']) C[k] = this.bars.map(x => x[k]); }
@@ -700,9 +701,13 @@ class BrickDS {
     if (t === 'error') return this.emit('error');
     if (this.base.status !== 'ok') return;
     const n0 = this.bars.length, l0 = n0 ? this.bars[n0 - 1].t : 0; this.compute(); const n = this.bars.length;
-    if (t === 'load') this.emit('load'); else if (t === 'history') this.emit('history', Math.max(0, n - n0)); else if (n > n0 && n0 && this.bars[n0 - 1] && this.bars[n0 - 1].t === l0) this.emit('new', this.bars[n - 1]); else this.emit('tick');
+    void l0; if (t === 'load') this.emit('load'); else if (t === 'history') this.emit('history', Math.max(0, n - n0)); else if (n > n0 && n0) this.emit('new', this.bars[n - 1]); else this.emit('tick');
   }
-  more() { return this.base.more(); }
+  /* 과거 불러오기: 두 쪽 연속 새 벽돌이 없거나 원래 봉이 너무 많아지면 멈춥니다 (벽돌이 적을 때 끝없이 받는 것을 막음) */
+  async more() { if (this.nm || this.busy) return; this.busy = true; const n0 = this.bars.length, b0 = this.base.bars.length;
+    try { await this.base.more(); } finally { this.busy = false; }
+    if (this.base.bars.length === b0) this.nm = true; else if (this.bars.length <= n0) { this.dry = (this.dry || 0) + 1; if (this.dry >= 2) this.nm = true; } else this.dry = 0;
+    if (this.base.bars.length > BRICK_MAX) this.nm = true; }
   destroy() { this.off && this.off(); this.ls.clear(); }
 }
 const DSM = {
@@ -918,9 +923,9 @@ Object.assign(IND, {
     plots: [{ k: 'jaw', t: 'line', c: '#3d7cff', off: () => 8 }, { k: 'teeth', t: 'line', c: '#f04452', off: () => 5 }, { k: 'lips', t: 'line', c: '#2fbf8a', off: () => 3 }],
     calc: (X, p) => { const L = X.c.length, m = nanA(L); for (let i = 0; i < L; i++) m[i] = (X.h[i] + X.l[i]) / 2; return { jaw: shiftA(rma(m, p.jl), 8), teeth: shiftA(rma(m, p.tl), 5), lips: shiftA(rma(m, p.ll), 3) }; } },
   piv: { name: '피봇 포인트 스탠다드', s: 'Pivots', ov: 1, nolab: 1, params: [{ ...P('ty', '종류', 1, 1, 4, 1), o: PIVT }],
-    plots: [{ k: 'r3', tag: 'R3', t: 'line', c: '#f04452', w: 1 }, { k: 'r2', tag: 'R2', t: 'line', c: '#f04452', w: 1 }, { k: 'r1', tag: 'R1', t: 'line', c: '#f04452', w: 1 }, { k: 'pp', tag: 'P', t: 'line', c: '#f2b84b', w: 1.4 }, { k: 's1', tag: 'S1', t: 'line', c: '#2fbf8a', w: 1 }, { k: 's2', tag: 'S2', t: 'line', c: '#2fbf8a', w: 1 }, { k: 's3', tag: 'S3', t: 'line', c: '#2fbf8a', w: 1 }],
+    plots: [{ k: 'r3', tag: 'R3', seg: 'sg', t: 'line', c: '#f04452', w: 1 }, { k: 'r2', tag: 'R2', seg: 'sg', t: 'line', c: '#f04452', w: 1 }, { k: 'r1', tag: 'R1', seg: 'sg', t: 'line', c: '#f04452', w: 1 }, { k: 'pp', tag: 'P', seg: 'sg', t: 'line', c: '#f2b84b', w: 1.4 }, { k: 's1', tag: 'S1', seg: 'sg', t: 'line', c: '#2fbf8a', w: 1 }, { k: 's2', tag: 'S2', seg: 'sg', t: 'line', c: '#2fbf8a', w: 1 }, { k: 's3', tag: 'S3', seg: 'sg', t: 'line', c: '#2fbf8a', w: 1 }],
     /* 기간 자동: 일중 → 일, 일봉 → 주, 주봉 → 월, 그 이상 → 연 (트레이딩뷰 'Auto') */
-    calc: (X, p) => { const L = X.c.length, T = X.t, ms = barMs(T), per = ms < 864e5 ? '1d' : ms < 6048e5 ? '1w' : ms < 2592e6 ? '1M' : '12M', o = {}; ['pp', 'r1', 'r2', 'r3', 's1', 's2', 's3'].forEach(k => o[k] = nanA(L));
+    calc: (X, p) => { const L = X.c.length, T = X.t, ms = barMs(T), per = ms < 864e5 ? '1d' : ms < 6048e5 ? '1w' : ms < 2592e6 ? '1M' : '12M', o = {}; ['pp', 'r1', 'r2', 'r3', 's1', 's2', 's3', 'sg'].forEach(k => o[k] = nanA(L));
       let cur = null, prev = null, lev = null;
       for (let i = 0; i < L; i++) { const bk = ivBucket(T[i], per);
         if (!cur || bk !== cur.k) { if (cur) { prev = cur; const H = prev.h, Lo = prev.l, C = prev.c, O = prev.o, R = H - Lo, ty = +p.ty; let pp = (H + Lo + C) / 3;
@@ -929,9 +934,9 @@ Object.assign(IND, {
             else if (ty === 4) lev = { pp, r1: C + R * 1.1 / 12, r2: C + R * 1.1 / 6, r3: C + R * 1.1 / 4, s1: C - R * 1.1 / 12, s2: C - R * 1.1 / 6, s3: C - R * 1.1 / 4 };
             else lev = { pp, r1: 2 * pp - Lo, r2: pp + R, r3: H + 2 * (pp - Lo), s1: 2 * pp - H, s2: pp - R, s3: Lo - 2 * (H - pp) };
             void O; }
-          cur = { k: bk, o: X.o[i], h: X.h[i], l: X.l[i], c: X.c[i], st: i }; if (lev) continue; }
+          cur = { k: bk, o: X.o[i], h: X.h[i], l: X.l[i], c: X.c[i], st: i }; }
         else { cur.h = Math.max(cur.h, X.h[i]); cur.l = Math.min(cur.l, X.l[i]); cur.c = X.c[i]; }
-        if (lev) for (const k in lev) o[k][i] = lev[k]; }
+        if (lev) { for (const k in lev) o[k][i] = lev[k]; o.sg[i] = cur.k; } }
       return o; } },
   zz: { name: '지그재그', s: 'ZigZag', ov: 1, params: [P('dev', '편차 %', 5, .1, 100, .1), P('dep', '깊이', 10, 1, 100, 1)], plots: [{ k: 'z', t: 'line', c: '#ff7eb6', w: 2 }],
     calc: (X, p) => { const L = X.c.length, z = nanA(L); if (!L) return { z }; const d = p.dev / 100, pv = []; let dir = 0, ei = 0, ev = X.c[0];
@@ -1420,11 +1425,11 @@ Object.assign(Chart.prototype, {
       } else {
         const arr = out[pl.k]; if (!arr) continue; const lim = Math.min(b + (off > 0 ? 0 : 0), N - 1 + off, arr.length - 1);
         g.beginPath(); let pen = false;
-        const tags = pl.tag ? [] : null;
-        for (let i = Math.max(0, a); i <= lim; i++) { const v = arr[i]; if (v !== v) { pen = false; continue; } const x = this.xi(i), y = Y(v); if (!pen) { g.moveTo(x, y); pen = true; if (tags && !(i > 0 && arr[i - 1] === arr[i - 1])) tags.push([x, y, v]); } else g.lineTo(x, y); }
+        const tags = pl.tag ? [] : null, sg = pl.seg ? out[pl.seg] : null;
+        for (let i = Math.max(0, a); i <= lim; i++) { const v = arr[i]; if (v !== v) { pen = false; continue; } const x = this.xi(i), y = Y(v), nw = sg && i > 0 && sg[i] !== sg[i - 1]; if (!pen || nw) { g.moveTo(x, y); pen = true; if (tags && (nw || !(i > 0 && arr[i - 1] === arr[i - 1]))) tags.push([x, y, v]); } else g.lineTo(x, y); }
         g.strokeStyle = pl.c; g.lineWidth = pl.w || 1.5; g.lineJoin = 'round'; g.stroke();
         /* 피봇처럼 구간마다 끊기는 선: 구간 시작에 이름과 가격 */
-        if (tags) { g.font = '10px ' + FONT.split('px ')[1]; g.fillStyle = pl.c; g.textAlign = 'left'; g.textBaseline = 'bottom'; tags.forEach(([x, y, v]) => g.fillText(pl.tag + (bs > 2 ? ' (' + fmtP(v, this.dec) + ')' : ''), x + 2, y - 1)); }
+        if (tags) { g.save(); g.font = '10px ' + FONT.split('px ')[1]; g.fillStyle = pl.c; g.textAlign = 'left'; g.textBaseline = 'bottom'; tags.forEach(([x, y, v]) => g.fillText(pl.tag + (bs > 2 ? ' (' + fmtP(v, this.dec) + ')' : ''), x + 2, y - 1));  g.restore(); }
       }
     }
   },
@@ -1452,12 +1457,12 @@ Object.assign(Chart.prototype, {
       g.textAlign = 'left'; for (const l of labs) { const yy = Math.round(Math.max(P.top, l.y)); g.fillStyle = l.col; g.fillRect(pw, yy, this.AW, 16); g.fillStyle = lum(l.col) > 160 ? '#111' : '#fff'; g.fillText(l.t, pw + 6, yy + 8); }
     }
     // 전일 종가선 (하루보다 짧은 봉): 선택한 시간대의 어제 마지막 봉 종가
-    if (S.prevClose && this.ms < 864e5 && !this.cfg.pct) {
+    const mm = this.panes[0] && this.panes[0].mini;
+    if (S.prevClose && this.ms < 864e5 && !this.cfg.pct && !mm && !this.ds.brick) {
       const B = this.ds.bars, lastDay = tzD(B[N - 1].t).getUTCDate(); let k = N - 1; while (k > 0 && tzD(B[k].t).getUTCDate() === lastDay) k--;
       if (k > 0 || tzD(B[0].t).getUTCDate() !== lastDay) { const pcv = B[k].c, y = this.py(pcv); if (y >= M.top && y <= M.top + M.h) { g.save(); g.strokeStyle = TH.mut; g.setLineDash([6, 4]); g.lineWidth = 1; g.beginPath(); g.moveTo(0, Math.round(y) + .5); g.lineTo(pw, Math.round(y) + .5); g.stroke(); g.restore(); g.fillStyle = TH.lab; g.fillRect(pw, y - 8, this.AW, 16); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(fmtP(pcv, this.dec), pw + 6, y); g.fillStyle = TH.mut; g.fillText('전일 종가', 6, y - 8); } }
     }
     // 현재가선
-    const mm = this.panes[0] && this.panes[0].mini;
     if (S.lastLine && !mm) {
       const bk = this.ds.brick && !this.rp, bq = bk && this.ds.base.bars[this.ds.base.bars.length - 1], lb = bq ? { t: 0, o: this.ds.bars[N - 1].c, c: bq.c } : this.ds.bars[N - 1], y = this.py(lb.c); const col = lb.c >= lb.o ? TH.up : TH.dn; /* 벽돌 차트: 현재가 선은 실제 마지막 가격 */
       if (y >= M.top && y <= M.top + M.h) {
@@ -1550,7 +1555,7 @@ Object.assign(Chart.prototype, {
     el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.drag) { this.hv = null; this.lastEmit = null; Bus.emit('xh', { from: this.id, t: null }); this.invalidate(1); } });
     el.addEventListener('wheel', e => this.onWheel(e), { passive: false });
     el.addEventListener('contextmenu', e => { e.preventDefault(); if (!(this.drag && this.drag.touch)) this.ctxMenu(e.clientX, e.clientY, this.pos(e)); });
-    el.addEventListener('dblclick', e => { const p = this.pos(e), z = this.zone(p.x, p.y); if (z.k === 'paxis') this.resetScale(); else if (z.k === 'taxis') { this.resetView(); this.viewChanged(); } else if (z.k === 'plot') { const a = window.Alerts && Alerts.hit(this, p.x, p.y); if (a) return UI.alertDlg(a); if (App.tool || this.dl.topHit(p.x, p.y)) return; const P = this.paneAt(p.y); if (this.cfg.inds.some(i => !IND[i.key].ov)) this.toggleMax(P.main ? 'main' : P.inst.id); } });
+    el.addEventListener('dblclick', e => { const p = this.pos(e), z = this.zone(p.x, p.y); if (z.k === 'paxis') this.resetScale(); else if (z.k === 'taxis') { this.resetView(); this.viewChanged(); } else if (z.k === 'plot') { const a = window.Alerts && Alerts.hit(this, p.x, p.y); if (a) return UI.alertDlg(a); if (App.tool || this.dl.topHit(p.x, p.y, 7)) return; const P = this.paneAt(p.y); if (this.cfg.inds.some(i => !IND[i.key].ov)) this.toggleMax(P.main ? 'main' : P.inst.id); } });
     el.style.touchAction = 'none';
   },
   pos(e) { const r = this.tc.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; },
@@ -1954,7 +1959,7 @@ class DrawLayer {
     if (T.segs) for (const s of T.segs(d, c, P, W, H)) if (s && DU.seg(x, y, s[0], s[1], s[2], s[3]) <= tol) return true;
     return !!(T.inside && T.inside(d, c, P, x, y));
   }
-  topHit(x, y, tol) { const L = this.list; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; if (this.vis(q) && this.hitD(q, x, y, tol)) return q; } return null; }
+  topHit(x, y, tol) { if (this.c.panes && this.c.panes[0] && this.c.panes[0].mini) return null; const L = this.list; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; if (this.vis(q) && this.hitD(q, x, y, tol)) return q; } return null; }
   snap(p) {
     const c = this.c, N = c.ds.bars.length; let i = p.i, price = p.p;
     if (S.magnet && N) { const ii = Math.round(p.i); if (ii >= 0 && ii < N) { i = ii; const b = c.ds.bars[ii]; let best = price, bd = Infinity; for (const v of [b.o, b.h, b.l, b.c]) { const dy = Math.abs(c.py(v) - p.y); if (dy < bd) { bd = dy; best = v; } } if (S.magnet === 2 || bd < 32) price = best; } }
