@@ -2524,8 +2524,14 @@ Object.assign(UI, {
       row.ondrop = e => { e.preventDefault(); const after = row.classList.contains('dropa'); row.classList.remove('dropb', 'dropa'); if (!dragIt || dragIt === it) return;
         /* 정렬된 상태에서 옮기면 지금 보이는 순서를 수동 순서로 굳힌 뒤 정렬을 끕니다 (트레이딩뷰와 같음) */
         if (L.sort) { const flat = []; for (const g of groups()) { if (g.sec) flat.push(g.sec); flat.push(...sorted(g.it)); } L.it = flat; L.sort = null; }
-        const A = L.it, from = A.indexOf(dragIt); if (from < 0) return; A.splice(from, 1); let to = A.indexOf(it); if (to < 0) to = A.length; else if (after) to++; A.splice(to, 0, dragIt); save(); rows(); };
+        const A = L.it, from = A.indexOf(dragIt); if (from < 0) return;
+        /* 섹션 머리를 옮기면 그 섹션의 종목도 함께 옮깁니다 */
+        let cnt = 1; if (dragIt.sec != null) while (from + cnt < A.length && A[from + cnt].sec == null) cnt++;
+        const block = A.slice(from, from + cnt); if (block.includes(it)) return; A.splice(from, cnt);
+        let to = A.indexOf(it); if (to < 0) to = A.length; else if (after) { to++; if (dragIt.sec != null && it.sec != null && !it.c) while (to < A.length && A[to].sec == null) to++; }
+        A.splice(to, 0, ...block); save(); rows(); };
     };
+    const longPress = (row, fn) => { let tm = null, x0 = 0, y0 = 0; row.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; x0 = e.clientX; y0 = e.clientY; tm = setTimeout(() => { tm = null; row._lp = true; fn({ preventDefault() { }, clientX: x0, clientY: y0 }); }, 520); }); const stop = e => { if (tm && (e.type !== 'pointermove' || Math.hypot(e.clientX - x0, e.clientY - y0) > 8)) { clearTimeout(tm); tm = null; } }; ['pointerup', 'pointercancel', 'pointermove'].forEach(t => row.addEventListener(t, stop)); row.addEventListener('click', e => { if (row._lp) { row._lp = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true); row.addEventListener('contextmenu', e => { if (e.pointerType === 'touch' || row._lp) e.preventDefault(); }); };
     const rowMenu = (e, it) => { e.preventDefault(); const at = { x: e.clientX, y: e.clientY }, f = flagOf(it), others = W.lists.filter(l => l !== L);
       popMenu(at, [{ label: '차트에서 열기', icon: 'chart', act: () => this.setSymbol(it.p, it.s) }, { label: '비교 종목으로 추가', icon: 'plus', act: () => App.chart.addCmp(it) }, { label: '알림 만들기', icon: 'bellplus', act: () => { const q = Q.get(it.p, it.s); this.setSymbol(it.p, it.s); setTimeout(() => Alerts.openNew(App.chart, q ? q.last : 0), 300); } },
         { sep: 1 }, { hd: '플래그' }, ...FLAGC.map((c, k) => ({ label: FLAGN[k] + (f === k ? ' ✓' : ''), act: () => setFlag(it, k), icon: 'flag', col: c })), f != null ? { label: '플래그 해제', icon: 'x', act: () => setFlag(it, null) } : null,
@@ -2541,7 +2547,7 @@ Object.assign(UI, {
         if (it.sec != null) {
           lastSec = it; const cnt = (() => { let n = 0, on = false; for (const x of L.it) { if (x === it) { on = true; continue; } if (on) { if (x.sec != null) break; n++; } } return n; })();
           const r = h('div', { class: 'wsec' + (it.c ? ' coll' : ''), onclick: () => { it.c = !it.c; save(); rows(); }, oncontextmenu: e => secMenu(e, it) }, h('span', { class: 'chv', html: icon('chev', 14) }), h('span', { class: 'nm' }, it.sec), h('span', { class: 'mut' }, cnt), edit ? h('button', { class: 'b dg del', style: { display: 'flex' }, title: '섹션 삭제', onclick: e => { e.stopPropagation(); L.it.splice(L.it.indexOf(it), 1); save(); rows(); }, html: icon('x', 14) }) : null);
-          mkDrag(r, it); rowOf.set(it, r); rowsEl.append(r); return;
+          mkDrag(r, it); longPress(r, e => secMenu(e, it)); rowOf.set(it, r); rowsEl.append(r); return;
         }
         const act = c && c.cfg.p === it.p && c.cfg.s === it.s, f = flagOf(it);
         const fl = h('span', { class: 'wfl' + (f != null ? ' on' : ''), title: f != null ? FLAGN[f] + ' 플래그 (누르면 해제)' : '플래그 붙이기', style: f != null ? { background: FLAGC[f] } : null, onclick: e => { e.stopPropagation(); setFlag(it, f != null ? null : (this.lastFlag || 0)); } });
@@ -2549,7 +2555,7 @@ Object.assign(UI, {
         const cells = cols.map(([k]) => h('div', { class: 'p' }, '—'));
         const row = h('div', { class: 'wr' + (act ? ' sel' : '') + (hot ? ' hot' : ''), style: { gridTemplateColumns: tmpl }, 'data-k': wlKey(it), onclick: () => { if (!edit) { this.setSymbol(it.p, it.s); rowsEl.focus({ preventScroll: true }); if (isMob()) this.closeSheet(); } }, oncontextmenu: e => rowMenu(e, it) }, fl, nm, ...cells,
           h('button', { class: 'b dg del', style: edit ? { display: 'flex' } : null, title: '삭제', onclick: e => { e.stopPropagation(); if (view != null) setFlag(it, null); else { L.it.splice(L.it.indexOf(it), 1); save(); rows(); } }, html: icon('x', 14) }));
-        mkDrag(row, it); rowOf.set(it, row);
+        mkDrag(row, it); longPress(row, e => rowMenu(e, it)); rowOf.set(it, row);
         offs.push(Q.sub(it.p, it.s, q => {
           cols.forEach(([k], j) => { const v = val(it, k), el = cells[j]; el.textContent = k === 'last' ? fmtLast(v) : k === 'chg' ? fmtChg(v, q.last) : k === 'chgp' ? fmtPct(v) : fmtV(v); if (k === 'chg' || k === 'chgp') el.className = 'p ' + (q.pct >= 0 ? 'up' : 'dn'); });
           const fc = cells[cols.findIndex(([k]) => k === 'last')] || nm; if (q.prev != null && q.prev !== q.last) { fc.classList.remove('fl-up', 'fl-dn'); void fc.offsetWidth; fc.classList.add(q.last > q.prev ? 'fl-up' : 'fl-dn'); }
