@@ -1696,6 +1696,19 @@ Object.assign(Chart.prototype, {
   ctxMenu(cx, cy, p) {
     const pr = this.yp(p.y, this.main), pane = this.paneAt(p.y), i = clamp(Math.round(this.ix(p.x)), 1, this.ds.bars.length - 1), ps = fmtP(pr, this.dec);
     const cf = this.cfg, scale = (k, v) => { cf.pct = (k === 'pct' || k === 'idx') && v; cf.idx = k === 'idx' && v; cf.log = k === 'log' && v; this.resetScale(); save(); this.syncBtns(); };
+    /* 드로잉 위에서 우클릭: 그 드로잉 메뉴 (트레이딩뷰처럼) */
+    const dh = p.x < this.plotW && pane.main && !this.panes[0].mini ? this.dl.topHit(p.x, p.y, 7) : null;
+    if (dh) { this.dl.select(dh); const E = fn => UI.dEdit(this, dh, fn), lineT = ['hline', 'hray', 'trend', 'ray', 'ext', 'info'].includes(dh.type);
+      return popMenu({ x: cx, y: cy }, [{ hd: DT[dh.type].name },
+        { label: '설정…', icon: 'gear', act: () => UI.drawSettings(this, dh) },
+        { label: '복제', icon: 'copy', act: () => this.dl.clone(dh) },
+        { label: dh.lock ? '잠금 해제' : '잠금', icon: dh.lock ? 'unlock' : 'lock', act: () => E(() => { dh.lock = !dh.lock; }) },
+        { label: '숨기기', icon: 'eyeoff', act: () => E(() => { dh.vis = false; }) },
+        lineT ? { label: '이 선에 알림 추가', icon: 'bellplus', act: () => UI.alertDlg(null, { chart: this, did: dh.id }) } : null,
+        { sep: 1 },
+        { label: '맨 앞으로', icon: 'front', act: () => this.dl.order(dh, 'front') }, { label: '맨 뒤로', icon: 'back', act: () => this.dl.order(dh, 'back') },
+        { sep: 1 },
+        dh.lock ? null : { label: '삭제', icon: 'trash', key: 'Del', act: () => this.dl.del(dh) }], { minWidth: 200 }); }
     /* 가격 축을 우클릭하면 트레이딩뷰처럼 스케일 메뉴 */
     if (p.x >= this.plotW && pane.main) return popMenu({ x: cx, y: cy }, [
       { label: '자동 (화면에 맞춤)', icon: 'refresh', on: !this.mr, act: () => this.resetScale() },
@@ -2837,6 +2850,7 @@ Object.assign(UI, {
     const m = a ? deep({ ...a, st: undefined, _pv: undefined }) : { kind: 'price', op: 'up', val: +(opt.price || last).toPrecision(8), iv: c.cfg.iv, freq: 'once', exp: null, msg: '', p: c.cfg.p, s: c.cfg.s, did: null, ind: { t: 'rsi', p: { len: 14, level: 70 } } };
     if (!m.ind) m.ind = { t: 'rsi', p: { len: 14, level: 70 } };
     if (!a && opt.ind) { m.kind = 'ind'; m.ind = deep(opt.ind); m.op = 'up'; if (opt.iv) m.iv = opt.iv; }
+    if (!a && opt.did) { m.kind = 'draw'; m.did = opt.did; m.op = 'cross'; }
     const body = h('div'), sec = h('div'); const symB = h('button', { class: 'b bd', onclick: () => { this.symbolDlg(x => { m.p = x.p; m.s = x.s; symB.textContent = symTitle(m.p, m.s); render(); }); } }, symTitle(m.p, m.s));
     const sel = (opts, cur, fn) => { const s = h('select', { onchange: () => fn(s.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(cur) }, l))); return s; };
     const render = () => {
