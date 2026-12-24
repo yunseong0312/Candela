@@ -1128,6 +1128,19 @@ Object.assign(Chart.prototype, {
       let mv = 0; for (let i = a; i <= b; i++) if (B[i].v > mv) mv = B[i].v;
       if (mv > 0) { const hh = P.h * 0.2, bw = Math.max(1, Math.floor(bs * 0.7)), bx = P.top + P.h; for (let i = a; i <= b; i++) { const x = Math.round(this.xi(i)), v = B[i].v / mv * hh; g.fillStyle = hexA(B[i].c >= B[i].o ? up : dn, .28); g.fillRect(x - (bw >> 1), bx - v, bw, v); } }
     }
+    // 보이는 범위 거래량 프로파일 (트레이딩뷰 VPVR): 가격대별 거래량, 상승·하락 나눔, POC와 70% 가치 영역
+    if (this.cfg.vpvr) {
+      const rows = 24, lo = P.vmin, hi = P.vmax, toP = v => this.cfg.pct ? this.pbase * (1 + v / 100) : this.cfg.log ? Math.exp(v) : v, pl = toP(lo), ph = toP(hi), stp = (ph - pl) / rows;
+      if (stp > 0) {
+        const U = new Float64Array(rows), D = new Float64Array(rows);
+        for (let i = a; i <= Math.min(b, N - 1); i++) { const q = B[i], r0 = clamp(Math.floor((q.l - pl) / stp), 0, rows - 1), r1 = clamp(Math.floor((q.h - pl) / stp), 0, rows - 1), n = r1 - r0 + 1, v = q.v / n; for (let r = r0; r <= r1; r++) (q.c >= q.o ? U : D)[r] += v; }
+        let mx = 0, poc = 0, tot = 0; for (let r = 0; r < rows; r++) { const t = U[r] + D[r]; tot += t; if (t > mx) { mx = t; poc = r; } }
+        let va0 = poc, va1 = poc, acc = U[poc] + D[poc]; while (acc < tot * .7 && (va0 > 0 || va1 < rows - 1)) { const dn = va0 > 0 ? U[va0 - 1] + D[va0 - 1] : -1, up = va1 < rows - 1 ? U[va1 + 1] + D[va1 + 1] : -1; if (up >= dn) { va1++; acc += up; } else { va0--; acc += dn; } }
+        const W2 = this.plotW * .28, x1 = this.plotW;
+        if (mx > 0) for (let r = 0; r < rows; r++) { const ya = Y(pl + r * stp), yb = Y(pl + (r + 1) * stp), y0 = Math.min(ya, yb) + 1, hh = Math.max(1, Math.abs(yb - ya) - 2), wu = U[r] / mx * W2, wd = D[r] / mx * W2, inV = r >= va0 && r <= va1; g.fillStyle = hexA(up, inV ? .38 : .18); g.fillRect(x1 - wu, y0, wu, hh); g.fillStyle = hexA(dn, inV ? .38 : .18); g.fillRect(x1 - wu - wd, y0, wd, hh); }
+        if (mx > 0) { const yp2 = Y(pl + (poc + .5) * stp); g.strokeStyle = TH.dark ? '#f2b84b' : '#c98a12'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, Math.round(yp2) + .5); g.lineTo(x1, Math.round(yp2) + .5); g.stroke(); }
+      }
+    }
     // 지표(배경형)
     const ovs = this.cfg.inds.filter(i => IND[i.key].ov && i.vis !== false);
     for (const inst of ovs) this.drawPlots(g, P, inst, a, b, true);
@@ -2332,7 +2345,7 @@ Object.assign(UI, {
   indDlg() {
     const c = App.chart, inp = h('input', { type: 'search', placeholder: '지표 검색', style: { width: '100%', marginBottom: '8px' } }), cur = h('div'), list = h('div', { class: 'list', style: { margin: '0 -14px' } });
     const tpl = h('div');
-    const body = h('div', null, field('거래량 표시', toggle(S.vol, v => { S.vol = v; save(); App.charts.forEach(x => x.invalidate(2)); })), tpl, inp, cur, list); const dlg = dialog({ title: '지표', body });
+    const body = h('div', null, field('거래량 표시', toggle(S.vol, v => { S.vol = v; save(); App.charts.forEach(x => x.invalidate(2)); })), field('보이는 범위 거래량 프로파일', toggle(!!c.cfg.vpvr, v => { c.cfg.vpvr = v; save(); c.invalidate(2); })), tpl, inp, cur, list); const dlg = dialog({ title: '지표', body });
     /* 지표 템플릿 (트레이딩뷰처럼 지금 지표 묶음을 저장해 두고 한 번에 적용) */
     const drawTpl = () => { const T = S.indTpl ||= []; tpl.innerHTML = '';
       tpl.append(h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', margin: '4px 0 10px', flexWrap: 'wrap' } }, h('span', { class: 'mut' }, '템플릿'),
