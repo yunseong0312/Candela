@@ -2696,6 +2696,13 @@ Object.assign(UI, {
     if ('eL' in d.x) body.append(field('왼쪽 연장', toggle(d.x.eL, v => E(() => { d.x.eL = v; }))));
     if ('eR' in d.x) body.append(field('오른쪽 연장', toggle(d.x.eR, v => E(() => { d.x.eR = v; }))));
     if (d.x.lv) { body.append(h('div', { class: 'sech' }, '레벨')); d.x.lv.forEach(l => body.append(h('div', { class: 'fr' }, toggle(l.on, v => E(() => { l.on = v; })), num(l.v, v => E(() => { l.v = v; }), { step: 0.001 }), color(l.c, v => E(() => { l.c = v; }))))); body.append(field('레벨 가격 표시', toggle(d.x.lab !== false, v => E(() => { d.x.lab = v; })))); }
+    { /* 템플릿 (트레이딩뷰 드로잉 '템플릿'): 이름을 붙여 모양을 저장하고 골라 씁니다 */
+      const TP = S.dTpl ||= {}, list = TP[d.type] ||= [], snap = () => ({ st: deep(d.st), x: Object.fromEntries(Object.entries(deep(d.x)).filter(([q]) => q !== 'text')) });
+      const nm = h('input', { type: 'text', placeholder: '템플릿 이름', style: { width: '140px' } }), row = h('div', { class: 'v', style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } });
+      const paint = () => { row.innerHTML = ''; list.forEach((t, k) => row.append(h('span', { class: 'chip' }, h('button', { class: 'b bd', title: '이 모양 적용', onclick: () => { E(() => { Object.assign(d.st, deep(t.st)); for (const q in t.x) d.x[q] = deep(t.x[q]); }); dlg && dlg.close && dlg.close(); this.drawSettings(c, d); } }, t.name), h('button', { class: 'b', title: '템플릿 삭제', onclick: () => { list.splice(k, 1); save(); paint(); }, html: icon('x', 12) })))); if (!list.length) row.append(h('span', { class: 'mut' }, '저장한 템플릿이 없습니다')); };
+      paint();
+      body.append(h('div', { class: 'sech' }, '템플릿'), row, field('', nm, h('button', { class: 'b bd', onclick: () => { const n = nm.value.trim() || ('템플릿 ' + (list.length + 1)); const i = list.findIndex(t => t.name === n); const t = { name: n, ...snap() }; if (i >= 0) list[i] = t; else list.push(t); nm.value = ''; save(); paint(); toast('템플릿을 저장했습니다: ' + n, 'ok', 1500); } }, '현재 모양 저장')));
+    }
     body.append(h('div', { class: 'sech' }, '기본 모양'), field('', h('button', { class: 'b bd', onclick: () => { (S.dDef ||= {})[d.type] = { st: deep(d.st), x: Object.fromEntries(Object.entries(deep(d.x)).filter(([q]) => q !== 'text')) }; save(); toast(T.name + ': 다음부터 이 모양으로 그립니다', 'ok', 1800); } }, '이 모양을 기본값으로'), h('button', { class: 'b bd', onclick: () => { if (S.dDef) delete S.dDef[d.type]; save(); toast(T.name + ' 기본 모양을 처음대로 돌렸습니다', '', 1600); } }, '기본값 초기화')));
     body.append(h('div', { class: 'sech' }, '표시 봉 단위'), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 6px' } }, '끄거나 범위를 좁히면 그 봉 단위 차트에서만 이 드로잉이 숨겨집니다.'),
       ...IVV.map(([u, l, mn, mx]) => { const cur = d.ivv && d.ivv[u], rg = Array.isArray(cur) ? cur : [mn, mx]; let on = cur !== false, a = rg[0], b = rg[1];
@@ -2703,7 +2710,7 @@ Object.assign(UI, {
         const na = num(a, v => { a = v; setR(); }, { min: mn, max: mx, step: 1 }), nb = num(b, v => { b = v; setR(); }, { min: mn, max: mx, step: 1 }); na.style.width = nb.style.width = '64px';
         return field(l, toggle(on, v => { on = v; setR(); }), na, h('span', { class: 'mut' }, '–'), nb); }));
     body.append(h('div', { class: 'sech' }, '관리'), field('잠금', toggle(d.lock, v => E(() => { d.lock = v; }))), field('표시', toggle(d.vis !== false, v => E(() => { d.vis = v; }))), field('순서', h('button', { class: 'b bd', onclick: () => c.dl.order(d, 'front') }, '맨 앞으로'), h('button', { class: 'b bd', onclick: () => c.dl.order(d, 'back') }, '맨 뒤로')));
-    dialog({ title: T.name + ' 설정', body, buttons: [{ label: '삭제', cls: 'dg bd', act: () => { c.dl.del(d); } }, { label: '닫기', cls: 'pri' }] });
+    const dlg = dialog({ title: T.name + ' 설정', body, buttons: [{ label: '삭제', cls: 'dg bd', act: () => { c.dl.del(d); } }, { label: '닫기', cls: 'pri' }] });
   },
   /* ---- 알림 만들기/수정 ---- */
   alertDlg(a, opt = {}) {
