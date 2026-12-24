@@ -919,6 +919,8 @@ let IND_ORDER = ['sma', 'ema', 'wma', 'hma', 'vwma', 'dema', 'bb', 'kc', 'env', 
 const PLN = { hist: '히스토그램', macd: 'MACD', sig: '시그널', up: '위', lo: '아래', dn: '아래', ba: '기준', ma: '평균', mid: '중간', k: '%K', d: '%D', rsi: 'RSI', cv: '전환선', bs: '기준선', lag: '후행스팬', a: '선행스팬 A', b: '선행스팬 B', t: '값', g: '시그널', p: '+', m: '−' };
 /* 지표를 차트 위/별도 패널 어디에 그릴지 (트레이딩뷰 '옮기기'). 가격 계열 지표만 새 패널로 뺄 수 있습니다 */
 const isOv = i => i.pane ? false : !!IND[i.key].ov;
+/* 다른 지표 패널에 합쳐진 지표면 그 패널 주인 (트레이딩뷰 '위 패널로 합치기') */
+const pgOf = (inds, i) => i.pg && !isOv(i) ? inds.find(x => x.id === i.pg && x !== i && !isOv(x) && !x.pg) || null : null;
 /* 지표 분류 (트레이딩뷰 지표 창의 분류처럼) */
 const IND_CAT = [['ma', '이동평균', 'sma ema wma smma kama hma vwma dema tema alma lsma alli marib macross mcg'], ['trend', '추세·채널', 'bb kc env dc ichi st psar piv pivhl zz afib frac vwap cks median hl52'], ['osc', '오실레이터', 'rsi rsidiv crsi rci bop klinger srsi macd stoch cci mom ao wr roc trix tsi uo cmo fisher copp dpo bbp ppo rvgi kst smi bbpow'], ['vol', '변동성·추세 강도', 'atr adr ulcer bbw chop hv vortex adx aroon sd mass rvi'], ['volu', '거래량', 'obv mfi cmf ad chosc pvt efi volosc netvol eom']];
 const indCat = k => { for (const [c, , ks] of IND_CAT) if (ks.split(' ').includes(k)) return c; return 'etc'; };
@@ -1231,7 +1233,7 @@ class Chart {
 
   /* ---- 패널 구성 ---- */
   layout() {
-    const ins = this.cfg.inds.filter(i => i.vis !== false || true), subs = ins.filter(i => !isOv(i));
+    const ins = this.cfg.inds.filter(i => i.vis !== false || true), subs = ins.filter(i => !isOv(i) && !pgOf(ins, i));
     const avail = Math.max(50, this.H - this.TH), pw = this.cfg.pw ||= {};
     const sw = subs.map(i => pw[i.id] || 0.28), tot = 1 + sw.reduce((a, b) => a + b, 0);
     let mh = avail / tot; const minSub = 70;
@@ -1241,7 +1243,7 @@ class Chart {
     if (this.maxP && !(this.maxP === 'main' ? subs.length : subs.some(i => i.id === this.maxP))) this.maxP = null;
     if (this.maxP) { const mini = 24, big = Math.max(60, avail - mini * subs.length); mh = this.maxP === 'main' ? big : mini; subs.forEach((i, k) => hs[k] = i.id === this.maxP ? big : mini); }
     const panes = [{ main: true, inst: null, top: 0, h: Math.round(mh) }]; let y = Math.round(mh);
-    subs.forEach((inst, k) => { panes.push({ main: false, inst, top: y, h: hs[k] }); y += hs[k]; });
+    subs.forEach((inst, k) => { panes.push({ main: false, inst, guests: ins.filter(i => pgOf(ins, i) === inst), top: y, h: hs[k] }); y += hs[k]; });
     if (this.maxP) panes.forEach(p => p.mini = (p.main ? 'main' : p.inst.id) !== this.maxP);
     if (this.legEls.main) this.legEls.main.classList.toggle('mini', !!panes[0].mini);
     // 기존 범위 유지
@@ -1313,9 +1315,11 @@ class Chart {
     }
     M.autoMin = M.vmin; M.autoMax = M.vmax; M.hi = hi; M.lo = lo;
     for (const P of this.panes) {
-      if (P.main) continue; const d = IND[P.inst.key], out = this.getInd(P.inst); let l = Infinity, hh = -Infinity;
-      for (const pl of d.plots) { if (!pl.k) continue; const arr = out[pl.k]; for (let i = a; i <= b; i++) { const v = arr[i]; if (v === v) { if (v < l) l = v; if (v > hh) hh = v; } } if (pl.t === 'hist') { if (0 < l) l = 0; if (0 > hh) hh = 0; } }
-      if (d.range) { l = Math.min(l, d.range[0]); hh = Math.max(hh, d.range[1]); if (d.range[0] === 0 && d.range[1] === 100) { l = 0; hh = 100; } }
+      if (P.main) continue; let l = Infinity, hh = -Infinity, r01 = true;
+      for (const it of [P.inst, ...(P.guests || [])]) { const d = IND[it.key]; let out; try { out = this.getInd(it); } catch (e) { continue; }
+        for (const pl of d.plots) { if (!pl.k) continue; const arr = out[pl.k]; if (!arr) continue; for (let i = a; i <= b; i++) { const v = arr[i]; if (v === v) { if (v < l) l = v; if (v > hh) hh = v; } } if (pl.t === 'hist') { if (0 < l) l = 0; if (0 > hh) hh = 0; } }
+        if (d.range) { l = Math.min(l, d.range[0]); hh = Math.max(hh, d.range[1]); } if (!(d.range && d.range[0] === 0 && d.range[1] === 100)) r01 = false; }
+      if (r01 && l >= 0 && hh <= 100) { l = 0; hh = 100; }
       if (!isFinite(l)) { l = 0; hh = 1; } if (!(hh > l)) { hh = l + 1; }
       const r = hh - l; P.vmin = l - r * 0.08; P.vmax = hh + r * 0.08;
     }
@@ -1536,6 +1540,7 @@ Object.assign(Chart.prototype, {
       g.strokeStyle = TH.mut; g.globalAlpha = .55; g.setLineDash([3, 4]); g.lineWidth = 1; g.beginPath(); d.levels.forEach(l => { const y = Math.round(Y(l)) + .5; g.moveTo(0, y); g.lineTo(pw, y); }); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
     if (indOn(this, inst)) this.drawPlots(g, P, inst, a, b, false);
+    for (const gi of P.guests || []) if (indOn(this, gi)) this.drawPlots(g, P, gi, a, b, false);
   },
   drawPlots(g, P, inst, a, b, back) {
     const d = IND[inst.key], out = this.getInd(inst), Y = this.Yf(P), plots = indPlots(inst), N = this.N, bs = this.bs, prm = inst.params;
@@ -1579,7 +1584,7 @@ Object.assign(Chart.prototype, {
     const N = this.N; if (!N || !this.panes.length || !this.iR && this.iR !== 0) return; const M = this.main, pw = this.plotW;
     // 지표 마지막 값 라벨 (트레이딩뷰처럼 가격 축에 색 라벨)
     if (S.indLab !== false) for (const P of this.panes) { if (P.mini) continue;
-      const list = P.main ? this.cfg.inds.filter(i => isOv(i) && indOn(this, i)) : (P.inst && indOn(this, P.inst) ? [P.inst] : []), labs = [];
+      const list = P.main ? this.cfg.inds.filter(i => isOv(i) && indOn(this, i)) : [P.inst, ...(P.guests || [])].filter(i => i && indOn(this, i)), labs = [];
       for (const inst of list) {
         let out; try { out = this.getInd(inst); } catch (e) { continue; }
         for (const pl of indPlots(inst)) { if (pl.hid) continue;
@@ -1657,7 +1662,7 @@ Object.assign(Chart.prototype, {
   /* ---- 범례 (DOM) ---- */
   buildLegends() {
     this.legs.innerHTML = ''; this.legEls = {}; this.lv = {};
-    const mk = (id) => { const e = h('div', { class: 'leg' }); this.legs.append(e); this.legEls[id] = e; return e; };
+    const mk = (id) => { if (this.legEls[id]) return this.legEls[id]; const e = h('div', { class: 'leg' }); this.legs.append(e); this.legEls[id] = e; return e; };
     const m = mk('main'); const title = h('div', { class: 'row' }); this.lv.title = h('span', { class: 'ttl' }); this.lv.sub = h('span', { class: 'mut' }); title.append(this.lv.title, this.lv.sub);
     this.lv.o = h('span'); this.lv.h = h('span'); this.lv.l = h('span'); this.lv.c = h('span'); this.lv.chg = h('span'); this.lv.v = h('span');
     const ohlc = h('div', { class: 'row' }, h('span', { class: 'mut' }, 'O'), this.lv.o, h('span', { class: 'mut' }, 'H'), this.lv.h, h('span', { class: 'mut' }, 'L'), this.lv.l, h('span', { class: 'mut' }, 'C'), this.lv.c, this.lv.chg);
@@ -1666,7 +1671,7 @@ Object.assign(Chart.prototype, {
     this.lv.cmp = {};
     (this.cfg.cmp || []).forEach(it => { const vals = h('span'); m.append(h('div', { class: 'row ir' }, h('span', { style: { color: it.c } }, '● ' + symTitle(it.p, it.s)), vals, h('button', { class: 'lb', title: '삭제', onclick: () => this.removeCmp(it.id), html: icon('x', 14) }))); this.lv.cmp[it.id] = vals; }); this.lv.ind = {};
     for (const inst of this.cfg.inds) {
-      const d = IND[inst.key], ov = isOv(inst); const host = ov ? m : mk(inst.id);
+      const d = IND[inst.key], ov = isOv(inst), pg = pgOf(this.cfg.inds, inst); const host = ov ? m : mk(pg ? pg.id : inst.id);
       const vals = h('span', { style: S.legIVal === false ? { display: 'none' } : null }); const nm = h('span', { class: 'mut' }, S.legIArg === false ? IND[inst.key].s : indLabel(inst, this.ms));
       const row = h('div', { class: 'row ir' }, nm, vals,
         h('button', { class: 'lb', title: '표시/숨김', onclick: () => { inst.vis = inst.vis === false; save(); this.invalidate(2); this.buildLegends(); }, html: icon(inst.vis === false ? 'eyeoff' : 'eye', 14) }),
@@ -1698,8 +1703,8 @@ Object.assign(Chart.prototype, {
   },
   /* 별도 패널 지표의 순서 바꾸기 (트레이딩뷰 '패널 위로/아래로') */
   toggleMax(id) { this.maxP = this.maxP === id ? null : id; this.buildLegends(); this.invalidate(2); },
-  moveSub(inst, dir) { const A = this.cfg.inds, subs = A.filter(x => !isOv(x)), k = subs.indexOf(inst), o = subs[k + dir]; if (!o) return; const i1 = A.indexOf(inst), i2 = A.indexOf(o); [A[i1], A[i2]] = [A[i2], A[i1]]; save(); this.buildLegends(); this.invalidate(2); },
-  removeInd(id) { this.cfg.inds = this.cfg.inds.filter(i => i.id !== id); this.cfg.inds.forEach(i => { if (String(i.params.src || '').startsWith('i:' + id + ':')) { i.params.src = 'close'; i.pane = false; this.res.delete(i.id); } }); /* 소스로 쓰던 지표를 지우면 그 지표는 종가로 돌아갑니다 */ this.res.delete(id); this.clearMtf(id); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); },
+  moveSub(inst, dir) { const A = this.cfg.inds, subs = A.filter(x => !isOv(x) && !pgOf(A, x)), k = subs.indexOf(inst), o = subs[k + dir]; if (!o) return; const i1 = A.indexOf(inst), i2 = A.indexOf(o); [A[i1], A[i2]] = [A[i2], A[i1]]; save(); this.buildLegends(); this.invalidate(2); },
+  removeInd(id) { this.cfg.inds = this.cfg.inds.filter(i => i.id !== id); this.cfg.inds.forEach(i => { if (i.pg === id) delete i.pg; }); this.cfg.inds.forEach(i => { if (String(i.params.src || '').startsWith('i:' + id + ':')) { i.params.src = 'close'; i.pane = false; this.res.delete(i.id); } }); /* 소스로 쓰던 지표를 지우면 그 지표는 종가로 돌아갑니다 */ this.res.delete(id); this.clearMtf(id); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); },
   addInd(key) { const inst = newInd(key); this.cfg.inds.push(inst); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); return inst; }
 });
 
@@ -1859,12 +1864,13 @@ Object.assign(Chart.prototype, {
         { sep: 1 },
         dh.lock ? null : { label: '삭제', icon: 'trash', key: 'Del', act: () => this.dl.del(dh) }], { minWidth: 200 }); }
     /* 지표 패널에서 우클릭: 그 지표 메뉴 */
-    if (!pane.main && pane.inst && p.x < this.plotW) { const it = pane.inst, subs = cf.inds.filter(x => !isOv(x)), k = subs.indexOf(it);
+    if (!pane.main && pane.inst && p.x < this.plotW) { const it = pane.inst, subs = cf.inds.filter(x => !isOv(x) && !pgOf(cf.inds, x)), k = subs.indexOf(it), gs = pane.guests || [], merge = to => { cf.inds.forEach(x => { if (x.pg === it.id) x.pg = to ? to.id : undefined; }); if (to) it.pg = to.id; else delete it.pg; cf.inds.forEach(x => { if (!x.pg) delete x.pg; }); save(); this.buildLegends(); this.invalidate(2); };
       return popMenu({ x: cx, y: cy }, [{ hd: indLabel(it, this.ms) },
         { label: '설정…', icon: 'gear', act: () => UI.indSettings(this, it) },
         { label: it.vis === false ? '보이기' : '숨기기', icon: it.vis === false ? 'eye' : 'eyeoff', act: () => { it.vis = it.vis === false; save(); this.buildLegends(); this.invalidate(2); } },
         { label: this.maxP === it.id ? '패널 원래대로' : '패널 최대화', icon: 'full', act: () => this.toggleMax(it.id) },
         k > 0 ? { label: '패널 위로', act: () => this.moveSub(it, -1) } : null, k >= 0 && k < subs.length - 1 ? { label: '패널 아래로', act: () => this.moveSub(it, 1) } : null,
+        k > 0 ? { label: '위 패널과 합치기', act: () => merge(subs[k - 1]) } : null, gs.length ? { label: `합친 지표 ${gs.length}개 떼어내기`, act: () => { gs.forEach(x => delete x.pg); save(); this.buildLegends(); this.invalidate(2); } } : null,
         { sep: 1 },
         { label: '이 지표로 알림 만들기', icon: 'bellplus', act: () => { const pl = indPlots(it).filter(q => q.k && q.t !== 'fill' && q.t !== 'cloud'); if (!pl.length) return; if (String(it.params.src || '').startsWith('i:')) return toast('다른 지표를 소스로 쓰는 지표에는 아직 알림을 걸 수 없습니다', 'bad', 2600); const d0 = IND[it.key]; UI.alertDlg(null, { chart: this, ind: { t: 'gen', p: { key: it.key, ip: deep(it.params), pk: pl[0].k, tk: '__v', v: d0.levels ? d0.levels[d0.levels.length - 1] : 0 } } }); } },
         { label: '삭제', icon: 'trash', act: () => this.removeInd(it.id) }], { minWidth: 200 }); }
