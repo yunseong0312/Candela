@@ -1110,8 +1110,8 @@ Object.assign(Chart.prototype, {
     // 격자
     if (S.grid) {
       g.strokeStyle = TH.grid; g.lineWidth = 1; g.beginPath();
-      this.panes.forEach((P, k) => ptk[k].forEach(t => { const y = Math.round(t.y) + .5; g.moveTo(0, y); g.lineTo(pw, y); }));
-      ttk.forEach(t => { const x = Math.round(t.x) + .5; g.moveTo(x, 0); g.lineTo(x, this.plotH); });
+      if (S.gridH !== false) this.panes.forEach((P, k) => ptk[k].forEach(t => { const y = Math.round(t.y) + .5; g.moveTo(0, y); g.lineTo(pw, y); }));
+      if (S.gridV !== false) ttk.forEach(t => { const x = Math.round(t.x) + .5; g.moveTo(x, 0); g.lineTo(x, this.plotH); });
       g.stroke();
     }
     // 종목 워터마크 (트레이딩뷰 캔버스 설정)
@@ -1143,7 +1143,9 @@ Object.assign(Chart.prototype, {
     // 거래량
     if (S.vol) {
       let mv = 0; for (let i = a; i <= b; i++) if (B[i].v > mv) mv = B[i].v;
-      if (mv > 0) { const hh = P.h * 0.2, bw = Math.max(1, Math.floor(bs * 0.7)), bx = P.top + P.h; for (let i = a; i <= b; i++) { const x = Math.round(this.xi(i)), v = B[i].v / mv * hh; g.fillStyle = hexA(B[i].c >= B[i].o ? up : dn, .28); g.fillRect(x - (bw >> 1), bx - v, bw, v); } }
+      if (mv > 0) { const hh = P.h * 0.2, bw = Math.max(1, Math.floor(bs * 0.7)), bx = P.top + P.h; for (let i = a; i <= b; i++) { const x = Math.round(this.xi(i)), v = B[i].v / mv * hh; g.fillStyle = hexA(B[i].c >= B[i].o ? up : dn, .28); g.fillRect(x - (bw >> 1), bx - v, bw, v); }
+        /* 거래량 이동평균 (트레이딩뷰 Volume 지표의 MA) */
+        if (S.volMa) { const n = S.volMa, ma = this._vma && this._vma.d === this.ds && this._vma.v === this.ds.ver && this._vma.n === n ? this._vma.a : (this._vma = { d: this.ds, v: this.ds.ver, n, a: sma(arr(this.ds.C.v), n) }).a; g.beginPath(); let pen = false; for (let i = a; i <= Math.min(b, N - 1); i++) { const m = ma[i]; if (m !== m) { pen = false; continue; } const x = this.xi(i), y = bx - m / mv * hh; if (!pen) { g.moveTo(x, y); pen = true; } else g.lineTo(x, y); } g.strokeStyle = '#4cc9f0'; g.lineWidth = 1.2; g.stroke(); } }
     }
     // 보이는 범위 거래량 프로파일 (트레이딩뷰 VPVR): 가격대별 거래량, 상승·하락 나눔, POC와 70% 가치 영역
     if (this.cfg.vpvr) {
@@ -1165,7 +1167,7 @@ Object.assign(Chart.prototype, {
     if (ty === 'candle' || ty === 'hollow' || ty === 'ha') {
       const bw = Math.max(1, Math.floor(bs * 0.72)) | 1, half = bw >> 1, thin = bs < 3;
       for (let i = a; i <= b; i++) {
-        const q = this.bar(i), x = Math.round(this.xi(i)), isUp = q.c >= q.o, col = isUp ? up : dn;
+        const q = this.bar(i), x = Math.round(this.xi(i)), isUp = q.c >= q.o, col = (S.prevCol && ty !== 'ha' ? q.c >= (i ? B[i - 1].c : q.o) : isUp) ? up : dn;
         const yo = Y(q.o), yc = Y(q.c), yh = Y(q.h), yl = Y(q.l);
         g.fillStyle = col; g.fillRect(x, Math.min(yh, yl), 1, Math.max(1, Math.abs(yl - yh)));
         if (thin) continue;
@@ -1175,7 +1177,7 @@ Object.assign(Chart.prototype, {
       }
     } else if (ty === 'ohlc') {
       g.lineWidth = bs > 4 ? 1.4 : 1; const tk = Math.max(2, bs * 0.35);
-      for (let i = a; i <= b; i++) { const q = B[i], x = Math.round(this.xi(i)) + .5; g.strokeStyle = q.c >= q.o ? up : dn; g.beginPath(); g.moveTo(x, Y(q.h)); g.lineTo(x, Y(q.l)); g.moveTo(x - tk, Y(q.o)); g.lineTo(x, Y(q.o)); g.moveTo(x, Y(q.c)); g.lineTo(x + tk, Y(q.c)); g.stroke(); }
+      for (let i = a; i <= b; i++) { const q = B[i], x = Math.round(this.xi(i)) + .5; g.strokeStyle = (S.prevCol ? q.c >= (i ? B[i - 1].c : q.o) : q.c >= q.o) ? up : dn; g.beginPath(); g.moveTo(x, Y(q.h)); g.lineTo(x, Y(q.l)); g.moveTo(x - tk, Y(q.o)); g.lineTo(x, Y(q.o)); g.moveTo(x, Y(q.c)); g.lineTo(x + tk, Y(q.c)); g.stroke(); }
     } else if (ty === 'hlc') {
       g.lineWidth = bs > 4 ? 1.4 : 1; const tk = Math.max(2, bs * 0.35);
       for (let i = a; i <= b; i++) { const q = B[i], pc = i ? B[i - 1].c : q.o, x = Math.round(this.xi(i)) + .5; g.strokeStyle = q.c >= pc ? up : dn; g.beginPath(); g.moveTo(x, Y(q.h)); g.lineTo(x, Y(q.l)); g.moveTo(x, Y(q.c)); g.lineTo(x + tk, Y(q.c)); g.stroke(); }
@@ -2414,7 +2416,7 @@ Object.assign(UI, {
   indDlg() {
     const c = App.chart, inp = h('input', { type: 'search', placeholder: '지표 검색', style: { width: '100%', marginBottom: '8px' } }), cur = h('div'), list = h('div', { class: 'list', style: { margin: '0 -14px' } });
     const tpl = h('div');
-    const body = h('div', null, field('거래량 표시', toggle(S.vol, v => { S.vol = v; save(); App.charts.forEach(x => x.invalidate(2)); })), field('보이는 범위 거래량 프로파일', toggle(!!c.cfg.vpvr, v => { c.cfg.vpvr = v; save(); c.invalidate(2); })), tpl, inp, cur, list); const dlg = dialog({ title: '지표', body });
+    const body = h('div', null, field('거래량 표시', toggle(S.vol, v => { S.vol = v; save(); App.charts.forEach(x => x.invalidate(2)); })), field('보이는 범위 거래량 프로파일', toggle(!!c.cfg.vpvr, v => { c.cfg.vpvr = v; save(); c.invalidate(2); })), field('거래량 이동평균', num(S.volMa || 0, v => { S.volMa = Math.max(0, Math.round(v)); save(); App.charts.forEach(x => x.invalidate(2)); }, { min: 0, max: 400, step: 1 }), h('span', { class: 'mut' }, '봉 (0 = 끔)')), tpl, inp, cur, list); const dlg = dialog({ title: '지표', body });
     /* 지표 템플릿 (트레이딩뷰처럼 지금 지표 묶음을 저장해 두고 한 번에 적용) */
     const drawTpl = () => { const T = S.indTpl ||= []; tpl.innerHTML = '';
       tpl.append(h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', margin: '4px 0 10px', flexWrap: 'wrap' } }, h('span', { class: 'mut' }, '템플릿'),
@@ -2513,6 +2515,8 @@ Object.assign(UI, {
       const where = { '테마': pCan, '격자': pCan, '십자선': pCan, '거래량': pCan, '현재가 선': pScale, '봉 마감 카운트다운': pScale };
       kids.forEach(k => { const lb = k.querySelector('label'); (where[lb ? lb.textContent : ''] || pSym).append(k); });
       const rl = () => { save(); App.charts.forEach(c => { c.buildLegends(); c.invalidate(2); }); };
+      pCan.append(field('가로 격자', toggle(S.gridH !== false, v => { S.gridH = v; redraw(); })), field('세로 격자', toggle(S.gridV !== false, v => { S.gridV = v; redraw(); })));
+      pSym.append(field('전 봉 종가 기준 색', toggle(!!S.prevCol, v => { S.prevCol = v; redraw(); })));
       pCan.append(field('세션 구분선', toggle(!!S.sessBrk, v => { S.sessBrk = v; redraw(); })), field('종목 워터마크', toggle(!!S.wmark, v => { S.wmark = v; redraw(); })));
       pScale.append(field('전일 종가선', toggle(!!S.prevClose, v => { S.prevClose = v; redraw(); })));
       pScale.append(field('오른쪽 여백 (봉)', num(rMargin(), v => { S.rmargin = clamp(Math.round(v), 0, 200); save(); App.charts.forEach(c => { c.ro = rMargin(); c.clampView(); c.invalidate(2); }); }, { min: 0, max: 200, step: 1 })));
