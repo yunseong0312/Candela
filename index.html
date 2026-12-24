@@ -1319,6 +1319,8 @@ Object.assign(Chart.prototype, {
       const row = h('div', { class: 'row ir' }, nm, vals,
         h('button', { class: 'lb', title: '표시/숨김', onclick: () => { inst.vis = inst.vis === false; save(); this.invalidate(2); this.buildLegends(); }, html: icon(inst.vis === false ? 'eyeoff' : 'eye', 14) }),
         h('button', { class: 'lb', title: '설정', onclick: () => UI.indSettings(this, inst), html: icon('gear', 14) }),
+        !d.ov && this.cfg.inds.filter(x => !IND[x.key].ov).length > 1 ? h('button', { class: 'lb', title: '패널 위로', onclick: () => this.moveSub(inst, -1), html: icon('chev', 14), style: { transform: 'rotate(180deg)' } }) : null,
+        !d.ov && this.cfg.inds.filter(x => !IND[x.key].ov).length > 1 ? h('button', { class: 'lb', title: '패널 아래로', onclick: () => this.moveSub(inst, 1), html: icon('chev', 14) }) : null,
         h('button', { class: 'lb', title: '삭제', onclick: () => this.removeInd(inst.id), html: icon('x', 14) }));
       if (inst.vis === false) row.style.opacity = .5;
       host.append(row); this.lv.ind[inst.id] = vals;
@@ -1341,6 +1343,8 @@ Object.assign(Chart.prototype, {
     }
     if (this === App.chart && UI.sideTab === 'dw' && UI.dwUpdate) UI.dwUpdate();
   },
+  /* 별도 패널 지표의 순서 바꾸기 (트레이딩뷰 '패널 위로/아래로') */
+  moveSub(inst, dir) { const A = this.cfg.inds, subs = A.filter(x => !IND[x.key].ov), k = subs.indexOf(inst), o = subs[k + dir]; if (!o) return; const i1 = A.indexOf(inst), i2 = A.indexOf(o); [A[i1], A[i2]] = [A[i2], A[i1]]; save(); this.buildLegends(); this.invalidate(2); },
   removeInd(id) { this.cfg.inds = this.cfg.inds.filter(i => i.id !== id); this.res.delete(id); this.clearMtf(id); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); },
   addInd(key) { const inst = newInd(key); this.cfg.inds.push(inst); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); return inst; }
 });
