@@ -1668,6 +1668,9 @@ function drawingPriceAt(d, t) {
 
 /* ===== 드로잉 레이어: 생성, 선택, 편집 ===== */
 const App = { tool: null, stay: false, charts: [], setTool(t) { this.tool = t; this.charts.forEach(c => { c.dl.cancel(); c.invalidate(1); }); Bus.emit('tool', t); }, get chart() { return this.charts[S.act] || this.charts[0]; } };
+/* 드로잉 '표시 봉 단위' (트레이딩뷰 드로잉 설정의 보이기 탭): 단위별 끄기 또는 범위 */
+const IVV = [['s', '초', 1, 59], ['m', '분', 1, 59], ['h', '시간', 1, 24], ['d', '일', 1, 366], ['w', '주', 1, 52], ['M', '월', 1, 12]];
+function ivVisible(d, iv) { if (!d.ivv) return true; const p = ivP(iv); if (!p) return true; const r = d.ivv[p.u]; if (r === false) return false; if (Array.isArray(r)) return p.n >= r[0] && p.n <= r[1]; return true; }
 const lum = hex => { const c = (hex || '#888').replace('#', ''); if (c.length < 6) return 128; const n = parseInt(c.slice(0, 6), 16); return ((n >> 16) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000; };
 class DrawLayer {
   constructor(c) { this.c = c; this.sel = null; this.cre = null; this.edit = null; this.hov = null; this.p0 = { x: 0, y: 0 }; this.off = [Bus.on('draw', k => { if (k === c.key) c.invalidate(2); }), Bus.on('drawui', () => c.invalidate(2))]; }
@@ -1675,7 +1678,7 @@ class DrawLayer {
   get st() { return DrawStore.get(this.c.key); }
   get list() { return this.st.list; }
   cur() { return this.sel ? this.list.find(d => d.id === this.sel) : null; }
-  vis(d) { return !S.hideAll && d.vis !== false && DT[d.type]; }
+  vis(d) { return !S.hideAll && d.vis !== false && DT[d.type] && ivVisible(d, this.c.cfg.iv); }
   px(d) { const c = this.c; return d.pts.map(p => ({ x: c.xi(c.t2i(p.t)), y: c.py(p.p) })); }
   select(id) { if (this.sel === id) return; this.sel = id; Bus.emit('sel', { chart: this.c, d: this.cur() }); this.c.invalidate(2); }
   handles(d) { const T = DT[d.type]; if (T.free) return []; const P = this.px(d), o = P.map((p, k) => ({ x: p.x, y: p.y, k })); if (T.handles) o.push(...T.handles(d, this.c, P)); return o; }
@@ -1766,7 +1769,7 @@ class DrawLayer {
   drawTop(g) {
     const c = this.c; if (!c.N) return; const M = c.main;
     if (!S.hideAll) for (const d of this.list) {
-      const T = DT[d.type]; if (!T || !T.axis || d.vis === false) continue; const y = c.py(d.pts[0].p); if (y < M.top + 4 || y > M.top + M.h - 4) continue;
+      const T = DT[d.type]; if (!T || !T.axis || !this.vis(d)) continue; const y = c.py(d.pts[0].p); if (y < M.top + 4 || y > M.top + M.h - 4) continue;
       g.fillStyle = d.st.c; g.fillRect(c.plotW, y - 9, c.AW, 18); g.fillStyle = lum(d.st.c) > 150 ? '#111' : '#fff'; g.font = '600 ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(c.cfg.pct ? fmtPct((d.pts[0].p / c.pbase - 1) * 100) : fmtP(d.pts[0].p, c.dec), c.plotW + 6, y);
     }
     const sels = [this.cur(), this.cre && this.cre.d].filter(Boolean);
@@ -2375,6 +2378,11 @@ Object.assign(UI, {
     if ('eL' in d.x) body.append(field('왼쪽 연장', toggle(d.x.eL, v => E(() => { d.x.eL = v; }))));
     if ('eR' in d.x) body.append(field('오른쪽 연장', toggle(d.x.eR, v => E(() => { d.x.eR = v; }))));
     if (d.x.lv) { body.append(h('div', { class: 'sech' }, '레벨')); d.x.lv.forEach(l => body.append(h('div', { class: 'fr' }, toggle(l.on, v => E(() => { l.on = v; })), num(l.v, v => E(() => { l.v = v; }), { step: 0.001 }), color(l.c, v => E(() => { l.c = v; }))))); body.append(field('레벨 가격 표시', toggle(d.x.lab !== false, v => E(() => { d.x.lab = v; })))); }
+    body.append(h('div', { class: 'sech' }, '표시 봉 단위'), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 6px' } }, '끄거나 범위를 좁히면 그 봉 단위 차트에서만 이 드로잉이 숨겨집니다.'),
+      ...IVV.map(([u, l, mn, mx]) => { const cur = d.ivv && d.ivv[u], rg = Array.isArray(cur) ? cur : [mn, mx]; let on = cur !== false, a = rg[0], b = rg[1];
+        const setR = () => E(() => { d.ivv ||= {}; if (!on) d.ivv[u] = false; else if (a <= mn && b >= mx) delete d.ivv[u]; else d.ivv[u] = [Math.min(a, b), Math.max(a, b)]; if (!Object.keys(d.ivv).length) delete d.ivv; });
+        const na = num(a, v => { a = v; setR(); }, { min: mn, max: mx, step: 1 }), nb = num(b, v => { b = v; setR(); }, { min: mn, max: mx, step: 1 }); na.style.width = nb.style.width = '64px';
+        return field(l, toggle(on, v => { on = v; setR(); }), na, h('span', { class: 'mut' }, '–'), nb); }));
     body.append(h('div', { class: 'sech' }, '관리'), field('잠금', toggle(d.lock, v => E(() => { d.lock = v; }))), field('표시', toggle(d.vis !== false, v => E(() => { d.vis = v; }))), field('순서', h('button', { class: 'b bd', onclick: () => c.dl.order(d, 'front') }, '맨 앞으로'), h('button', { class: 'b bd', onclick: () => c.dl.order(d, 'back') }, '맨 뒤로')));
     dialog({ title: T.name + ' 설정', body, buttons: [{ label: '삭제', cls: 'dg bd', act: () => { c.dl.del(d); } }, { label: '닫기', cls: 'pri' }] });
   },
