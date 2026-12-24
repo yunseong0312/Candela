@@ -2750,17 +2750,24 @@ Object.assign(UI, {
   nameDlg(title, val, fn) { const i = h('input', { type: 'text', value: val, style: { width: '100%' } }); dialog({ title, body: i, buttons: [{ label: '취소' }, { label: '확인', cls: 'pri', act: () => { if (!i.value.trim()) return false; fn(i.value.trim()); } }] }); setTimeout(() => i.focus(), 60); },
   /* ---- 알림 패널 ---- */
   alPane(body) {
-    const wrap = h('div', { class: 'scroll' }); body.append(h('div', { style: { padding: '8px', display: 'flex', gap: '6px' } }, h('button', { class: 'b pri', style: { flex: 1 }, onclick: () => { const c = App.chart; Alerts.openNew(c, c.ds && c.ds.bars.length ? c.ds.bars[c.N - 1].c : 0); } }, '+ 알림 만들기'), h('button', { class: 'b bd', title: '발동 기록 지우기', onclick: () => { S.alog = []; save(); render(); }, html: icon('trash') })), wrap);
+    const wrap = h('div', { class: 'scroll list' }); body.append(h('div', { style: { padding: '8px', display: 'flex', gap: '6px' } }, h('button', { class: 'b pri', style: { flex: 1 }, onclick: () => { const c = App.chart; Alerts.openNew(c, c.ds && c.ds.bars.length ? c.ds.bars[c.N - 1].c : 0); } }, '+ 알림 만들기'), h('button', { class: 'b bd', title: '발동 기록 지우기', onclick: () => { S.alog = []; save(); render(); }, html: icon('trash') })), wrap);
     const render = () => {
       wrap.innerHTML = ''; if (!S.alerts.length) wrap.append(h('div', { class: 'empty' }, '설정한 알림이 없습니다.', h('br'), '차트를 우클릭(모바일은 길게 눌러 + 버튼)하면 그 가격에 바로 알림을 만들 수 있습니다.'));
-      S.alerts.forEach(a => { const sw = toggle(a.on, () => Alerts.toggle(a)); sw.addEventListener('click', e => e.stopPropagation()); wrap.append(h('div', { class: 'it', onclick: () => this.alertDlg(a) }, h('div', { style: { minWidth: 0 } }, h('div', { class: 'nm' }, symTitle(a.p, a.s)), h('div', { class: 'sub' }, Alerts.desc(a)), a.hits ? h('div', { class: 'sub' }, `발동 ${a.hits}회`) : null), h('div', { class: 'r' }, sw))); });
+      /* 트레이딩뷰 알림 관리처럼 검색·상태 거르기·정렬 */
+      const F = this.alF ||= { q: '', st: 'all', so: 'new' }, q = F.q.trim().toUpperCase();
+      let L = S.alerts.filter(a => (F.st === 'all' || (F.st === 'on') === !!a.on) && (!q || (symTitle(a.p, a.s) + ' ' + Alerts.desc(a)).toUpperCase().includes(q)));
+      L = F.so === 'sym' ? L.slice().sort((x, y) => symTitle(x.p, x.s).localeCompare(symTitle(y.p, y.s))) : F.so === 'hits' ? L.slice().sort((x, y) => (y.hits || 0) - (x.hits || 0)) : L.slice().reverse();
+      if (S.alerts.length) { const qi = h('input', { type: 'search', placeholder: '알림 검색', value: F.q, style: { flex: '1 1 100%', minWidth: 0, height: '30px' } }); qi.oninput = debounce(() => { F.q = qi.value; render(); setTimeout(() => { const n = wrap.querySelector('input[type=search]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 0); }, 250);
+        wrap.append(h('div', { style: { display: 'flex', gap: '6px', padding: '0 8px 8px', alignItems: 'center', flexWrap: 'wrap' } }, qi, seg([['all', '전체'], ['on', '켜짐'], ['off', '꺼짐']], F.st, v => { F.st = v; render(); }), selBox([['new', '최근 만든 순'], ['sym', '종목순'], ['hits', '발동 많은 순']], F.so, v => { F.so = v; render(); })));
+        if (!L.length) wrap.append(h('div', { class: 'empty' }, '조건에 맞는 알림이 없습니다')); }
+      L.forEach(a => { const sw = toggle(a.on, () => Alerts.toggle(a)); sw.addEventListener('click', e => e.stopPropagation()); wrap.append(h('div', { class: 'it', onclick: () => this.alertDlg(a) }, h('div', { style: { minWidth: 0 } }, h('div', { class: 'nm' }, symTitle(a.p, a.s)), h('div', { class: 'sub' }, Alerts.desc(a)), a.hits ? h('div', { class: 'sub' }, `발동 ${a.hits}회`) : null), h('div', { class: 'r' }, sw))); });
       if (S.alog.length) { wrap.append(h('div', { class: 'sech', style: { padding: '0 12px' } }, '발동 기록')); S.alog.slice(0, 40).forEach(l => wrap.append(h('div', { class: 'it', style: { cursor: 'default', alignItems: 'flex-start' } }, h('div', null, h('div', { class: 'nm', style: { fontSize: '12px' } }, l.title), h('div', { class: 'sub' }, l.body), h('div', { class: 'sub' }, new Date(l.t).toLocaleString('ko-KR')))))); }
     };
     render(); this.sideOff.push(Bus.on('alerts', render));
   },
   /* ---- 객체 패널 ---- */
   obPane(body) {
-    const wrap = h('div', { class: 'scroll' }); body.append(wrap);
+    const wrap = h('div', { class: 'scroll list' }); body.append(wrap);
     const render = () => {
       const c = App.chart; wrap.innerHTML = ''; if (!c) return; wrap.append(h('div', { class: 'sech', style: { padding: '8px 12px 0' } }, `지표 (${c.cfg.inds.length})`));
       c.cfg.inds.forEach(i => wrap.append(h('div', { class: 'it', style: { cursor: 'default' } }, h('span', { style: { color: indPlots(i)[0].c } }, '●'), h('div', { class: 'nm' }, indLabel(i)), h('div', { class: 'r' }, h('button', { class: 'b', onclick: () => { i.vis = i.vis === false; save(); c.buildLegends(); c.invalidate(2); render(); }, html: icon(i.vis === false ? 'eyeoff' : 'eye', 16) }), h('button', { class: 'b', onclick: () => this.indSettings(c, i), html: icon('gear', 16) }), h('button', { class: 'b dg', onclick: () => { c.removeInd(i.id); }, html: icon('trash', 16) })))));
@@ -2843,7 +2850,7 @@ Object.assign(UI, {
   },
   /* ---- 매매 기록 패널 ---- */
   trPane(body) {
-    const wrap = h('div', { class: 'scroll' }); body.append(wrap);
+    const wrap = h('div', { class: 'scroll list' }); body.append(wrap);
     const T = t => new Date(t).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
     const render = () => {
       wrap.innerHTML = ''; const c = App.chart, e = TR.entry(c);
