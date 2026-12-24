@@ -2256,20 +2256,20 @@ class DrawLayer {
   }
   move(p, e) {
     const c = this.c;
-    if (this.cre) { const cr = this.cre, d = cr.d; const pt = this.snap(p);
+    if (this.cre) { const cr = this.cre, d = cr.d; const pt = cr.free ? this.snap(p) : this.shiftLock(p, this.snap(p), d.pts[cr.fixed - 1]);
       if (cr.free) { const last = d.pts[d.pts.length - 1]; if (Math.hypot(p.x - c.xi(c.t2i(last.t)), p.y - c.py(last.p)) > 3) d.pts.push(pt); } else this.prev(cr, pt);
       c.invalidate(2); return; }
     const ed = this.edit; if (!ed) return;
     if (!this.moved && Math.hypot(p.x - this.p0.x, p.y - this.p0.y) < (p.touch ? 8 : 3)) return; this.moved = true;
     if (!ed.snapped) { DrawStore.snap(c.key); ed.snapped = true; }
     const d = ed.d;
-    if (ed.mode === 'h') { if (ed.h.k != null) d.pts[ed.h.k] = this.snap(p); else ed.h.set(p); }
+    if (ed.mode === 'h') { if (ed.h.k != null) d.pts[ed.h.k] = this.shiftLock(p, this.snap(p), d.pts.length === 2 ? d.pts[1 - ed.h.k] : null); else ed.h.set(p); }
     else { const di = p.i - ed.start.i, dv = c.tf(p.p) - ed.start.v; d.pts = ed.orig.map(q => ({ t: c.i2t(c.t2i(q.t) + di), p: c.itf(c.tf(q.p) + dv) })); if (ed.osl != null) d.x.sl = c.itf(c.tf(ed.osl) + dv); }
     c.invalidate(2);
   }
   up(p, e) {
     if (this.cre) {
-      const cr = this.cre, d = cr.d, T = DT[d.type], pt = this.snap(p);
+      const cr = this.cre, d = cr.d, T = DT[d.type], pt = cr.free ? this.snap(p) : this.shiftLock(p, this.snap(p), d.pts[cr.fixed - 1]);
       if (cr.free) { if (d.pts.length >= 2) this.finish(d); else this.cancel(); return; }
       const dragged = Math.hypot(p.x - this.p0.x, p.y - this.p0.y) > (p.touch ? 8 : 4);
       if (cr.first) { cr.first = false; if (!dragged) { this.c.invalidate(2); return; } }
@@ -2279,6 +2279,8 @@ class DrawLayer {
     }
     const ed = this.edit; this.edit = null; if (ed && ed.snapped) { DrawStore.changed(this.c.key); Bus.emit('sel', { chart: this.c, d: this.cur() }); }
   }
+  /* Shift를 누른 채 그리면 앞 점과 수평(같은 가격) 또는 수직(같은 시각)으로 맞춥니다 */
+  shiftLock(p, pt, a) { if (!a || !p.e || !p.e.shiftKey) return pt; const c = this.c, dx = Math.abs(p.x - c.xi(c.t2i(a.t))), dy = Math.abs(p.y - c.py(a.p)); return dy <= dx ? { ...pt, p: a.p } : { ...pt, t: a.t }; }
   prev(cr, pt) { const d = cr.d, T = DT[d.type]; if (T.n > 0) { for (let i = cr.fixed; i < d.pts.length; i++) d.pts[i] = { ...pt }; } else d.pts[d.pts.length - 1] = { ...pt }; }
   finishPath() { const cr = this.cre; if (cr && DT[cr.d.type].n === 0 && !cr.free) { cr.d.pts.length = cr.fixed; this.finish(cr.d); } }
   finish(d) {
