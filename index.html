@@ -912,6 +912,9 @@ let IND_ORDER = ['sma', 'ema', 'wma', 'hma', 'vwma', 'dema', 'bb', 'kc', 'env', 
 const PLN = { hist: '히스토그램', macd: 'MACD', sig: '시그널', up: '위', lo: '아래', dn: '아래', ba: '기준', ma: '평균', mid: '중간', k: '%K', d: '%D', rsi: 'RSI', cv: '전환선', bs: '기준선', lag: '후행스팬', a: '선행스팬 A', b: '선행스팬 B', t: '값', g: '시그널', p: '+', m: '−' };
 /* 지표를 차트 위/별도 패널 어디에 그릴지 (트레이딩뷰 '옮기기'). 가격 계열 지표만 새 패널로 뺄 수 있습니다 */
 const isOv = i => i.pane ? false : !!IND[i.key].ov;
+/* 지표 분류 (트레이딩뷰 지표 창의 분류처럼) */
+const IND_CAT = [['ma', '이동평균', 'sma ema wma hma vwma dema tema alma lsma alli'], ['trend', '추세·채널', 'bb kc env dc ichi st psar piv zz vwap'], ['osc', '오실레이터', 'rsi srsi macd stoch cci mom ao wr roc trix tsi uo cmo fisher copp dpo bbp'], ['vol', '변동성·추세 강도', 'atr bbw chop hv vortex adx aroon'], ['volu', '거래량', 'obv mfi cmf ad chosc pvt efi']];
+const indCat = k => { for (const [c, , ks] of IND_CAT) if (ks.split(' ').includes(k)) return c; return 'etc'; };
 const plName = x => x.tag || PLN[x.k] || x.k;
 const shiftA = (a, d) => { const r = nanA(a.length + d); for (let i = 0; i < a.length; i++) r[i + d] = a[i]; return r; };
 const barMs = T => { const n = T.length; if (n < 3) return 864e5; const d = []; for (let i = Math.max(1, n - 50); i < n; i++) d.push(T[i] - T[i - 1]); d.sort((a, b) => a - b); return d[d.length >> 1] || 864e5; };
@@ -2693,8 +2696,11 @@ Object.assign(UI, {
       const row = k => { const d = IND[k], on = fav.includes(k); return h('div', { class: 'it', onclick: () => { c.addInd(k); dlg.close(); toast(d.name + ' 추가됨 — 범례의 톱니바퀴에서 설정하세요', 'ok', 2500); } }, h('div', { class: 'nm' }, d.name), h('div', { class: 'r mut' }, d.s), h('button', { class: 'b', title: on ? '즐겨찾기에서 빼기' : '즐겨찾기', style: { color: on ? '#f2b84b' : '' }, onclick: e => { e.stopPropagation(); const j = fav.indexOf(k); if (j >= 0) fav.splice(j, 1); else fav.push(k); save(); render(); }, html: icon('star', 16) })); };
       const hit = k => !q || (IND[k].name + IND[k].s).toLowerCase().includes(q);
       const fv = fav.filter(k => IND[k] && hit(k)); if (fv.length) { list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, '즐겨찾기')); fv.forEach(k => list.append(row(k))); }
-      IND_ORDER.filter(hit).forEach(k => { const d = IND[k], grp = d.ov ? '차트 위에 표시' : '별도 패널'; if (grp !== last) { list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, grp)); last = grp; } list.append(row(k)); });
+      for (const [ck, cl] of IND_CAT.concat([['etc', '기타']])) { if (this.indCatF && this.indCatF !== ck) continue; const ks = IND_ORDER.filter(k => indCat(k) === ck && hit(k)); if (!ks.length) continue; list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, cl)); ks.forEach(k => list.append(row(k))); }
+      void last;
     };
+    const cats = h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', margin: '0 0 8px' } }); const paintCats = () => { cats.innerHTML = ''; [[null, '전체'], ...IND_CAT.map(([k, l]) => [k, l])].forEach(([k, l]) => cats.append(h('button', { class: 'b bd' + ((this.indCatF || null) === k ? ' on' : ''), style: { height: '28px' }, onclick: () => { this.indCatF = k; paintCats(); render(); } }, l))); };
+    paintCats(); inp.after(cats);
     inp.oninput = render; render();
   },
   indSettings(c, inst) {
