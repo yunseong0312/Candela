@@ -2167,7 +2167,7 @@ const UI = {
   keysDlg() {
     const K = [['차트', [['숫자 입력 후 Enter', '봉 단위 바꾸기 (5, 2h, 1D, 1W, 3M, 30S)'], ['영문자 입력', '종목 검색'], ['/ 또는 Ctrl+K', '종목 검색'], [',', '봉 단위 입력 상자'], ['Alt+R', '차트 보기 초기화'], ['Alt+I', '가격 축 반전'], ['Alt+G', '날짜로 이동'], ['Alt+A', '알림 만들기'], ['← →', '좌우 이동 (Shift: 크게)'], ['+ −', '확대·축소'], ['End', '최신 봉으로']]],
       ['그리기', [['Alt+T', '추세선'], ['Alt+H', '수평선'], ['Alt+V', '수직선'], ['Alt+F', '피보나치 되돌림'], ['Alt+Shift+R', '사각형'], ['Alt+C', '평행 채널'], ['Alt+X', '텍스트'], ['Delete', '선택한 드로잉 삭제'], ['Ctrl+Z / Ctrl+Y', '실행 취소 / 다시 실행'], ['Esc', '그리기 취소·선택 해제']]],
-      ['관심종목', [['↑ ↓', '위아래 종목으로 (목록을 누른 뒤)'], ['Delete', '선택한 종목 빼기'], ['우클릭', '플래그·섹션·복사 메뉴'], ['끌어 놓기', '순서 바꾸기'], ['Alt+Shift+W', '관심종목 열기']]]];
+      ['관심종목', [['↑ ↓', '위아래 종목으로 (목록을 누른 뒤)'], ['Delete', '선택한 종목 빼기'], ['우클릭', '플래그·섹션·복사 메뉴'], ['끌어 놓기', '순서 바꾸기'], ['Alt+W', '현재 종목 관심종목에 추가·빼기'], ['Alt+Enter', '현재 종목에 플래그'], ['Alt+Shift+W', '관심종목 열기']]]];
     dialog({ title: '단축키', body: h('div', null, ...K.map(([t, rows]) => h('div', null, h('div', { class: 'sech' }, t), ...rows.map(([a, b]) => h('div', { class: 'fr', style: { padding: '5px 0' } }, h('label', { style: { width: '190px', flex: '0 0 190px' } }, h('kbd', null, a)), h('span', { class: 'mut' }, b)))))) });
   },
   /* 차트에서 숫자를 누르면 뜨는 봉 단위 입력 상자 (트레이딩뷰와 같이 Enter로 적용) */
@@ -2778,7 +2778,7 @@ document.addEventListener('keydown', e => {
   if (k === 'Delete' || k === 'Backspace') { if (c.dl.delSel()) e.preventDefault(); return; }
   if (mod && k.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? c.dl.redo() : c.dl.undo(); return; }
   if (mod && k.toLowerCase() === 'y') { e.preventDefault(); c.dl.redo(); return; }
-  if (k === 'Enter') { c.dl.finishPath(); return; }
+  if (k === 'Enter' && !e.altKey) { c.dl.finishPath(); return; }
   if (e.altKey && !mod) {
     const m = e.code === 'KeyR' && !e.shiftKey ? null : { KeyT: 'trend', KeyH: 'hline', KeyV: 'vline', KeyF: 'fib', KeyR: 'rect', KeyC: 'channel', KeyX: 'text' }[e.code];
     if (m) { e.preventDefault(); App.setTool(m); return; }
@@ -2787,6 +2787,8 @@ document.addEventListener('keydown', e => {
     if (e.code === 'KeyG') { e.preventDefault(); UI.gotoDlg(); return; }
     if (e.code === 'KeyI') { e.preventDefault(); c.toggleInv(); return; }
     if (e.code === 'KeyW' && e.shiftKey) { e.preventDefault(); S.sideOpen = true; UI.sideTab = 'wl'; save(); UI.buildSide(); UI.mode(); return; }
+    if (e.code === 'KeyW') { e.preventDefault(); const it = { p: c.cfg.p, s: c.cfg.s }, had = Panels.wlHas(it); Panels.wlToggle(it); toast(`${symTitle(it.p, it.s)}: 관심종목 ‘${Panels.list.n}’에서 ${had ? '뺐습니다' : '추가했습니다'}`, 'ok', 1600); return; }
+    if (k === 'Enter') { e.preventDefault(); const it = { p: c.cfg.p, s: c.cfg.s }, f = flagOf(it); setFlag(it, f != null ? null : (UI.lastFlag || 0)); toast(f != null ? '플래그를 뗐습니다' : FLAGN[UI.lastFlag || 0] + ' 플래그를 붙였습니다', '', 1400); return; }
   }
   if (k === '/' || (mod && k.toLowerCase() === 'k')) { e.preventDefault(); UI.symbolDlg(); return; }
   if (k === '?' || (mod && k === '/')) { e.preventDefault(); UI.keysDlg(); return; }
