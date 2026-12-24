@@ -1586,6 +1586,17 @@ Object.assign(Chart.prototype, {
     };
     run();
   },
+  /* 시작~끝 날짜에 맞춰 보기 (트레이딩뷰 '날짜 범위') */
+  fitTimes(t0, t1) {
+    let tries = 0;
+    const run = () => {
+      const ds = this.ds; if (!ds || ds.status !== 'ok' || !this.N) return;
+      if (ds.bars[0].t > t0 && !ds.noMore && tries++ < 12) { ds.more().then(() => setTimeout(run, 120)); return; }
+      const i0 = Math.max(0, Math.ceil(this.t2i(Math.max(t0, ds.bars[0].t)))), i1 = Math.max(i0, Math.min(this.N - 1, Math.floor(this.t2i(t1 - 1)))), n = Math.max(2, i1 - i0 + 1);
+      this.bs = clamp(this.plotW / (n + 1), 0.2, 80); this.ro = i1 - this.N + 1; this.mr = null; this.clampView(); this.syncBtns(); this.invalidate(2); this.viewChanged();
+    };
+    run();
+  },
   gotoTime(t) {
     let tries = 0;
     const run = () => {
@@ -2638,7 +2649,13 @@ Object.assign(UI, {
   gotoDlg() {
     const d = tzD(Date.now()), pad2 = n => String(n).padStart(2, '0'), v = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
     const inp = h('input', { type: 'date', value: v, style: { width: '100%' } });
-    dialog({ title: '날짜로 이동', body: h('div', null, h('div', { class: 'mut', style: { marginBottom: '8px' } }, '선택한 날짜가 차트 중앙에 오도록 이동합니다.'), inp), buttons: [{ label: '이동', cls: 'pri', act: () => { const u = Date.parse(inp.value + 'T00:00:00Z'), t = u - tzOff(u); if (t === t) (S.sync.time ? App.charts : [App.chart]).forEach(c => c.gotoTime(t)); } }] });
+    const d0 = tzD(Date.now() - 30 * 864e5), v0 = `${d0.getUTCFullYear()}-${pad2(d0.getUTCMonth() + 1)}-${pad2(d0.getUTCDate())}`;
+    const fa = h('input', { type: 'date', value: v0 }), fb = h('input', { type: 'date', value: v }), utc = x => { const u = Date.parse(x + 'T00:00:00Z'); return u - tzOff(u); };
+    let mode = 'date'; const one = h('div', null, h('div', { class: 'mut', style: { marginBottom: '8px' } }, '선택한 날짜가 차트 중앙에 오도록 이동합니다.'), inp), rng = h('div', { style: { display: 'none' } }, h('div', { class: 'mut', style: { marginBottom: '8px' } }, '시작일부터 끝 날짜까지가 화면에 꽉 차도록 맞춥니다.'), field('시작', fa), field('끝', fb));
+    const tabs = seg([['date', '날짜'], ['range', '기간']], mode, k => { mode = k; one.style.display = k === 'date' ? '' : 'none'; rng.style.display = k === 'range' ? '' : 'none'; });
+    dialog({ title: '날짜로 이동', body: h('div', null, h('div', { style: { marginBottom: '10px' } }, tabs), one, rng), buttons: [{ label: '이동', cls: 'pri', act: () => { const tg = S.sync.time ? App.charts : [App.chart];
+      if (mode === 'date') { const t = utc(inp.value); if (t === t) tg.forEach(c => c.gotoTime(t)); return; }
+      let a = utc(fa.value), b = utc(fb.value); if (!(a === a && b === b)) { toast('날짜를 입력하세요', 'bad'); return false; } if (a > b) [a, b] = [b, a]; tg.forEach(c => c.fitTimes(a, b + 864e5)); } }] });
   },
   buildBot() {
     const B = this.el.bot; B.innerHTML = '';
