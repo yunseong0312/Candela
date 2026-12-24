@@ -1592,13 +1592,14 @@ Object.assign(Chart.prototype, {
           let k = Math.min(N - 1, A.length - 1); while (k > 0 && A[k] !== A[k]) k--; const v = A[k]; if (v !== v) continue;
           const y = P.main ? this.py(v) : this.py(v, P); if (y < P.top + 2 || y > P.top + P.h - 2) continue;
           const col = pl.t === 'hist' ? (v >= 0 ? pl.c : (pl.c2 || pl.c)) : pl.c;
-          labs.push({ y: y - 8, col, t: P.main || (P.inst && P.inst.pane && !String(P.inst.params.src || '').startsWith('i:')) ? (this.cfg.pct && P.main ? this.pctTxt((v / this.pbase - 1) * 100) : fmtP(v, this.dec)) : Math.abs(v) >= 1e4 ? fmtV(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 2) });
+          labs.push({ y: y - 8, col, nm: IND[inst.key].s, t: P.main || (P.inst && P.inst.pane && !String(P.inst.params.src || '').startsWith('i:')) ? (this.cfg.pct && P.main ? this.pctTxt((v / this.pbase - 1) * 100) : fmtP(v, this.dec)) : Math.abs(v) >= 1e4 ? fmtV(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 2) });
         }
       }
       /* 겹치는 라벨은 아래로 밀어 냅니다 */
       labs.sort((a, b) => a.y - b.y); for (let i = 1; i < labs.length; i++) if (labs[i].y < labs[i - 1].y + 16) labs[i].y = labs[i - 1].y + 16;
       const over = labs.length ? labs[labs.length - 1].y - (P.top + P.h - 16) : 0; if (over > 0) labs.forEach(l => l.y -= over);
-      g.textAlign = 'left'; for (const l of labs) { const yy = Math.round(Math.max(P.top, l.y)); g.fillStyle = l.col; g.fillRect(pw, yy, this.AW, 16); g.fillStyle = lum(l.col) > 160 ? '#111' : '#fff'; g.fillText(l.t, pw + 6, yy + 8); }
+      g.textAlign = 'left'; for (const l of labs) { const yy = Math.round(Math.max(P.top, l.y)); g.fillStyle = l.col; g.fillRect(pw, yy, this.AW, 16); g.fillStyle = lum(l.col) > 160 ? '#111' : '#fff'; g.fillText(l.t, pw + 6, yy + 8);
+        /* 지표 이름 라벨 (트레이딩뷰 '지표 이름 라벨'): 축 왼쪽에 이름 */ if (S.indName && l.nm) { const w = g.measureText(l.nm).width + 10; g.fillStyle = l.col; g.globalAlpha = .85; g.fillRect(pw - w - 2, yy, w, 16); g.globalAlpha = 1; g.fillStyle = lum(l.col) > 160 ? '#111' : '#fff'; g.fillText(l.nm, pw - w + 3, yy + 8); } }
     }
     // 전일 종가선 (하루보다 짧은 봉): 선택한 시간대의 어제 마지막 봉 종가
     const mm = this.panes[0] && this.panes[0].mini;
@@ -1630,6 +1631,7 @@ Object.assign(Chart.prototype, {
         let cd = ''; if (S.countdown && !this.rp && !bk && this.ds.status === 'ok') { const rem = lb.t + this.ms - Date.now(); if (rem > 0 && this.ms < 2592e6) { const s = Math.floor(rem / 1000), d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; cd = d ? `${d}일 ${hh}시간` : hh ? `${pad(hh)}:${pad(m)}:${pad(ss)}` : `${pad(m)}:${pad(ss)}`; } }
         const bh = cd ? 34 : 18, yy = clamp(y - 9, M.top, M.top + M.h - bh);
         g.fillStyle = col; g.fillRect(pw, yy, this.AW, bh); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '600 ' + FONT;
+        if (S.symName) { const nm = this.cfg.s, w = g.measureText(nm).width + 12; g.fillStyle = col; g.fillRect(pw - w - 2, yy, w, 18); g.fillStyle = '#fff'; g.fillText(nm, pw - w + 4, yy + 9); } /* 종목 이름 라벨 */
         g.fillText(this.cfg.pct ? this.pctTxt((lb.c / this.pbase - 1) * 100) : fmtP(lb.c, this.dec), pw + 6, yy + 9); if (cd) { g.font = FONT; g.globalAlpha = .9; g.fillText(cd, pw + 6, yy + 25); g.globalAlpha = 1; } g.font = FONT;
       }
     }
@@ -3190,7 +3192,7 @@ Object.assign(UI, {
       pCan.append(field('세션 구분선', toggle(!!S.sessBrk, v => { S.sessBrk = v; redraw(); })), field('종목 워터마크', toggle(!!S.wmark, v => { S.wmark = v; redraw(); })));
       pScale.append(field('전일 종가선', toggle(!!S.prevClose, v => { S.prevClose = v; redraw(); })), field('보이는 구간 최고·최저가 표시', toggle(!!S.hlLab, v => { S.hlLab = v; redraw(); })), field('보이는 구간 평균 종가선', toggle(!!S.avgLine, v => { S.avgLine = v; redraw(); })));
       pScale.append(field('오른쪽 여백 (봉)', num(rMargin(), v => { S.rmargin = clamp(Math.round(v), 0, 200); save(); App.charts.forEach(c => { c.ro = rMargin(); c.clampView(); c.invalidate(2); }); }, { min: 0, max: 200, step: 1 })));
-      pScale.append(field('가격 축 위치', seg([['right', '오른쪽'], ['left', '왼쪽']], S.axSide || 'right', v => { S.axSide = v; redraw(); })), field('지표 값 라벨', toggle(S.indLab !== false, v => { S.indLab = v; redraw(); })));
+      pScale.append(field('가격 축 위치', seg([['right', '오른쪽'], ['left', '왼쪽']], S.axSide || 'right', v => { S.axSide = v; redraw(); })), field('지표 값 라벨', toggle(S.indLab !== false, v => { S.indLab = v; redraw(); })), field('지표 이름 라벨', toggle(!!S.indName, v => { S.indName = v; redraw(); })), field('종목 이름 라벨', toggle(!!S.symName, v => { S.symName = v; redraw(); })));
       pScale.append(field('가격 축 반전', toggle(!!(App.chart && App.chart.cfg.inv), v => { if (App.chart && !!App.chart.cfg.inv !== v) App.chart.toggleInv(); })), field('시간대', selBox(TZS.map(([z, l]) => [z, l]), S.tz || 'local', v => { S.tz = v; save(); UI.buildBot(); App.charts.forEach(c => c.invalidate(2)); })));
       pStat.append(field('OHLC 값', toggle(S.legOhlc !== false, v => { S.legOhlc = v; rl(); })), field('거래량 값', toggle(S.legVol !== false, v => { S.legVol = v; rl(); })), field('봉 변동 값', toggle(S.legChg !== false, v => { S.legChg = v; rl(); })), field('지표 인수', toggle(S.legIArg !== false, v => { S.legIArg = v; rl(); })), field('지표 값', toggle(S.legIVal !== false, v => { S.legIVal = v; rl(); })));
     }
