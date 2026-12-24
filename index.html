@@ -302,6 +302,9 @@ function niceStep(range, target) {
 
 /* ===== 아이콘 (24x24, 선 아이콘) ===== */
 const ICO = {
+  cols: '<path d="M6 20v-7M10 20V9M14 20v-5M18 20V5" stroke-width="2.6"/>', linemk: '<path d="M4 16l5-6 4 4 7-8"/><circle cx="9" cy="10" r="1.4"/><circle cx="13" cy="14" r="1.4"/><circle cx="4" cy="16" r="1.4"/><circle cx="20" cy="6" r="1.4"/>',
+  step: '<path d="M3 17h5v-6h5v3h4V7h4"/>', hlcarea: '<path d="M3 9l5-3 5 4 8-5M3 17l5-3 5 3 8-5"/><path d="M3 13l5-2 5 3 8-4" stroke-dasharray="2 2"/>', base: '<path d="M3 12h18" stroke-dasharray="2 2"/><path d="M3 15l4-6 4 3 3 6 3-9 4 3"/>',
+  hilo: '<path d="M6 5v12M12 8v10M18 4v9" stroke-width="3"/>', hlc: '<path d="M7 4v14M7 11h3M15 7v13M15 14h3"/>',
   flag: '<path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/>',
   dwin: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', save: '<path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/>',
@@ -831,7 +834,7 @@ function applyTheme() {
 }
 applyTheme();
 const FONT = '11px Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif';
-const CTYPES = [['candle', '캔들', 'candle'], ['hollow', '속 빈 캔들', 'hollow'], ['ohlc', '바(OHLC)', 'ohlc'], ['ha', '하이킨아시', 'ha'], ['line', '라인', 'line'], ['area', '영역', 'area']];
+const CTYPES = [['ohlc', '바(OHLC)', 'ohlc'], ['candle', '캔들', 'candle'], ['hollow', '속 빈 캔들', 'hollow'], ['cols', '기둥', 'cols'], ['line', '라인', 'line'], ['linemk', '마커 라인', 'linemk'], ['step', '계단 라인', 'step'], ['area', '영역', 'area'], ['hlcarea', 'HLC 영역', 'hlcarea'], ['base', '기준선', 'base'], ['hilo', '고가-저가', 'hilo'], ['hlc', 'HLC 바', 'hlc'], ['ha', '하이킨아시', 'ha']];
 const keyOf = (p, s) => p + ':' + s;
 
 /* ===== 차트 엔진: 구조, 좌표, 스케일 ===== */
@@ -1092,10 +1095,36 @@ Object.assign(Chart.prototype, {
     } else if (ty === 'ohlc') {
       g.lineWidth = bs > 4 ? 1.4 : 1; const tk = Math.max(2, bs * 0.35);
       for (let i = a; i <= b; i++) { const q = B[i], x = Math.round(this.xi(i)) + .5; g.strokeStyle = q.c >= q.o ? up : dn; g.beginPath(); g.moveTo(x, Y(q.h)); g.lineTo(x, Y(q.l)); g.moveTo(x - tk, Y(q.o)); g.lineTo(x, Y(q.o)); g.moveTo(x, Y(q.c)); g.lineTo(x + tk, Y(q.c)); g.stroke(); }
+    } else if (ty === 'hlc') {
+      g.lineWidth = bs > 4 ? 1.4 : 1; const tk = Math.max(2, bs * 0.35);
+      for (let i = a; i <= b; i++) { const q = B[i], pc = i ? B[i - 1].c : q.o, x = Math.round(this.xi(i)) + .5; g.strokeStyle = q.c >= pc ? up : dn; g.beginPath(); g.moveTo(x, Y(q.h)); g.lineTo(x, Y(q.l)); g.moveTo(x, Y(q.c)); g.lineTo(x + tk, Y(q.c)); g.stroke(); }
+    } else if (ty === 'cols') {
+      const bw = Math.max(1, Math.floor(bs * 0.72)) | 1, half = bw >> 1, bot = P.top + P.h;
+      for (let i = a; i <= b; i++) { const q = B[i], pc = i ? B[i - 1].c : q.o, x = Math.round(this.xi(i)), y = Y(q.c); g.fillStyle = hexA(q.c >= pc ? up : dn, .75); g.fillRect(x - half, Math.min(y, bot), bw, Math.abs(bot - y)); }
+    } else if (ty === 'hilo') {
+      const bw = Math.max(1, Math.floor(bs * 0.72)) | 1, half = bw >> 1;
+      g.fillStyle = hexA(TH.acc, .85); for (let i = a; i <= b; i++) { const q = B[i], x = Math.round(this.xi(i)), yh = Y(q.h), yl = Y(q.l); g.fillRect(x - half, Math.min(yh, yl), bw, Math.max(1, Math.abs(yl - yh))); }
+      if (bs > 26) { g.fillStyle = TH.txs; g.textAlign = 'center'; for (let i = a; i <= b; i++) { const q = B[i], x = this.xi(i), yh = Y(q.h), yl = Y(q.l); g.fillText(fmtP(q.h, this.dec), x, Math.min(yh, yl) - 8); g.fillText(fmtP(q.l, this.dec), x, Math.max(yh, yl) + 9); } g.textAlign = 'left'; }
+    } else if (ty === 'hlcarea') {
+      const pts = k => { const o = []; for (let i = a; i <= b; i++) o.push([this.xi(i), Y(B[i][k])]); return o; }, H = pts('h'), Lo = pts('l'), C = pts('c'), path = arr => { g.beginPath(); arr.forEach(([x, y], j) => j ? g.lineTo(x, y) : g.moveTo(x, y)); };
+      g.beginPath(); H.forEach(([x, y], j) => j ? g.lineTo(x, y) : g.moveTo(x, y)); C.slice().reverse().forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fillStyle = hexA(up, .16); g.fill();
+      g.beginPath(); C.forEach(([x, y], j) => j ? g.lineTo(x, y) : g.moveTo(x, y)); Lo.slice().reverse().forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fillStyle = hexA(dn, .16); g.fill();
+      g.lineWidth = 1; g.strokeStyle = hexA(up, .8); path(H); g.stroke(); g.strokeStyle = hexA(dn, .8); path(Lo); g.stroke(); g.strokeStyle = TH.txs; g.lineWidth = 1.6; path(C); g.stroke();
+    } else if (ty === 'base') {
+      /* 기준선: 보이는 가격 범위의 50% 높이를 기준으로 위는 상승색, 아래는 하락색 (트레이딩뷰 기본값) */
+      const by = P.top + P.h / 2, pw2 = this.plotW; this.baseP = this.yp(by, P);
+      const line = () => { g.beginPath(); let f = true; for (let i = a; i <= b; i++) { const x = this.xi(i), y = Y(B[i].c); if (f) { g.moveTo(x, y); f = false; } else g.lineTo(x, y); } };
+      for (const [y0, y1, col] of [[P.top, by, up], [by, P.top + P.h, dn]]) {
+        g.save(); g.beginPath(); g.rect(0, y0, pw2, y1 - y0); g.clip();
+        line(); g.lineTo(this.xi(b), by); g.lineTo(this.xi(a), by); g.closePath(); g.fillStyle = hexA(col, .14); g.fill();
+        line(); g.strokeStyle = col; g.lineWidth = 1.8; g.lineJoin = 'round'; g.stroke(); g.restore();
+      }
+      g.save(); g.strokeStyle = TH.mut; g.setLineDash([4, 4]); g.lineWidth = 1; g.beginPath(); g.moveTo(0, Math.round(by) + .5); g.lineTo(pw2, Math.round(by) + .5); g.stroke(); g.restore();
     } else {
       g.beginPath(); let first = true, lx = 0, ly = 0;
-      for (let i = a; i <= b; i++) { const x = this.xi(i), y = Y(B[i].c); if (first) { g.moveTo(x, y); first = false; } else g.lineTo(x, y); lx = x; ly = y; }
+      for (let i = a; i <= b; i++) { const x = this.xi(i), y = Y(B[i].c); if (first) { g.moveTo(x, y); first = false; } else if (ty === 'step') { g.lineTo(x, ly); g.lineTo(x, y); } else g.lineTo(x, y); lx = x; ly = y; }
       g.strokeStyle = '#4cc9f0'; g.lineWidth = 1.8; g.lineJoin = 'round'; g.stroke();
+      if (ty === 'linemk' && bs > 3) { g.fillStyle = '#4cc9f0'; const r = Math.min(3, bs * 0.22); for (let i = a; i <= b; i++) { g.beginPath(); g.arc(this.xi(i), Y(B[i].c), r, 0, 7); g.fill(); } }
       if (ty === 'area') { g.lineTo(lx, P.top + P.h); g.lineTo(this.xi(a), P.top + P.h); g.closePath(); const gr = g.createLinearGradient(0, P.top, 0, P.top + P.h); gr.addColorStop(0, 'rgba(76,201,240,.32)'); gr.addColorStop(1, 'rgba(76,201,240,0)'); g.fillStyle = gr; g.fill(); }
     }
     for (const r of this.cmpRt || []) {
