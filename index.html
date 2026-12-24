@@ -1411,6 +1411,9 @@ Object.assign(Chart.prototype, {
     if (z.k !== 'plot') return;
     if (this.rpSel) { d.owner = 'rps'; this.hv = { x: p.x, y: p.y }; this.invalidate(1); return; }
     if (this.plus) this.plus.style.display = 'none';
+    /* 트레이딩뷰처럼 Shift+클릭으로 바로 측정 */
+    { const L = this.dl.list, k = L.findIndex(x => x.tmp); if (k >= 0 && !(App.tool === 'measure' && App.tmpMeasure)) { L.splice(k, 1); this.dl.select(null); this.invalidate(2); } }
+    if (e.shiftKey && !App.tool && !touch && DT.measure) { App.setTool('measure'); App.tmpMeasure = true; }
     if (window.Alerts && z.P && z.P.main) { const a = Alerts.hit(this, p.x, p.y); if (a && !App.tool) { d.owner = 'al'; d.al = a; return; } }
     if (this.dl.down(this.mkp(p.x, p.y, e))) { d.owner = 'dl'; return; }
     if (touch) { this.lp = setTimeout(() => { if (this.drag === d && !d.moved && !d.owner) { d.owner = 'xh'; this.hv = { x: d.x, y: d.y }; try { navigator.vibrate && navigator.vibrate(12); } catch (x) { } this.invalidate(1); } }, 360); }
@@ -1504,7 +1507,7 @@ Object.assign(Chart.prototype, {
 const DrawStore = {
   m: {},
   get(k) { return this.m[k] ||= { list: LS.get('dr:' + k, []), undo: [], redo: [] }; },
-  persist: debounce(function (k) { LS.set('dr:' + k, DrawStore.m[k].list); }, 400),
+  persist: debounce(function (k) { LS.set('dr:' + k, DrawStore.m[k].list.filter(x => !x.tmp)); }, 400),
   snap(k) { const s = this.get(k); s.undo.push(JSON.stringify(s.list)); if (s.undo.length > 60) s.undo.shift(); s.redo = []; },
   changed(k) { this.persist(k); Bus.emit('draw', k); window.Sync && Sync.touch(); },
   undo(k) { const s = this.get(k); if (!s.undo.length) return false; s.redo.push(JSON.stringify(s.list)); s.list = JSON.parse(s.undo.pop()); this.changed(k); return true; },
@@ -1766,6 +1769,7 @@ class DrawLayer {
   finish(d) {
     const T = DT[d.type]; this.cre = null; this.edit = null;
     if (T.min && d.pts.length < T.min) { this.c.invalidate(2); return; }
+    if (App.tmpMeasure && d.type === 'measure') { App.tmpMeasure = false; d.tmp = true; this.list.push(d); this.select(d.id); App.setTool(null); this.c.invalidate(2); return; }
     DrawStore.snap(this.c.key); this.list.push(d); DrawStore.changed(this.c.key); this.select(d.id);
     if (!App.stay) App.setTool(null);
     if (d.x.text !== undefined && d.x.text !== '' && T.box) setTimeout(() => UI.textDlg(d, this.c), 30);
@@ -2048,7 +2052,7 @@ const Sync = {
   drawKeys() { const ks = new Set(Object.keys(DrawStore.m)); try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('candela:dr:')) ks.add(k.slice(11)); } } catch (e) { } return [...ks]; },
   items() {
     const o = { layouts: S.layouts, wl: S.wl, wlf: S.wlFlags || {}, wln: S.wlNotes || {}, ivs: { c: S.customIv || [], f: S.favIv || [] }, alerts: S.alerts.map(a => { const r = { ...a }; delete r.st; delete r._pv; return r; }) };
-    for (const k of this.drawKeys()) o['dr:' + k] = DrawStore.get(k).list;
+    for (const k of this.drawKeys()) o['dr:' + k] = DrawStore.get(k).list.filter(x => !x.tmp);
     return o;
   },
   hash(v) { const s = JSON.stringify(v); return s.length + ':' + hashStr(s); },
@@ -2192,7 +2196,7 @@ const UI = {
     const on = _menu && _menu.el.querySelector('.mi.iv.on'); on && on.scrollIntoView({ block: 'center' });
   },
   keysDlg() {
-    const K = [['차트', [['숫자 입력 후 Enter', '봉 단위 바꾸기 (5, 2h, 1D, 1W, 3M, 30S)'], ['영문자 입력', '종목 검색'], ['/ 또는 Ctrl+K', '종목 검색'], [',', '봉 단위 입력 상자'], ['Alt+R', '차트 보기 초기화'], ['Alt+I', '가격 축 반전'], ['Alt+G', '날짜로 이동'], ['Alt+A', '알림 만들기'], ['← →', '좌우 이동 (Shift: 크게)'], ['+ −', '확대·축소'], ['End', '최신 봉으로']]],
+    const K = [['차트', [['숫자 입력 후 Enter', '봉 단위 바꾸기 (5, 2h, 1D, 1W, 3M, 30S)'], ['영문자 입력', '종목 검색'], ['/ 또는 Ctrl+K', '종목 검색'], [',', '봉 단위 입력 상자'], ['Alt+R', '차트 보기 초기화'], ['Alt+I', '가격 축 반전'], ['Alt+G', '날짜로 이동'], ['Alt+A', '알림 만들기'], ['Shift+클릭', '측정'], ['← →', '좌우 이동 (Shift: 크게)'], ['+ −', '확대·축소'], ['End', '최신 봉으로']]],
       ['그리기', [['Alt+T', '추세선'], ['Alt+H', '수평선'], ['Alt+V', '수직선'], ['Alt+F', '피보나치 되돌림'], ['Alt+Shift+R', '사각형'], ['Alt+C', '평행 채널'], ['Alt+X', '텍스트'], ['Delete', '선택한 드로잉 삭제'], ['Ctrl+Z / Ctrl+Y', '실행 취소 / 다시 실행'], ['Esc', '그리기 취소·선택 해제']]],
       ['관심종목', [['↑ ↓', '위아래 종목으로 (목록을 누른 뒤)'], ['Delete', '선택한 종목 빼기'], ['우클릭', '플래그·섹션·복사 메뉴'], ['끌어 놓기', '순서 바꾸기'], ['Alt+W', '현재 종목 관심종목에 추가·빼기'], ['Alt+Enter', '현재 종목에 플래그'], ['Alt+Shift+W', '관심종목 열기']]]];
     dialog({ title: '단축키', body: h('div', null, ...K.map(([t, rows]) => h('div', null, h('div', { class: 'sech' }, t), ...rows.map(([a, b]) => h('div', { class: 'fr', style: { padding: '5px 0' } }, h('label', { style: { width: '190px', flex: '0 0 190px' } }, h('kbd', null, a)), h('span', { class: 'mut' }, b)))))) });
