@@ -66,6 +66,7 @@ svg{display:block;flex:none}
 .ivm .ivs,.ivm .ivx{height:26px;min-width:26px;padding:0;color:var(--mut)}.ivm .ivs.on{color:#f2b84b;background:none}.ivm .ivs.on svg{fill:#f2b84b}.ivm .ivx{visibility:hidden}.ivm .mi.iv:hover .ivx{visibility:visible}.m .ivm .ivx{visibility:visible}
 .ivq{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);min-width:200px}
 .ivq input{width:100%;height:34px;font-size:16px;font-weight:600;margin:2px 0 6px}
+kbd{font:600 11px/1 ui-monospace,Menlo,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:4px 6px;white-space:nowrap}.chip{display:inline-flex;align-items:center}
 .msep{height:1px;background:var(--line);margin:4px 2px}
 .ovl{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:12px}
 .dlg{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(560px,100%);max-height:88vh;display:flex;flex-direction:column;box-shadow:var(--shadow)}
@@ -1444,7 +1445,8 @@ Object.assign(Chart.prototype, {
       { sep: 1 },
       { label: '자동 스케일', icon: 'refresh', act: () => this.resetScale() },
       { label: (cf.inv ? '✓ ' : '') + '가격 축 반전', key: 'Alt+I', act: () => this.toggleInv() },
-      { label: '차트 설정', icon: 'gear', act: () => UI.settings() }
+      { label: '차트 설정', icon: 'gear', act: () => UI.settings() },
+      { label: '단축키', icon: 'text', key: '?', act: () => UI.keysDlg() }
     ], { minWidth: 240 });
   },
   toggleInv() { this.cfg.inv = !this.cfg.inv; save(); this.invalidate(2); toast(this.cfg.inv ? '가격 축을 뒤집었습니다' : '가격 축을 원래대로 돌렸습니다', '', 1400); },
@@ -2144,6 +2146,12 @@ const UI = {
     }, { minWidth: 230, cls: 'ivm' });
     const on = _menu && _menu.el.querySelector('.mi.iv.on'); on && on.scrollIntoView({ block: 'center' });
   },
+  keysDlg() {
+    const K = [['차트', [['숫자 입력 후 Enter', '봉 단위 바꾸기 (5, 2h, 1D, 1W, 3M, 30S)'], ['영문자 입력', '종목 검색'], ['/ 또는 Ctrl+K', '종목 검색'], [',', '봉 단위 입력 상자'], ['Alt+R', '차트 보기 초기화'], ['Alt+I', '가격 축 반전'], ['Alt+G', '날짜로 이동'], ['Alt+A', '알림 만들기'], ['← →', '좌우 이동 (Shift: 크게)'], ['+ −', '확대·축소'], ['End', '최신 봉으로']]],
+      ['그리기', [['Alt+T', '추세선'], ['Alt+H', '수평선'], ['Alt+V', '수직선'], ['Alt+F', '피보나치 되돌림'], ['Alt+Shift+R', '사각형'], ['Alt+C', '평행 채널'], ['Alt+X', '텍스트'], ['Delete', '선택한 드로잉 삭제'], ['Ctrl+Z / Ctrl+Y', '실행 취소 / 다시 실행'], ['Esc', '그리기 취소·선택 해제']]],
+      ['관심종목', [['↑ ↓', '위아래 종목으로 (목록을 누른 뒤)'], ['Delete', '선택한 종목 빼기'], ['우클릭', '플래그·섹션·복사 메뉴'], ['끌어 놓기', '순서 바꾸기'], ['Alt+Shift+W', '관심종목 열기']]]];
+    dialog({ title: '단축키', body: h('div', null, ...K.map(([t, rows]) => h('div', null, h('div', { class: 'sech' }, t), ...rows.map(([a, b]) => h('div', { class: 'fr', style: { padding: '5px 0' } }, h('label', { style: { width: '190px', flex: '0 0 190px' } }, h('kbd', null, a)), h('span', { class: 'mut' }, b)))))) });
+  },
   /* 차트에서 숫자를 누르면 뜨는 봉 단위 입력 상자 (트레이딩뷰와 같이 Enter로 적용) */
   ivType(first) {
     closeMenu(); $('.ivq') && $('.ivq').remove();
@@ -2158,7 +2166,7 @@ const UI = {
   },
   typeMenu(a) { popMenu(a, CTYPES.map(([k, l, ic]) => ({ label: l, icon: ic, on: App.chart.cfg.type === k, act: () => { App.chart.cfg.type = k; save(); App.chart.invalidate(2); this.refreshTop(); } }))); },
   moreMenu(a) {
-    popMenu(a, [{ label: '레이아웃', icon: 'layout', act: () => setTimeout(() => this.layoutMenu(a), 50) }, { label: '실행 취소', icon: 'undo', act: () => App.chart.dl.undo() }, { label: '다시 실행', icon: 'redo', act: () => App.chart.dl.redo() }, { label: '스냅샷', icon: 'camera', act: () => this.snapshot() }, { label: S.theme === 'light' ? '어두운 테마' : '밝은 테마', icon: 'eye', act: () => { S.theme = S.theme === 'light' ? 'dark' : 'light'; applyTheme(); save(); App.charts.forEach(c => c.invalidate(2)); } }, { label: '설정', icon: 'gear', act: () => this.settings() }], { right: true });
+    popMenu(a, [{ label: '레이아웃', icon: 'layout', act: () => setTimeout(() => this.layoutMenu(a), 50) }, { label: '실행 취소', icon: 'undo', act: () => App.chart.dl.undo() }, { label: '다시 실행', icon: 'redo', act: () => App.chart.dl.redo() }, { label: '스냅샷', icon: 'camera', act: () => this.snapshot() }, { label: S.theme === 'light' ? '어두운 테마' : '밝은 테마', icon: 'eye', act: () => { S.theme = S.theme === 'light' ? 'dark' : 'light'; applyTheme(); save(); App.charts.forEach(c => c.invalidate(2)); } }, { label: '설정', icon: 'gear', act: () => this.settings() }, { label: '단축키', icon: 'text', act: () => this.keysDlg() }], { right: true });
   },
   /* ---- 차트 격자 ---- */
   buildCharts() {
@@ -2291,7 +2299,14 @@ const SWATCH = ['#f2b84b', '#ff9f43', '#f04452', '#ff7eb6', '#b388ff', '#3182f6'
 Object.assign(UI, {
   indDlg() {
     const c = App.chart, inp = h('input', { type: 'search', placeholder: '지표 검색', style: { width: '100%', marginBottom: '8px' } }), cur = h('div'), list = h('div', { class: 'list', style: { margin: '0 -14px' } });
-    const body = h('div', null, field('거래량 표시', toggle(S.vol, v => { S.vol = v; save(); App.charts.forEach(x => x.invalidate(2)); })), inp, cur, list); const dlg = dialog({ title: '지표', body });
+    const tpl = h('div');
+    const body = h('div', null, field('거래량 표시', toggle(S.vol, v => { S.vol = v; save(); App.charts.forEach(x => x.invalidate(2)); })), tpl, inp, cur, list); const dlg = dialog({ title: '지표', body });
+    /* 지표 템플릿 (트레이딩뷰처럼 지금 지표 묶음을 저장해 두고 한 번에 적용) */
+    const drawTpl = () => { const T = S.indTpl ||= []; tpl.innerHTML = '';
+      tpl.append(h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', margin: '4px 0 10px', flexWrap: 'wrap' } }, h('span', { class: 'mut' }, '템플릿'),
+        ...T.map((t, k) => h('span', { class: 'chip' }, h('button', { class: 'b bd', style: { height: '28px' }, title: t.inds.map(x => IND[x.key] ? IND[x.key].s : '').join(', '), onclick: () => { c.cfg.inds.forEach(x => c.clearMtf(x.id)); c.cfg.inds = t.inds.filter(x => IND[x.key]).map(x => ({ ...deep(x), id: uid(), vis: true })); c.res.clear(); save(); c.buildLegends(); c.invalidate(2); Bus.emit('inds', c); render(); toast(`‘${t.n}’ 템플릿을 적용했습니다`, 'ok', 1800); } }, t.n), h('button', { class: 'b', style: { height: '28px', minWidth: '24px', padding: 0 }, title: '템플릿 삭제', onclick: () => { T.splice(k, 1); save(); drawTpl(); }, html: icon('x', 12) }))),
+        h('button', { class: 'b bd', style: { height: '28px' }, onclick: () => { if (!c.cfg.inds.length) return toast('저장할 지표가 없습니다', 'bad'); this.nameDlg('지표 템플릿 저장', '내 템플릿 ' + (T.length + 1), n => { T.push({ n, inds: c.cfg.inds.map(x => ({ key: x.key, params: deep(x.params), colors: deep(x.colors || {}), tf: x.tf })) }); save(); drawTpl(); }); } }, '+ 지금 지표 저장'))); };
+    drawTpl();
     const render = () => {
       cur.innerHTML = ''; if (c.cfg.inds.length) { cur.append(h('div', { class: 'sech' }, '적용 중')); c.cfg.inds.forEach(i => cur.append(h('div', { class: 'it' }, h('span', { style: { color: indPlots(i)[0].c } }, '●'), h('div', { class: 'nm' }, indLabel(i)), h('div', { class: 'r' }, h('button', { class: 'b', onclick: () => { dlg.close(); this.indSettings(c, i); }, html: icon('gear', 16) }), h('button', { class: 'b dg', onclick: () => { c.removeInd(i.id); render(); }, html: icon('trash', 16) }))))); }
       list.innerHTML = ''; const q = inp.value.trim().toLowerCase(); let last = null; const fav = S.indFav ||= [];
@@ -2749,6 +2764,7 @@ document.addEventListener('keydown', e => {
     if (e.code === 'KeyW' && e.shiftKey) { e.preventDefault(); S.sideOpen = true; UI.sideTab = 'wl'; save(); UI.buildSide(); UI.mode(); return; }
   }
   if (k === '/' || (mod && k.toLowerCase() === 'k')) { e.preventDefault(); UI.symbolDlg(); return; }
+  if (k === '?' || (mod && k === '/')) { e.preventDefault(); UI.keysDlg(); return; }
   if (!mod && !e.altKey && !document.querySelector('.ovl')) {
     if (/^[0-9]$/.test(k) || k === ',') { e.preventDefault(); UI.ivType(k === ',' ? '' : k); return; }
     if (/^[a-zA-Z]$/.test(k)) { e.preventDefault(); UI.symbolDlg(null, k.toUpperCase()); return; }
