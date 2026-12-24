@@ -2169,7 +2169,8 @@ const UI = {
     E.more = h('button', { class: 'b', title: '더보기', onclick: e => this.moreMenu(e.currentTarget), html: icon('more') }); E.more.style.display = 'none';
     E.demo = h('button', { class: 'b pill warn', style: { height: '24px', display: 'none' }, onclick: () => this.settings('data') }, '데모');
     E.save = h('button', { class: 'b hide-m', title: '레이아웃 저장', onclick: () => this.saveLayoutDlg(), html: icon('save') });
-    T.append(E.logo, E.sym, E.cmp, h('div', { class: 'vsep hide-m' }), E.ivs, E.ivb, h('div', { class: 'vsep' }), E.type, h('div', { class: 'vsep hide-m' }), E.ind, h('div', { class: 'vsep hide-m' }), E.al, E.rp, h('div', { class: 'vsep hide-m' }), E.undo, E.redo, h('div', { class: 'grow' }), E.demo, E.lay, E.save, E.set, E.full, E.snap, E.more);
+    E.qs = h('button', { class: 'b hide-m', title: '빠른 검색 (Ctrl+K)', onclick: () => this.quickDlg(), html: icon('search') });
+    T.append(E.logo, E.sym, E.cmp, h('div', { class: 'vsep hide-m' }), E.ivs, E.ivb, h('div', { class: 'vsep' }), E.type, h('div', { class: 'vsep hide-m' }), E.ind, h('div', { class: 'vsep hide-m' }), E.al, E.rp, h('div', { class: 'vsep hide-m' }), E.undo, E.redo, h('div', { class: 'grow' }), E.demo, E.lay, E.save, E.qs, E.set, E.full, E.snap, E.more);
   },
   refreshTop() {
     const E = this.el, c = App.chart; if (!c) return; const m = isMob(), cfg = c.cfg;
@@ -2211,8 +2212,35 @@ const UI = {
     }, { minWidth: 230, cls: 'ivm' });
     const on = _menu && _menu.el.querySelector('.mi.iv.on'); on && on.scrollIntoView({ block: 'center' });
   },
+  /* 빠른 검색 (트레이딩뷰 Ctrl+K): 지표·그리기 도구·차트 종류·봉 단위·레이아웃·명령을 한곳에서 찾아 실행 */
+  quickDlg() {
+    const c = App.chart, A = [];
+    const cmd = (g, l, f, k) => A.push({ g, l, f, k: k || '' });
+    [['설정', () => this.settings()], ['단축키', () => this.keysDlg()], ['스냅샷', () => this.snapshot()], ['테마 바꾸기', () => { S.theme = S.theme === 'light' ? 'dark' : 'light'; applyTheme(); save(); App.charts.forEach(x => x.invalidate(2)); }], ['리플레이 시작', () => c.beginReplaySel()], ['알림 만들기', () => Alerts.openNew(c, c.ds.bars.length ? c.ds.bars[c.N - 1].c : 0), 'Alt+A'], ['날짜로 이동', () => this.gotoDlg(), 'Alt+G'], ['차트 보기 초기화', () => c.resetAll(), 'Alt+R'], ['가격 축 반전', () => c.toggleInv(), 'Alt+I'], ['스크리너', () => this.screener()], ['관심종목 열기', () => { if (isMob()) this.openSheet('wl'); else { S.sideOpen = true; this.sideTab = 'wl'; save(); this.buildSide(); this.mode(); } }], ['지표 창', () => this.indDlg()], ['레이아웃 저장', () => this.saveLayoutDlg()], ['비교 종목 추가', () => this.symbolDlg(x => c.addCmp(x))], ['종목 검색', () => this.symbolDlg(), '/'], ['이 종목의 드로잉 모두 삭제', () => c.dl.clearAll()], ['모든 드로잉 숨기기/보이기', () => { S.hideAll = !S.hideAll; save(); this.refreshTools(); App.charts.forEach(x => x.invalidate(2)); }]].forEach(([l, f, k]) => cmd('명령', l, f, k));
+    IND_ORDER.forEach(k => cmd('지표 추가', IND[k].name + ' (' + IND[k].s + ')', () => c.addInd(k)));
+    DT_GROUPS.forEach(([gn, ks]) => ks.forEach(k => cmd('그리기', DT[k].name, () => App.setTool(k))));
+    CTYPES.forEach(([k, l]) => cmd('차트 종류', l, () => { c.cfg.type = k; save(); c.invalidate(2); this.refreshTop(); }));
+    ivList().forEach(iv => cmd('봉 단위', IVLAB[iv], () => this.setInterval(iv), IVSHORT[iv]));
+    Object.entries(LAYOUTS).sort((x, y) => x[1].n - y[1].n).forEach(([k, v]) => cmd('레이아웃', v.l, () => this.setLayout(k)));
+    TZS.forEach(([z, l]) => cmd('시간대', l, () => { S.tz = z; save(); this.buildBot(); App.charts.forEach(x => x.invalidate(2)); }));
+    const inp = h('input', { type: 'search', placeholder: '무엇이든 찾기 (예: RSI, 피보나치, 4시간, 기준선, 설정)', style: { width: '100%', marginBottom: '8px' }, autocomplete: 'off' }), list = h('div', { class: 'list', style: { margin: '0 -14px', maxHeight: '56vh', overflow: 'auto' } });
+    const dlg = dialog({ title: '빠른 검색', body: h('div', null, inp, list) }); let cur = [], sel = 0;
+    const norm = t => t.toLowerCase().replace(/\s+/g, '');
+    const render = () => {
+      const q = norm(inp.value); const iv = ivNorm(inp.value);
+      cur = !q ? A.filter(x => x.g === '명령') : A.filter(x => norm(x.l + x.g).includes(q));
+      if (iv && !cur.some(x => x.g === '봉 단위' && x.l === IVLAB[iv])) cur.unshift({ g: '봉 단위', l: IVLAB[iv] + ' (사용자 지정)', f: () => this.setInterval(iv), k: IVSHORT[iv] });
+      if (q) cur.push({ g: '종목', l: `‘${inp.value.trim()}’ 종목 검색`, f: () => this.symbolDlg(null, inp.value.trim().toUpperCase()) });
+      sel = 0; list.innerHTML = ''; let last = null;
+      cur.slice(0, 120).forEach((x, i) => { if (x.g !== last) { list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, x.g)); last = x.g; } list.append(h('div', { class: 'it' + (i === sel ? ' kf' : ''), 'data-i': i, onclick: () => run(i) }, h('div', { class: 'nm' }, x.l), x.k ? h('div', { class: 'r mut' }, x.k) : null)); });
+      if (!cur.length) list.append(h('div', { class: 'empty' }, '찾는 항목이 없습니다'));
+    };
+    const run = i => { const x = cur[i]; if (!x) return; dlg.close(); setTimeout(() => x.f(), 30); };
+    inp.oninput = render; inp.onkeydown = e => { const its = $$('.it', list); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (its[sel]) its[sel].classList.remove('kf'); sel = clamp(sel + (e.key === 'ArrowDown' ? 1 : -1), 0, its.length - 1); if (its[sel]) { its[sel].classList.add('kf'); its[sel].scrollIntoView({ block: 'nearest' }); } } else if (e.key === 'Enter') { e.preventDefault(); run(+(its[sel] && its[sel].dataset.i)); } };
+    render(); setTimeout(() => inp.focus(), 50);
+  },
   keysDlg() {
-    const K = [['차트', [['숫자 입력 후 Enter', '봉 단위 바꾸기 (5, 2h, 1D, 1W, 3M, 30S)'], ['영문자 입력', '종목 검색'], ['/ 또는 Ctrl+K', '종목 검색'], [',', '봉 단위 입력 상자'], ['Alt+R', '차트 보기 초기화'], ['Alt+I', '가격 축 반전'], ['Alt+G', '날짜로 이동'], ['Alt+A', '알림 만들기'], ['Shift+클릭', '측정'], ['← →', '좌우 이동 (Shift: 크게)'], ['+ −', '확대·축소'], ['End', '최신 봉으로']]],
+    const K = [['차트', [['숫자 입력 후 Enter', '봉 단위 바꾸기 (5, 2h, 1D, 1W, 3M, 30S)'], ['영문자 입력', '종목 검색'], ['/', '종목 검색'], ['Ctrl+K', '빠른 검색 (지표·도구·명령)'], [',', '봉 단위 입력 상자'], ['Alt+R', '차트 보기 초기화'], ['Alt+I', '가격 축 반전'], ['Alt+G', '날짜로 이동'], ['Alt+A', '알림 만들기'], ['Shift+클릭', '측정'], ['← →', '좌우 이동 (Shift: 크게)'], ['+ −', '확대·축소'], ['End', '최신 봉으로']]],
       ['그리기', [['Alt+T', '추세선'], ['Alt+H', '수평선'], ['Alt+V', '수직선'], ['Alt+F', '피보나치 되돌림'], ['Alt+Shift+R', '사각형'], ['Alt+C', '평행 채널'], ['Alt+X', '텍스트'], ['Delete', '선택한 드로잉 삭제'], ['Ctrl+Z / Ctrl+Y', '실행 취소 / 다시 실행'], ['Esc', '그리기 취소·선택 해제']]],
       ['관심종목', [['↑ ↓', '위아래 종목으로 (목록을 누른 뒤)'], ['Delete', '선택한 종목 빼기'], ['우클릭', '플래그·섹션·복사 메뉴'], ['Ctrl+클릭 · Shift+클릭', '여러 종목 선택'], ['끌어 놓기', '순서 바꾸기'], ['Alt+W', '현재 종목 관심종목에 추가·빼기'], ['Alt+Enter', '현재 종목에 플래그'], ['Alt+Shift+W', '관심종목 열기']]]];
     dialog({ title: '단축키', body: h('div', null, ...K.map(([t, rows]) => h('div', null, h('div', { class: 'sech' }, t), ...rows.map(([a, b]) => h('div', { class: 'fr', style: { padding: '5px 0' } }, h('label', { style: { width: '190px', flex: '0 0 190px' } }, h('kbd', null, a)), h('span', { class: 'mut' }, b)))))) });
@@ -2231,7 +2259,7 @@ const UI = {
   },
   typeMenu(a) { popMenu(a, CTYPES.map(([k, l, ic]) => ({ label: l, icon: ic, on: App.chart.cfg.type === k, act: () => { App.chart.cfg.type = k; save(); App.chart.invalidate(2); this.refreshTop(); } }))); },
   moreMenu(a) {
-    popMenu(a, [{ label: '레이아웃', icon: 'layout', act: () => setTimeout(() => this.layoutMenu(a), 50) }, { label: '실행 취소', icon: 'undo', act: () => App.chart.dl.undo() }, { label: '다시 실행', icon: 'redo', act: () => App.chart.dl.redo() }, { label: '스냅샷', icon: 'camera', act: () => this.snapshot() }, { label: S.theme === 'light' ? '어두운 테마' : '밝은 테마', icon: 'eye', act: () => { S.theme = S.theme === 'light' ? 'dark' : 'light'; applyTheme(); save(); App.charts.forEach(c => c.invalidate(2)); } }, { label: '설정', icon: 'gear', act: () => this.settings() }, { label: '단축키', icon: 'text', act: () => this.keysDlg() }], { right: true });
+    popMenu(a, [{ label: '레이아웃', icon: 'layout', act: () => setTimeout(() => this.layoutMenu(a), 50) }, { label: '실행 취소', icon: 'undo', act: () => App.chart.dl.undo() }, { label: '다시 실행', icon: 'redo', act: () => App.chart.dl.redo() }, { label: '스냅샷', icon: 'camera', act: () => this.snapshot() }, { label: S.theme === 'light' ? '어두운 테마' : '밝은 테마', icon: 'eye', act: () => { S.theme = S.theme === 'light' ? 'dark' : 'light'; applyTheme(); save(); App.charts.forEach(c => c.invalidate(2)); } }, { label: '설정', icon: 'gear', act: () => this.settings() }, { label: '단축키', icon: 'text', act: () => this.keysDlg() }, { label: '빠른 검색', icon: 'search', act: () => this.quickDlg() }], { right: true });
   },
   /* ---- 차트 격자 ---- */
   buildCharts() {
@@ -2870,7 +2898,8 @@ document.addEventListener('keydown', e => {
     if (k === 'Enter') { e.preventDefault(); const it = { p: c.cfg.p, s: c.cfg.s }, f = flagOf(it); setFlag(it, f != null ? null : (UI.lastFlag || 0)); toast(f != null ? '플래그를 뗐습니다' : FLAGN[UI.lastFlag || 0] + ' 플래그를 붙였습니다', '', 1400); return; }
   }
   if (k === '?' || (mod && k === '/')) { e.preventDefault(); UI.keysDlg(); return; }
-  if (k === '/' || (mod && k.toLowerCase() === 'k')) { e.preventDefault(); UI.symbolDlg(); return; }
+  if (mod && k.toLowerCase() === 'k') { e.preventDefault(); UI.quickDlg(); return; }
+  if (k === '/') { e.preventDefault(); UI.symbolDlg(); return; }
   if (!mod && !e.altKey && !document.querySelector('.ovl')) {
     if (/^[0-9]$/.test(k) || k === ',') { e.preventDefault(); UI.ivType(k === ',' ? '' : k); return; }
     if (/^[a-zA-Z]$/.test(k)) { e.preventDefault(); UI.symbolDlg(null, k.toUpperCase()); return; }
