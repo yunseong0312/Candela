@@ -345,6 +345,7 @@ const ICO = {
   arrow: '<path d="M5 19L19 5M10 5h9v9"/>', aup: '<path d="M12 20V5M6 11l6-6 6 6"/>', adn: '<path d="M12 4v15M6 13l6 6 6-6"/>', emoji: '<circle cx="12" cy="12" r="8"/><path d="M9 14c1 1.5 5 1.5 6 0M9 10h.01M15 10h.01"/>',
   measure: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M8 12l2 2M11 9l2 2M14 6l2 2"/>', prange: '<path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4"/>', drange: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>', dprange: '<path d="M4 20L20 4M4 20v-5M4 20h5M20 4v5M20 4h-5"/>',
   long: '<rect x="4" y="4" width="16" height="7" fill="currentColor" fill-opacity=".2"/><rect x="4" y="11" width="16" height="9"/><path d="M4 11h16"/>', short: '<rect x="4" y="13" width="16" height="7" fill="currentColor" fill-opacity=".2"/><rect x="4" y="4" width="16" height="9"/>',
+  forecast: '<path d="M4 18L18 6"/><path d="M13 6h5v5"/><path d="M4 18h14" stroke-dasharray="2 2"/>',
   avprof: '<path d="M5 3v18"/><path d="M5 6h7M5 10h12M5 14h9M5 18h5"/>', barpat: '<path d="M6 4v10M10 7v10M14 5v9M18 9v10" stroke-dasharray="2 2"/><rect x="5" y="7" width="2" height="4"/><rect x="13" y="7" width="2" height="4"/>',
   xabcd: '<path d="M3 18l4-11 5 8 4-9 5 10"/>', cypher: '<path d="M3 18l4-12 4 7 4-10 6 13"/>', drives: '<path d="M2 17l3-5 2 2 4-6 2 2 4-6 3 3"/>', tripat: '<path d="M3 6l5 12 4-9 4 6 5-4M3 6l18 6M8 18l13-6"/>', abcd: '<path d="M3 18l6-10 6 8 6-10"/>', elliott: '<path d="M3 19l4-7 3 4 5-10 2 5 4-6"/>', avwap: '<path d="M4 16c3-6 5 2 8-3s5-3 8-8"/><circle cx="4" cy="16" r="1.8"/>', vprof: '<path d="M4 4v16M4 6h8M4 10h13M4 14h10M4 18h6"/>',
   magnet: '<path d="M6 4v8a6 6 0 0012 0V4h-4v8a2 2 0 01-4 0V4z"/><path d="M6 8h4M14 8h4"/>', stay: '<path d="M12 3v7M8 10h8l-1 5H9zM12 15v6"/>', eyeall: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -2033,6 +2034,13 @@ const DT = {
   aup: { n: 1, name: '위쪽 화살표', ico: 'aup', st: ST('#2fbf8a', 1), x: {}, box: true, draw(g, d, c, P) { const x = P[0].x, y = P[0].y; g.fillStyle = d.st.c; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 10, y + 12); g.lineTo(x + 4, y + 12); g.lineTo(x + 4, y + 26); g.lineTo(x - 4, y + 26); g.lineTo(x - 4, y + 12); g.lineTo(x - 10, y + 12); g.closePath(); g.fill(); d._bb = { x: x - 11, y, w: 22, h: 27 }; } },
   adn: { n: 1, name: '아래쪽 화살표', ico: 'adn', st: ST('#f04452', 1), x: {}, box: true, draw(g, d, c, P) { const x = P[0].x, y = P[0].y; g.fillStyle = d.st.c; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 10, y - 12); g.lineTo(x + 4, y - 12); g.lineTo(x + 4, y - 26); g.lineTo(x - 4, y - 26); g.lineTo(x - 4, y - 12); g.lineTo(x - 10, y - 12); g.closePath(); g.fill(); d._bb = { x: x - 11, y: y - 27, w: 22, h: 27 }; } },
   emoji: { n: 1, name: '이모지', ico: 'emoji', st: ST('#fff', 1, 'solid', { fs: 24 }), x: { ch: '📌' }, box: true, draw(g, d, c, P) { g.font = (d.st.fs || 24) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(d.x.ch, P[0].x, P[0].y); const s = d.st.fs || 24; d._bb = { x: P[0].x - s / 2, y: P[0].y - s / 2, w: s, h: s }; } },
+  /* 예측 (트레이딩뷰 'Forecast'): 시작점에서 목표 가격·시각까지. 목표 시각이 지나면 그 사이에 목표에 닿았는지로 성공·실패 */
+  forecast: { n: 2, name: '예측', ico: 'forecast', st: ST('#3182f6', 1.6), x: {},
+    segs(d, c, P) { return [[P[0].x, P[0].y, P[1].x, P[1].y]]; },
+    draw(g, d, c, P, o) { const a = d.pts[0], b = d.pts[1], up = b.p >= a.p, B = c.ds.bars, N = c.N; let st = '진행 중', col = d.st.c;
+      if (N && B[N - 1].t >= b.t) { const i0 = clamp(Math.ceil(c.t2i(a.t)), 0, N - 1), i1 = clamp(Math.floor(c.t2i(b.t)), 0, N - 1); let hit = false; for (let i = i0; i <= i1 && !hit; i++) hit = up ? B[i].h >= b.p : B[i].l <= b.p; st = hit ? '성공' : '실패'; col = hit ? '#2fbf8a' : '#f04452'; }
+      DU.ls(g, o.st); g.strokeStyle = col; DU.line(g, [P[0].x, P[0].y, P[1].x, P[1].y]); arrowHead(g, P[0].x, P[0].y, P[1].x, P[1].y); g.setLineDash([3, 3]); g.globalAlpha = .6; DU.line(g, [P[0].x, P[0].y, P[1].x, P[0].y]); DU.line(g, [P[1].x, P[0].y, P[1].x, P[1].y]); g.globalAlpha = 1; g.setLineDash([]);
+      const m = meas(d, c); DU.tag(g, `${m.dp >= 0 ? '+' : ''}${fmtP(m.dp, c.dec)} (${fmtPct(m.pct)}) · ${m.bars}봉`, P[1].x, P[1].y + (up ? -14 : 14), col, '#fff', 'center'); DU.tag(g, st, P[1].x, P[1].y + (up ? -32 : 32), TH.dark ? '#2a3445' : '#394353', '#fff', 'center', 10); } },
   measure: { n: 2, name: '측정', ico: 'measure', st: ST('#3182f6', 1.5, 'solid', { fa: .14 }), x: {}, fillable: true,
     segs(d, c, P) { return DT.rect.segs(d, c, P); }, inside: (d, c, P, x, y) => DT.rect.inside(d, c, P, x, y),
     draw(g, d, c, P, o) { const m = meas(d, c), col = m.dp >= 0 ? TH.up : TH.dn, x = Math.min(P[0].x, P[1].x), y = Math.min(P[0].y, P[1].y), w = Math.abs(P[1].x - P[0].x), hh = Math.abs(P[1].y - P[0].y); g.fillStyle = hexA(col, .14); g.fillRect(x, y, w, hh); g.strokeStyle = col; g.lineWidth = 1.4; g.setLineDash([]); g.strokeRect(x, y, w, hh); const mx = x + w / 2, my = y + hh / 2; DU.line(g, [mx, P[0].y, mx, P[1].y]); arrowHead(g, mx, P[0].y, mx, P[1].y); DU.line(g, [P[0].x, my, P[1].x, my]); arrowHead(g, P[0].x, my, P[1].x, my); infoBox(g, [`${m.dp >= 0 ? '+' : ''}${fmtP(m.dp, c.dec)} (${fmtPct(m.pct)})`, `${m.bars}봉 · ${m.dur}`], mx - 60, m.dp >= 0 ? y - 44 : y + hh + 6, col); } },
@@ -2217,7 +2225,7 @@ const DT_GROUPS = [
   ['피보나치 · 피치포크', ['fib', 'fibext', 'fibchan', 'fibtime', 'fibttime', 'fibfan', 'fibspd', 'fibcirc', 'fibwedge', 'fibspiral', 'pitch', 'schiff', 'mschiff', 'pitchfan']],
   ['갠 · 주기', ['gannbox', 'gannfan', 'cycle', 'timecyc', 'sine']],
   ['패턴', ['xabcd', 'cypher', 'abcd', 'tripat', 'drives', 'hs', 'elliott', 'elabc', 'eltri', 'elwxy', 'elwxyxz']],
-  ['예측 · 측정', ['long', 'short', 'measure', 'prange', 'drange', 'avwap', 'vprof', 'avprof', 'barpat']],
+  ['예측 · 측정', ['long', 'short', 'forecast', 'measure', 'prange', 'drange', 'avwap', 'vprof', 'avprof', 'barpat']],
   ['도형', ['rect', 'rotrect', 'circle', 'ellipse', 'tri', 'arc', 'curve', 'path', 'brush', 'hl']],
   ['주석', ['text', 'note', 'callout', 'plabel', 'pnote', 'signp', 'flagm', 'arrow', 'aup', 'adn', 'emoji']]
 ];
