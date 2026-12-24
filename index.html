@@ -2467,11 +2467,14 @@ const Alerts = {
     if (a.exp && now > a.exp) { a.on = false; save(); this.sync(); return; }
     if (a.freq === 'every' && st.last && now - st.last < 30000) return;
     const bt = Math.floor(now / (IVMS[a.iv] || 6e4)); if (a.freq === 'bar' && st.bar === bt) return; st.bar = bt; st.last = now; a.hits = (a.hits || 0) + 1;
-    const title = `${symTitle(a.p, a.s)} 알림`, body = (a.msg ? a.msg + ' · ' : '') + this.desc(a) + ` · 현재가 ${fmtP(price, price < 1 ? 6 : price < 100 ? 3 : 2)}`;
+    const title = `${symTitle(a.p, a.s)} 알림`, body = (a.msg ? this.fill(a.msg, a, price, now) + ' · ' : '') + this.desc(a) + ` · 현재가 ${fmtP(price, price < 1 ? 6 : price < 100 ? 3 : 2)}`;
     S.alog.unshift({ t: now, id: a.id, k: keyOf(a.p, a.s), title, body }); if (S.alog.length > 120) S.alog.length = 120;
     if (a.freq === 'once') { a.on = false; this.sync(); }
-    save(); notify(title, body, a); Bus.emit('alerts');
+    save(); notify(title, body, a); Bus.emit('alerts'); this.hook(a, price, now);
   },
+  /* 웹훅 (트레이딩뷰 알림의 Webhook URL): 메모를 본문으로 POST. {{ticker}} {{exchange}} {{close}} {{interval}} {{time}} 자리 표시를 바꿔 넣습니다 */
+  fill(t, a, price, now) { return String(t || '').replace(/\{\{(ticker|exchange|close|interval|time|desc)\}\}/g, (_, k) => k === 'ticker' ? a.s : k === 'exchange' ? (/^by/.test(a.p) ? 'BYBIT' : /^bn/.test(a.p) ? 'BINANCE' : 'DEMO') : k === 'close' ? String(price) : k === 'interval' ? (a.iv || '') : k === 'time' ? new Date(now).toISOString() : this.desc(a)); },
+  hook(a, price, now) { if (!a.wh || !/^https:\/\//i.test(a.wh)) return; const txt = this.fill(a.msg || '{{ticker}} {{desc}} {{close}}', a, price, now); try { fetch(a.wh, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: txt }).catch(() => { }); } catch (e) { } },
   desc(a) {
     const fp = v => fmtP(v, v < 1 ? 6 : v < 100 ? 3 : 2);
     if (a.kind === 'price' && (a.op === 'enter' || a.op === 'exit')) return `가격 ${fp(Math.min(a.val, a.val2 || a.val))} ~ ${fp(Math.max(a.val, a.val2 || a.val))} ${OPS[a.op]}`;
@@ -3142,7 +3145,7 @@ Object.assign(UI, {
     };
     body.append(field('종목', symB), field('종류', sel([['price', '가격'], ['draw', '드로잉 선'], ['ind', '지표 조건']], m.kind, v => { m.kind = v; render(); })), sec,
       field('발동 방식', sel([['once', '한 번만'], ['bar', '봉마다 한 번'], ['every', '조건 충족 시마다 (30초 간격)']], m.freq, v => { m.freq = v; })),
-      field('만료', sel([['0', '없음'], ['1', '1일'], ['7', '7일'], ['30', '30일']], m.exp ? '0' : '0', v => { m.exp = +v ? Date.now() + +v * 864e5 : null; })), field('메모', (() => { const i = h('input', { type: 'text', value: m.msg || '', placeholder: '알림에 함께 표시할 문구', style: { width: '100%' } }); i.oninput = () => { m.msg = i.value; }; return i; })()),
+      field('만료', sel([['0', '없음'], ['1', '1일'], ['7', '7일'], ['30', '30일']], m.exp ? '0' : '0', v => { m.exp = +v ? Date.now() + +v * 864e5 : null; })), field('메모', (() => { const i = h('input', { type: 'text', value: m.msg || '', placeholder: '알림에 함께 표시할 문구', style: { width: '100%' } }); i.oninput = () => { m.msg = i.value; }; return i; })()), field('웹훅 URL', (() => { const i = h('input', { type: 'url', value: m.wh || '', placeholder: 'https://… (선택)', style: { width: '100%' } }); i.oninput = () => { m.wh = i.value.trim(); }; return i; })()), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 4px' } }, '웹훅을 넣으면 알림이 울릴 때 메모를 본문으로 보냅니다. 메모에 {{ticker}} {{close}} {{interval}} {{time}} {{desc}} 를 쓸 수 있습니다.'),
       h('div', { class: 'mut', style: { marginTop: '10px', lineHeight: 1.6 } }, '알림은 이 화면(탭)이 열려 있는 동안 동작합니다. 모바일은 화면을 켜 둔 상태에서만 확실히 울립니다. 설정에서 소리, 진동, 텔레그램을 켤 수 있습니다.'));
     render();
     dialog({ title: a ? '알림 수정' : '알림 만들기', body, buttons: [a ? { label: '삭제', cls: 'dg bd', act: () => { Alerts.remove(a.id); } } : { label: '취소' }, { label: '저장', cls: 'pri', act: () => { if (m.kind === 'price' && !(m.val > 0)) { toast('가격을 입력하세요', 'bad'); return false; } if (m.kind === 'price' && (m.op === 'enter' || m.op === 'exit') && !(m.val2 > 0 && m.val2 !== m.val)) { toast('채널의 위 가격을 아래 가격과 다르게 입력하세요', 'bad'); return false; } if (m.kind === 'draw' && !m.did) { toast('드로잉을 선택하세요', 'bad'); return false; } if (a) { Object.assign(a, m); a.st = {}; a.on = true; save(); Alerts.sync(); App.charts.forEach(x => x.invalidate(2)); } else Alerts.add(m); toast('알림을 저장했습니다', 'ok', 1800); } }] });
