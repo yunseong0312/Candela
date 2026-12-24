@@ -1315,13 +1315,15 @@ class Chart {
     }
     M.autoMin = M.vmin; M.autoMax = M.vmax; M.hi = hi; M.lo = lo;
     for (const P of this.panes) {
-      if (P.main) continue; let l = Infinity, hh = -Infinity, r01 = true;
-      for (const it of [P.inst, ...(P.guests || [])]) { const d = IND[it.key]; let out; try { out = this.getInd(it); } catch (e) { continue; }
-        for (const pl of d.plots) { if (!pl.k) continue; const arr = out[pl.k]; if (!arr) continue; for (let i = a; i <= b; i++) { const v = arr[i]; if (v === v) { if (v < l) l = v; if (v > hh) hh = v; } } if (pl.t === 'hist') { if (0 < l) l = 0; if (0 > hh) hh = 0; } }
-        if (d.range) { l = Math.min(l, d.range[0]); hh = Math.max(hh, d.range[1]); } if (!(d.range && d.range[0] === 0 && d.range[1] === 100)) r01 = false; }
-      if (r01 && l >= 0 && hh <= 100) { l = 0; hh = 100; }
-      if (!isFinite(l)) { l = 0; hh = 1; } if (!(hh > l)) { hh = l + 1; }
-      const r = hh - l; P.vmin = l - r * 0.08; P.vmax = hh + r * 0.08;
+      if (P.main) continue;
+      /* 한 지표의 범위. 0~100 지표(RSI 등)는 0~100 고정 */
+      const rangeOf = it => { const d = IND[it.key]; let l = Infinity, hh = -Infinity, out; try { out = this.getInd(it); } catch (e) { return null; } const hp = it.hp || {};
+        for (const pl of d.plots) { if (!pl.k || hp[pl.k]) continue; const arr = out[pl.k]; if (!arr) continue; for (let i = a; i <= b; i++) { const v = arr[i]; if (v === v) { if (v < l) l = v; if (v > hh) hh = v; } } if (pl.t === 'hist') { if (0 < l) l = 0; if (0 > hh) hh = 0; } }
+        if (d.range) { l = Math.min(l, d.range[0]); hh = Math.max(hh, d.range[1]); if (d.range[0] === 0 && d.range[1] === 100) { l = 0; hh = 100; } }
+        if (!isFinite(l)) { l = 0; hh = 1; } if (!(hh > l)) { hh = l + 1; } const r = hh - l; return { vmin: l - r * 0.08, vmax: hh + r * 0.08, r01: !!(d.range && d.range[0] === 0 && d.range[1] === 100) }; };
+      const hr = rangeOf(P.inst) || { vmin: 0, vmax: 1 }; P.vmin = hr.vmin; P.vmax = hr.vmax; P.gs = {};
+      /* 합쳐진 지표: 둘 다 0~100이면 같은 눈금, 아니면 자기 범위로 패널 높이에 맞춤 (트레이딩뷰 '눈금 없음') */
+      for (const gi of P.guests || []) { if (!indOn(this, gi)) continue; const gr = rangeOf(gi); if (gr && !(gr.r01 && hr.r01)) P.gs[gi.id] = { vmin: gr.vmin, vmax: gr.vmax }; }
     }
   }
   /* ---- 눈금 ---- */
@@ -1540,7 +1542,7 @@ Object.assign(Chart.prototype, {
       g.strokeStyle = TH.mut; g.globalAlpha = .55; g.setLineDash([3, 4]); g.lineWidth = 1; g.beginPath(); d.levels.forEach(l => { const y = Math.round(Y(l)) + .5; g.moveTo(0, y); g.lineTo(pw, y); }); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
     if (indOn(this, inst)) this.drawPlots(g, P, inst, a, b, false);
-    for (const gi of P.guests || []) if (indOn(this, gi)) this.drawPlots(g, P, gi, a, b, false);
+    for (const gi of P.guests || []) if (indOn(this, gi)) this.drawPlots(g, P.gs && P.gs[gi.id] ? { ...P, ...P.gs[gi.id] } : P, gi, a, b, false);
   },
   drawPlots(g, P, inst, a, b, back) {
     const d = IND[inst.key], out = this.getInd(inst), Y = this.Yf(P), plots = indPlots(inst), N = this.N, bs = this.bs, prm = inst.params;
@@ -1590,7 +1592,7 @@ Object.assign(Chart.prototype, {
         for (const pl of indPlots(inst)) { if (pl.hid) continue;
           if (!pl.k || pl.t === 'fill' || pl.t === 'cloud' || pl.off || IND[inst.key].nolab) continue; const A = out[pl.k]; if (!A) continue;
           let k = Math.min(N - 1, A.length - 1); while (k > 0 && A[k] !== A[k]) k--; const v = A[k]; if (v !== v) continue;
-          const y = P.main ? this.py(v) : this.py(v, P); if (y < P.top + 2 || y > P.top + P.h - 2) continue;
+          const PP = !P.main && P.gs && P.gs[inst.id] ? { ...P, ...P.gs[inst.id] } : P, y = P.main ? this.py(v) : this.py(v, PP); if (y < P.top + 2 || y > P.top + P.h - 2) continue;
           const col = pl.t === 'hist' ? (v >= 0 ? pl.c : (pl.c2 || pl.c)) : pl.c;
           labs.push({ y: y - 8, col, nm: IND[inst.key].s, t: P.main || (P.inst && P.inst.pane && !String(P.inst.params.src || '').startsWith('i:')) ? (this.cfg.pct && P.main ? this.pctTxt((v / this.pbase - 1) * 100) : fmtP(v, this.dec)) : Math.abs(v) >= 1e4 ? fmtV(v) : v.toFixed(Math.abs(v) >= 100 ? 1 : 2) });
         }
@@ -1599,7 +1601,7 @@ Object.assign(Chart.prototype, {
       labs.sort((a, b) => a.y - b.y); for (let i = 1; i < labs.length; i++) if (labs[i].y < labs[i - 1].y + 16) labs[i].y = labs[i - 1].y + 16;
       const over = labs.length ? labs[labs.length - 1].y - (P.top + P.h - 16) : 0; if (over > 0) labs.forEach(l => l.y -= over);
       g.textAlign = 'left'; for (const l of labs) { const yy = Math.round(Math.max(P.top, l.y)); g.fillStyle = l.col; g.fillRect(pw, yy, this.AW, 16); g.fillStyle = lum(l.col) > 160 ? '#111' : '#fff'; g.fillText(l.t, pw + 6, yy + 8);
-        /* 지표 이름 라벨 (트레이딩뷰 '지표 이름 라벨'): 축 왼쪽에 이름 */ if (S.indName && l.nm) { const w = g.measureText(l.nm).width + 10; g.fillStyle = l.col; g.globalAlpha = .85; g.fillRect(pw - w - 2, yy, w, 16); g.globalAlpha = 1; g.fillStyle = lum(l.col) > 160 ? '#111' : '#fff'; g.fillText(l.nm, pw - w + 3, yy + 8); } }
+        /* 지표 이름 라벨 (트레이딩뷰 '지표 이름 라벨'): 축 왼쪽에 이름 */ if (S.indName && l.nm && !(S.symName && P.main && Math.abs(yy + 8 - this.py(this.ds.bars[N - 1].c)) < 18)) { const w = g.measureText(l.nm).width + 10, nx = S.axSide === 'left' ? 2 : pw - w - 2; g.fillStyle = l.col; g.globalAlpha = .85; g.fillRect(nx, yy, w, 16); g.globalAlpha = 1; g.fillStyle = lum(l.col) > 160 ? '#111' : '#fff'; g.fillText(l.nm, nx + 5, yy + 8); } }
     }
     // 전일 종가선 (하루보다 짧은 봉): 선택한 시간대의 어제 마지막 봉 종가
     const mm = this.panes[0] && this.panes[0].mini;
@@ -1631,7 +1633,7 @@ Object.assign(Chart.prototype, {
         let cd = ''; if (S.countdown && !this.rp && !bk && this.ds.status === 'ok') { const rem = lb.t + this.ms - Date.now(); if (rem > 0 && this.ms < 2592e6) { const s = Math.floor(rem / 1000), d = Math.floor(s / 86400), hh = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60; cd = d ? `${d}일 ${hh}시간` : hh ? `${pad(hh)}:${pad(m)}:${pad(ss)}` : `${pad(m)}:${pad(ss)}`; } }
         const bh = cd ? 34 : 18, yy = clamp(y - 9, M.top, M.top + M.h - bh);
         g.fillStyle = col; g.fillRect(pw, yy, this.AW, bh); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '600 ' + FONT;
-        if (S.symName) { const nm = this.cfg.s, w = g.measureText(nm).width + 12; g.fillStyle = col; g.fillRect(pw - w - 2, yy, w, 18); g.fillStyle = '#fff'; g.fillText(nm, pw - w + 4, yy + 9); } /* 종목 이름 라벨 */
+        if (S.symName) { const nm = this.cfg.s, w = g.measureText(nm).width + 12, nx = S.axSide === 'left' ? 2 : pw - w - 2; g.fillStyle = col; g.fillRect(nx, yy, w, 18); g.fillStyle = '#fff'; g.fillText(nm, nx + 6, yy + 9); } /* 종목 이름 라벨 */
         g.fillText(this.cfg.pct ? this.pctTxt((lb.c / this.pbase - 1) * 100) : fmtP(lb.c, this.dec), pw + 6, yy + 9); if (cd) { g.font = FONT; g.globalAlpha = .9; g.fillText(cd, pw + 6, yy + 25); g.globalAlpha = 1; } g.font = FONT;
       }
     }
@@ -1678,9 +1680,9 @@ Object.assign(Chart.prototype, {
       const row = h('div', { class: 'row ir' }, nm, vals,
         h('button', { class: 'lb', title: '표시/숨김', onclick: () => { inst.vis = inst.vis === false; save(); this.invalidate(2); this.buildLegends(); }, html: icon(inst.vis === false ? 'eyeoff' : 'eye', 14) }),
         h('button', { class: 'lb', title: '설정', onclick: () => UI.indSettings(this, inst), html: icon('gear', 14) }),
-        !ov && this.cfg.inds.filter(x => !isOv(x)).length > 1 ? h('button', { class: 'lb', title: '패널 위로', onclick: () => this.moveSub(inst, -1), html: icon('chev', 14), style: { transform: 'rotate(180deg)' } }) : null,
-        !ov && this.cfg.inds.filter(x => !isOv(x)).length > 1 ? h('button', { class: 'lb', title: '패널 아래로', onclick: () => this.moveSub(inst, 1), html: icon('chev', 14) }) : null,
-        !ov ? h('button', { class: 'lb' + (this.maxP === inst.id ? ' on' : ''), title: this.maxP === inst.id ? '패널 원래대로' : '패널 최대화', onclick: () => this.toggleMax(inst.id), html: icon('full', 14) }) : null,
+        !ov && !pgOf(this.cfg.inds, inst) && this.cfg.inds.filter(x => !isOv(x)).length > 1 ? h('button', { class: 'lb', title: '패널 위로', onclick: () => this.moveSub(inst, -1), html: icon('chev', 14), style: { transform: 'rotate(180deg)' } }) : null,
+        !ov && !pgOf(this.cfg.inds, inst) && this.cfg.inds.filter(x => !isOv(x)).length > 1 ? h('button', { class: 'lb', title: '패널 아래로', onclick: () => this.moveSub(inst, 1), html: icon('chev', 14) }) : null,
+        !ov && !pgOf(this.cfg.inds, inst) ? h('button', { class: 'lb' + (this.maxP === inst.id ? ' on' : ''), title: this.maxP === inst.id ? '패널 원래대로' : '패널 최대화', onclick: () => this.toggleMax(inst.id), html: icon('full', 14) }) : null,
         h('button', { class: 'lb', title: '삭제', onclick: () => this.removeInd(inst.id), html: icon('x', 14) }));
       if (!indOn(this, inst)) row.style.opacity = .5;
       host.append(row); this.lv.ind[inst.id] = vals;
@@ -1705,12 +1707,16 @@ Object.assign(Chart.prototype, {
   },
   /* 별도 패널 지표의 순서 바꾸기 (트레이딩뷰 '패널 위로/아래로') */
   toggleMax(id) { this.maxP = this.maxP === id ? null : id; this.buildLegends(); this.invalidate(2); },
-  moveSub(inst, dir) { const A = this.cfg.inds, subs = A.filter(x => !isOv(x) && !pgOf(A, x)), k = subs.indexOf(inst), o = subs[k + dir]; if (!o) return; const i1 = A.indexOf(inst), i2 = A.indexOf(o); [A[i1], A[i2]] = [A[i2], A[i1]]; save(); this.buildLegends(); this.invalidate(2); },
+  moveSub(inst, dir) { const A = this.cfg.inds, subs = A.filter(x => !isOv(x) && !pgOf(A, x)), k = subs.indexOf(inst), o = subs[k + dir]; if (k < 0 || !o) return; const i1 = A.indexOf(inst), i2 = A.indexOf(o); [A[i1], A[i2]] = [A[i2], A[i1]]; save(); this.buildLegends(); this.invalidate(2); },
   /* 지표 삭제 되돌리기 (Ctrl+Z 또는 알림의 단추). 한꺼번에 지운 것은 함께 되돌립니다 */
-  undoInd() { const T = this.indTrash; if (!T) return false; this.indTrash = null; this.cfg.inds = T.all; this.res && this.res.clear && this.res.clear(); save(); this.buildLegends(); this.invalidate(2); Bus.emit('objs'); return true; },
-  removeInd(id) { if (!this.cfg.inds.some(i => i.id === id)) return; const now = Date.now(); if (!this.indTrash || now - this.indTrash.t > 400) { this.indTrash = { all: deep(this.cfg.inds), ul: DrawStore.get(this.key).undo.length, t: now }; const tt = toast(h('span', null, '지표를 삭제했습니다 ', h('button', { class: 'b bd', style: { height: '24px', marginLeft: '6px' }, onclick: () => { this.undoInd(); tt.remove(); } }, '되돌리기')), '', 5000); } else this.indTrash.t = now;
+  undoInd() { const T = this.indTrash; if (!T) return false; this.indTrash = null; if (T.tt) T.tt.remove(); const A = this.cfg.inds; /* 지운 지표만 원래 자리에 다시 넣고, 소스를 잃었던 지표는 원래 소스로 */
+    const pos = id => { const k = T.orig.indexOf(id); return k < 0 ? 1e9 : k; }; T.items.forEach(it => { if (A.some(x => x.id === it.inst.id)) return; const p = pos(it.inst.id); let at = A.findIndex(x => pos(x.id) > p); if (at < 0) at = A.length; A.splice(at, 0, it.inst); }); /* 지우기 전 순서대로 */
+    T.deps.forEach(dp => { const x = A.find(q => q.id === dp.id); if (x && x.params.src === 'close') { x.params.src = dp.src; x.pane = dp.pane; this.res.delete(x.id); } if (x && dp.pg && !x.pg) x.pg = dp.pg; });
+    save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); return true; },
+  removeInd(id) { if (!this.cfg.inds.some(i => i.id === id)) return; const now = Date.now(); const idx = this.cfg.inds.findIndex(i => i.id === id), item = { inst: deep(this.cfg.inds[idx]), idx }, deps = this.cfg.inds.filter(i => i.id !== id && (String(i.params.src || '').startsWith('i:' + id + ':') || i.pg === id)).map(i => ({ id: i.id, src: i.params.src, pane: i.pane, pg: i.pg }));
+    if (this.indTrash && now - this.indTrash.t <= 400) { this.indTrash.items.push(item); this.indTrash.deps.push(...deps); this.indTrash.t = now; } else { this.indTrash = { items: [item], deps, dv: DrawStore.ver, t: now, orig: this.cfg.inds.map(i => i.id) }; const tt = toast(h('span', null, '지표를 삭제했습니다 ', h('button', { class: 'b bd', style: { height: '24px', marginLeft: '6px' }, onclick: () => { this.undoInd(); tt.remove(); } }, '되돌리기')), '', 5000); this.indTrash.tt = tt; }
     this.cfg.inds = this.cfg.inds.filter(i => i.id !== id); this.cfg.inds.forEach(i => { if (i.pg === id) delete i.pg; }); this.cfg.inds.forEach(i => { if (String(i.params.src || '').startsWith('i:' + id + ':')) { i.params.src = 'close'; i.pane = false; this.res.delete(i.id); } }); /* 소스로 쓰던 지표를 지우면 그 지표는 종가로 돌아갑니다 */ this.res.delete(id); this.clearMtf(id); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); },
-  addInd(key) { const inst = newInd(key); this.cfg.inds.push(inst); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); return inst; }
+  addInd(key) { this.indTrash = null; const inst = newInd(key); this.cfg.inds.push(inst); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); return inst; }
 });
 
 /* ===== 차트 입력: 팬/줌/핀치/축 드래그/십자선 ===== */
@@ -1922,7 +1928,8 @@ const DrawStore = {
   m: {},
   get(k) { return this.m[k] ||= { list: LS.get('dr:' + k, []), undo: [], redo: [] }; },
   persist: debounce(function (k) { LS.set('dr:' + k, DrawStore.m[k].list.filter(x => !x.tmp)); }, 400),
-  snap(k) { const s = this.get(k); s.undo.push(JSON.stringify(s.list.filter(x => !x.tmp))); if (s.undo.length > 60) s.undo.shift(); s.redo = []; },
+  ver: 0, /* 드로잉을 바꿀 때마다 오름 (지표 되돌리기와 순서 비교용) */
+  snap(k) { this.ver++; const s = this.get(k); s.undo.push(JSON.stringify(s.list.filter(x => !x.tmp))); if (s.undo.length > 60) s.undo.shift(); s.redo = []; },
   changed(k) { this.persist(k); Bus.emit('draw', k); window.Sync && Sync.touch(); },
   undo(k) { const s = this.get(k); if (!s.undo.length) return false; s.redo.push(JSON.stringify(s.list.filter(x => !x.tmp))); s.list = JSON.parse(s.undo.pop()); this.changed(k); return true; },
   redo(k) { const s = this.get(k); if (!s.redo.length) return false; s.undo.push(JSON.stringify(s.list.filter(x => !x.tmp))); s.list = JSON.parse(s.redo.pop()); this.changed(k); return true; }
@@ -2035,7 +2042,7 @@ const DT = {
   text: { n: 1, name: '텍스트', ico: 'text', st: ST('#d9dfea', 1, 'solid', { fs: 14 }), x: { text: '텍스트' }, box: true,
     draw(g, d, c, P, o) { const fs = d.st.fs || 14, x = d.x;
       /* 굵게·기울임·배경·테두리 (트레이딩뷰 텍스트 도구) */ if (x.bg || x.bd) { g.save(); g.globalAlpha = 0; const mm = DU.text(g, x.text, P[0].x, P[0].y, d.st.c, fs, 'left', x.bold ? 2 : 1, x.ital); g.globalAlpha = 1; const bx = P[0].x - 6, by = P[0].y - fs / 2 - 5, bw = mm.w + 12, bh = mm.h + 7; if (x.bg) { g.fillStyle = x.bg; g.fillRect(bx, by, bw, bh); } if (x.bd) { g.strokeStyle = x.bd; g.lineWidth = 1; g.strokeRect(bx + .5, by + .5, bw - 1, bh - 1); } g.restore(); }
-      const m = DU.text(g, x.text, P[0].x, P[0].y, d.st.c, fs, 'left', x.bold ? 2 : 1, x.ital); d._bb = { x: P[0].x - 3, y: P[0].y - fs / 2 - 3, w: m.w + 6, h: m.h + 4 }; } },
+      const m = DU.text(g, x.text, P[0].x, P[0].y, d.st.c, fs, 'left', x.bold ? 2 : 1, x.ital); d._bb = x.bg || x.bd ? { x: P[0].x - 6, y: P[0].y - fs / 2 - 5, w: m.w + 12, h: m.h + 7 } : { x: P[0].x - 3, y: P[0].y - fs / 2 - 3, w: m.w + 6, h: m.h + 4 }; } },
   note: { n: 1, name: '메모', ico: 'note', st: ST('#1a1200', 1, 'solid', { fill: '#f2b84b', fa: 1, fs: 13 }), x: { text: '메모' }, box: true,
     draw(g, d, c, P, o) { g.font = '600 ' + (d.st.fs || 13) + 'px ' + FONT.split('px ')[1]; const ls = d.x.text.split('\n'), w = Math.max(...ls.map(l => g.measureText(l).width)) + 16, hh = ls.length * ((d.st.fs || 13) + 3) + 12; g.fillStyle = d.st.fill; rr(g, P[0].x, P[0].y - hh, w, hh, 6); g.fill(); DU.text(g, d.x.text, P[0].x + 8, P[0].y - hh + 6 + (d.st.fs || 13) / 2 + 1, d.st.c, d.st.fs || 13, 'left', 1); g.fillStyle = d.st.fill; g.beginPath(); g.moveTo(P[0].x + 8, P[0].y); g.lineTo(P[0].x + 18, P[0].y); g.lineTo(P[0].x + 4, P[0].y + 8); g.fill(); d._bb = { x: P[0].x, y: P[0].y - hh, w, h: hh + 8 }; } },
   callout: { n: 2, name: '콜아웃', ico: 'callout', st: ST('#ffffff', 1.4, 'solid', { fill: '#2a3445', fa: 1, fs: 13 }), x: { text: '메모' }, box: true,
@@ -2989,7 +2996,7 @@ const UI = {
       list.innerHTML = '<div class="empty">불러오는 중…</div>'; let arr; try { arr = await symbolList(prov === 'demo' ? 'demo' : prov); } catch (e) { list.innerHTML = '<div class="empty">종목 목록을 불러오지 못했습니다.<br>네트워크 연결을 확인하세요.</div>'; return; }
       catSeg.style.display = prov === 'demo' ? '' : 'none'; const q = inp.value.trim().toUpperCase().replace(/[\/\s]/g, ''); let r = prov === 'demo' && cat !== 'all' ? arr.filter(x => x.cat === cat || (cat === 'f' && x.cat === 'm')) : arr; if (q) r = arr.filter(x => x.s.toUpperCase().includes(q) || (x.name || '').toUpperCase().replace('/', '').includes(q));
       r = r.slice().sort((a, b) => (b.vol || 0) - (a.vol || 0)).slice(0, 80); list.innerHTML = '';
-      /* 검색어가 없으면 최근 본 종목 (트레이딩뷰 종목 검색의 최근 항목) */ const RC = !q && cat === 'all' ? (S.recent || []).filter(x => !(x.p === App.chart.cfg.p && x.s === App.chart.cfg.s)).slice(0, 6) : []; if (RC.length) { list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, '최근 본 종목')); RC.forEach(x => list.append(h('div', { class: 'it', onclick: () => pick(x) }, h('div', null, h('div', { class: 'nm' }, symTitle(x.p, x.s)))))); list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, '전체')); }
+      /* 검색어가 없으면 최근 본 종목 (트레이딩뷰 종목 검색의 최근 항목) */ const RC = !q && (cat === 'all' || prov !== 'demo') ? (S.recent || []).filter(x => !(x.p === App.chart.cfg.p && x.s === App.chart.cfg.s)).slice(0, 6) : []; if (RC.length) { list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, '최근 본 종목')); RC.forEach(x => list.append(h('div', { class: 'it', onclick: () => pick(x) }, h('div', null, h('div', { class: 'nm' }, symTitle(x.p, x.s)))))); list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, '전체')); }
       r.forEach(x => { const star = h('button', { class: 'b', title: '관심종목', onclick: e => { e.stopPropagation(); Panels.wlToggle({ p: x.p || prov, s: x.s }); star.style.color = Panels.wlHas({ p: x.p || prov, s: x.s }) ? 'var(--acc)' : ''; }, html: icon('star', 16) }); star.style.color = Panels.wlHas({ p: x.p || prov, s: x.s }) ? 'var(--acc)' : '';
         list.append(h('div', { class: 'it', onclick: () => pick({ p: x.p || prov, s: x.s }) }, h('div', null, h('div', { class: 'nm' }, symTitle(x.p || prov, x.s)), h('div', { class: 'sub' }, x.name || '')), h('div', { class: 'r' }, x.last ? h('div', null, fmtP(x.last, x.last < 1 ? 6 : x.last < 100 ? 3 : 2)) : null, x.pct != null ? h('div', { class: x.pct >= 0 ? 'up' : 'dn' }, fmtPct(x.pct)) : null), star)); });
       if (q && !r.length) list.append(h('div', { class: 'it', onclick: () => pick({ p: prov, s: inp.value.trim().toUpperCase() }) }, h('div', null, h('div', { class: 'nm' }, `‘${inp.value.trim().toUpperCase()}’ 직접 열기`), h('div', { class: 'sub' }, '목록에 없는 종목 코드를 그대로 불러옵니다'))));
@@ -3584,9 +3591,9 @@ document.addEventListener('keydown', e => {
   if (k === 'Escape') { closeMenu(); if (c.rpSel) c.stopRp(); else if (c.dl.cre) c.dl.cancel(); else if (App.tool) App.setTool(null); else c.dl.select(null); return; }
   if (k === 'Delete' || k === 'Backspace') { if (c.dl.delSel()) e.preventDefault(); return; }
   /* 드로잉 복사·붙여넣기 (트레이딩뷰처럼 다른 차트·종목에도): 같은 시각·가격에 붙입니다. 같은 차트면 몇 봉 옆에 */
-  if (mod && k.toLowerCase() === 'c' && !String(window.getSelection && window.getSelection() || '')) { const d = c.dl.cur(); if (d) { App.dclip = { d: deep(d), key: c.key }; toast('드로잉을 복사했습니다 (Ctrl+V로 붙여넣기)', 'ok', 1400); e.preventDefault(); } return; }
-  if (mod && k.toLowerCase() === 'v' && App.dclip) { e.preventDefault(); const n = deep(App.dclip.d); n.id = uid(); n.lock = false; if (App.dclip.key === c.key) n.pts = n.pts.map(p => ({ t: c.i2t(c.t2i(p.t) + 6), p: p.p })); DrawStore.snap(c.key); c.dl.list.push(n); DrawStore.changed(c.key); c.dl.select(n.id); c.invalidate(2); return; }
-  if (mod && k.toLowerCase() === 'z') { e.preventDefault(); if (!e.shiftKey && c.indTrash && DrawStore.get(c.key).undo.length === c.indTrash.ul && Date.now() - c.indTrash.t < 120000) { c.undoInd(); return; } e.shiftKey ? c.dl.redo() : c.dl.undo(); return; }
+  if (mod && k.toLowerCase() === 'c' && !String(window.getSelection && window.getSelection() || '')) { const d = c.dl.cur(); if (d) { App.dclip = { d: deep(d), cid: c.id }; toast('드로잉을 복사했습니다 (Ctrl+V로 붙여넣기)', 'ok', 1400); e.preventDefault(); } return; }
+  if (mod && k.toLowerCase() === 'v' && App.dclip) { e.preventDefault(); const n = deep(App.dclip.d); n.id = uid(); n.lock = false; for (const q in n) if (q[0] === '_') delete n[q]; if (App.dclip.cid === c.id) n.pts = n.pts.map(p => ({ t: c.i2t(c.t2i(p.t) + 6), p: p.p })); DrawStore.snap(c.key); c.dl.list.push(n); DrawStore.changed(c.key); c.dl.select(n.id); c.invalidate(2); return; }
+  if (mod && k.toLowerCase() === 'z') { e.preventDefault(); if (!e.shiftKey && c.indTrash && DrawStore.ver === c.indTrash.dv && Date.now() - c.indTrash.t < 120000) { c.undoInd(); return; } e.shiftKey ? c.dl.redo() : c.dl.undo(); return; }
   if (mod && k.toLowerCase() === 'y') { e.preventDefault(); c.dl.redo(); return; }
   if (k === 'Enter' && !e.altKey) { c.dl.finishPath(); return; }
   if (e.altKey && !mod) {
