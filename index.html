@@ -58,7 +58,7 @@ svg{display:block;flex:none}
 .pbar{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);max-width:96%;overflow-x:auto}
 .pbar.show{display:flex}.pbar .sw{width:22px;height:22px;border-radius:6px;border:2px solid var(--panel);outline:1px solid var(--line);cursor:pointer}
 .rbar{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--acc);border-radius:10px;box-shadow:var(--shadow)}
-.rbar.show{display:flex}
+.rbar.show{display:flex}.rbar>*{white-space:nowrap;flex-shrink:0}@media (max-width:760px){.rbar{left:66px;right:6px;transform:none;overflow-x:auto;scrollbar-width:none}.rbar .pill{display:none}.rbar .dg{order:-1}}.rbar select{min-width:58px}
 .menu{position:fixed;z-index:70;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;min-width:190px;box-shadow:var(--shadow);max-height:72vh;overflow:auto}
 .mi{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}
 .mi:hover{background:var(--hover)}.mi.on{color:var(--acc)}.mi .k{margin-left:auto;color:var(--mut);font-size:11px;padding-left:14px}
@@ -2759,9 +2759,12 @@ const UI = {
   refreshReplay() {
     const R = this.el.rbar, c = App.chart; R.innerHTML = ''; this.refreshTop(); if (!c || !c.rp) { R.classList.remove('show'); return; } R.classList.add('show'); const r = c.rp;
     const b = h('button', { class: 'b', onclick: () => c.rpPlay(!r.playing), html: icon(r.playing ? 'pause' : 'play') }), st = h('button', { class: 'b', title: '한 봉 앞으로', onclick: () => c.rpStep(1), html: icon('step') });
-    const sp = h('select', { onchange: () => c.rpSpeed(+sp.value), style: { height: '30px' } }, [1, 2, 5, 10, 30].map(v => h('option', { value: v, selected: v === r.speed }, v + 'x'))); const ex = h('button', { class: 'b dg', onclick: () => c.stopRp(), html: icon('x') });
+    const sp = h('select', { onchange: () => c.rpSpeed(+sp.value), style: { height: '30px' } }, [0.5, 1, 2, 3, 5, 10, 30].map(v => h('option', { value: v, selected: v === r.speed }, v + 'x'))); const ex = h('button', { class: 'b dg', onclick: () => c.stopRp(), html: icon('x') });
     const lab = h('span', { class: 'mut', style: { padding: '0 6px' } }, fmtDT(c.ds.bars[r.idx].t, c.cfg.iv));
-    R.append(h('span', { class: 'pill warn' }, '리플레이'), b, st, sp, lab, ex);
+    const bk = h('button', { class: 'b', title: '한 봉 뒤로', onclick: () => c.rpStep(-1), html: icon('step'), style: { transform: 'scaleX(-1)' } });
+    const sel = h('button', { class: 'b', title: '시작 봉 다시 고르기', onclick: () => { c.stopRp(true); c.beginReplaySel(); }, html: icon('replay') });
+    const dt = h('input', { type: 'date', class: 'hide-m', title: '이 날짜부터 다시 보기', style: { height: '30px', width: '132px' }, onchange: () => { const u = Date.parse(dt.value + 'T00:00:00Z'), t = u - tzOff(u); if (!(t === t)) return; const B = c.ds.bars; let k = B.findIndex(x => x.t >= t); if (k < 0) k = B.length - 1; c.startReplay(k); } });
+    R.append(h('span', { class: 'pill warn' }, '리플레이'), sel, bk, b, st, sp, lab, dt, ex);
   },
   snapshot() {
     const c = App.chart, cv = document.createElement('canvas'); cv.width = c.cv.width; cv.height = c.cv.height; const g = cv.getContext('2d'); g.drawImage(c.cv, 0, 0); g.drawImage(c.tc, 0, 0); g.setTransform(c.dpr, 0, 0, c.dpr, 0, 0);
