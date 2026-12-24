@@ -1207,7 +1207,7 @@ class Chart {
     let lo = Infinity, hi = -Infinity;
     for (let i = a; i <= b; i++) { const q = this.bar(i); const l = line ? this.ds.bars[i].c : q.l, hh = line ? this.ds.bars[i].c : q.h; if (l < lo) lo = l; if (hh > hi) hi = hh; }
     for (const inst of this.cfg.inds) {
-      const d = IND[inst.key]; if (!isOv(inst) || inst.vis === false || this.cfg.so) continue; const out = this.getInd(inst); /* '가격 차트만 맞춤'이면 지표는 범위에서 뺍니다 */
+      const d = IND[inst.key]; if (!isOv(inst) || !indOn(this, inst) || this.cfg.so) continue; const out = this.getInd(inst); /* '가격 차트만 맞춤'이면 지표는 범위에서 뺍니다 */
       for (const pl of d.plots) { if (!pl.k || pl.t === 'hist') continue; const arr = out[pl.k]; if (!arr) continue; const off = pl.off ? pl.off(inst.params) : 0, mx = Math.min(arr.length - 1, N - 1 + Math.max(0, off)); for (let i = Math.max(0, a); i <= Math.min(b + Math.max(0, off), mx); i++) { const v = arr[i]; if (v === v) { if (v < lo) lo = v; if (v > hi) hi = v; } } }
     }
     this.cmpK = {};
@@ -1337,7 +1337,7 @@ Object.assign(Chart.prototype, {
       }
     }
     // 지표(배경형)
-    const ovs = this.cfg.inds.filter(i => isOv(i) && i.vis !== false);
+    const ovs = this.cfg.inds.filter(i => isOv(i) && indOn(this, i));
     for (const inst of ovs) this.drawPlots(g, P, inst, a, b, true);
     // 가격 계열
     if (ty === 'kagi') {
@@ -1420,7 +1420,7 @@ Object.assign(Chart.prototype, {
       if (d.levels.length === 2) { g.fillStyle = hexA('#b388ff', .07); const y1 = Y(d.levels[1]), y2 = Y(d.levels[0]); g.fillRect(0, y1, pw, y2 - y1); }
       g.strokeStyle = TH.mut; g.globalAlpha = .55; g.setLineDash([3, 4]); g.lineWidth = 1; g.beginPath(); d.levels.forEach(l => { const y = Math.round(Y(l)) + .5; g.moveTo(0, y); g.lineTo(pw, y); }); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     }
-    if (inst.vis !== false) this.drawPlots(g, P, inst, a, b, false);
+    if (indOn(this, inst)) this.drawPlots(g, P, inst, a, b, false);
   },
   drawPlots(g, P, inst, a, b, back) {
     const d = IND[inst.key], out = this.getInd(inst), Y = this.Yf(P), plots = indPlots(inst), N = this.N, bs = this.bs, prm = inst.params;
@@ -1456,7 +1456,7 @@ Object.assign(Chart.prototype, {
     const N = this.N; if (!N || !this.panes.length || !this.iR && this.iR !== 0) return; const M = this.main, pw = this.plotW;
     // 지표 마지막 값 라벨 (트레이딩뷰처럼 가격 축에 색 라벨)
     if (S.indLab !== false) for (const P of this.panes) { if (P.mini) continue;
-      const list = P.main ? this.cfg.inds.filter(i => isOv(i) && i.vis !== false) : (P.inst && P.inst.vis !== false ? [P.inst] : []), labs = [];
+      const list = P.main ? this.cfg.inds.filter(i => isOv(i) && indOn(this, i)) : (P.inst && indOn(this, P.inst) ? [P.inst] : []), labs = [];
       for (const inst of list) {
         let out; try { out = this.getInd(inst); } catch (e) { continue; }
         for (const pl of indPlots(inst)) {
@@ -1534,7 +1534,7 @@ Object.assign(Chart.prototype, {
         !ov && this.cfg.inds.filter(x => !isOv(x)).length > 1 ? h('button', { class: 'lb', title: '패널 아래로', onclick: () => this.moveSub(inst, 1), html: icon('chev', 14) }) : null,
         !ov ? h('button', { class: 'lb' + (this.maxP === inst.id ? ' on' : ''), title: this.maxP === inst.id ? '패널 원래대로' : '패널 최대화', onclick: () => this.toggleMax(inst.id), html: icon('full', 14) }) : null,
         h('button', { class: 'lb', title: '삭제', onclick: () => this.removeInd(inst.id), html: icon('x', 14) }));
-      if (inst.vis === false) row.style.opacity = .5;
+      if (!indOn(this, inst)) row.style.opacity = .5;
       host.append(row); this.lv.ind[inst.id] = vals;
     }
     this.layout(); this.invalidate(1);
@@ -1996,6 +1996,8 @@ const App = { tool: null, stay: false, charts: [], setTool(t) { if (t !== 'measu
 const dDefSt = k => ({ ...deep(DT[k].st), ...deep(((S.dDef || {})[k] || {}).st || {}) });
 const dDefX = k => { const x = deep(DT[k].x), o = ((S.dDef || {})[k] || {}).x || {}; for (const q in o) if (q !== 'text') x[q] = deep(o[q]); return x; };
 const IVV = [['s', '초', 1, 59], ['m', '분', 1, 59], ['h', '시간', 1, 24], ['d', '일', 1, 366], ['w', '주', 1, 52], ['M', '월', 1, 12]];
+/* 지표도 드로잉처럼 봉 단위별로 숨길 수 있습니다 (트레이딩뷰 지표 설정의 '가시성') */
+const indOn = (c, i) => i.vis !== false && ivVisible(i, c.cfg.iv);
 function ivVisible(d, iv) { if (!d.ivv) return true; const p = ivP(iv); if (!p) return true; const r = d.ivv[p.u]; if (r === false) return false; if (Array.isArray(r)) return p.n >= r[0] && p.n <= r[1]; return true; }
 const lum = hex => { const c = (hex || '#888').replace('#', ''); if (c.length < 6) return 128; const n = parseInt(c.slice(0, 6), 16); return ((n >> 16) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000; };
 class DrawLayer {
@@ -2773,6 +2775,11 @@ Object.assign(UI, {
     if (indMtfOk(inst.key)) { body.append(field('타임프레임', selBox([['', '차트와 같음'], ...ivList().filter(k => ivMsOf(k) > c.ms).map(k => [k, IVLAB[k]])], inst.tf || '', v => { inst.tf = v || undefined; c.clearMtf(inst.id); upd(); })), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-4px 0 8px' } }, '차트보다 큰 봉으로 계산해 겹쳐 그립니다 (예: 1시간 차트에 4시간 RSI).'), field('봉 마감 기다리기', toggle(inst.tfWait !== false, v => { inst.tfWait = v; upd(); }))); }
     if (IND[inst.key].ov) body.append(field('새 패널에 따로 표시', toggle(!!inst.pane, v => { inst.pane = v; c.maxP = null; c.buildLegends(); upd(); })));
     body.append(field('표시', toggle(inst.vis !== false, v => { inst.vis = v; upd(); })));
+    body.append(h('div', { class: 'sech' }, '표시 봉 단위'), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 6px' } }, '끄거나 범위를 좁히면 그 봉 단위 차트에서만 이 지표가 숨겨집니다.'),
+      ...IVV.map(([u, l, mn, mx]) => { const cur = inst.ivv && inst.ivv[u], rg = Array.isArray(cur) ? cur : [mn, mx]; let on = cur !== false, a = rg[0], b = rg[1];
+        const setR = () => { inst.ivv ||= {}; if (!on) inst.ivv[u] = false; else if (a <= mn && b >= mx) delete inst.ivv[u]; else inst.ivv[u] = [Math.min(a, b), Math.max(a, b)]; if (!Object.keys(inst.ivv).length) delete inst.ivv; upd(); };
+        const na = num(a, v => { a = v; setR(); }, { min: mn, max: mx, step: 1 }), nb = num(b, v => { b = v; setR(); }, { min: mn, max: mx, step: 1 }); na.style.width = nb.style.width = '64px';
+        return field(l, toggle(on, v => { on = v; setR(); }), na, h('span', { class: 'mut' }, '–'), nb); }));
     dialog({ title: d.name + ' 설정', body, buttons: [{ label: '삭제', cls: 'dg bd', act: () => { c.removeInd(inst.id); } }, { label: '확인', cls: 'pri' }] });
   },
   /* ---- 드로잉 속성 막대 ---- */
