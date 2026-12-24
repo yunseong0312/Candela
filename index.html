@@ -917,9 +917,9 @@ const PLN = { hist: '히스토그램', macd: 'MACD', sig: '시그널', up: '위'
 /* 지표를 차트 위/별도 패널 어디에 그릴지 (트레이딩뷰 '옮기기'). 가격 계열 지표만 새 패널로 뺄 수 있습니다 */
 const isOv = i => i.pane ? false : !!IND[i.key].ov;
 /* 지표 분류 (트레이딩뷰 지표 창의 분류처럼) */
-const IND_CAT = [['ma', '이동평균', 'sma ema wma hma vwma dema tema alma lsma alli marib macross mcg'], ['trend', '추세·채널', 'bb kc env dc ichi st psar piv zz afib frac vwap'], ['osc', '오실레이터', 'rsi srsi macd stoch cci mom ao wr roc trix tsi uo cmo fisher copp dpo bbp ppo rvgi kst smi bbpow'], ['vol', '변동성·추세 강도', 'atr bbw chop hv vortex adx aroon sd mass rvi'], ['volu', '거래량', 'obv mfi cmf ad chosc pvt efi volosc netvol eom']];
+const IND_CAT = [['ma', '이동평균', 'sma ema wma hma vwma dema tema alma lsma alli marib macross mcg'], ['trend', '추세·채널', 'bb kc env dc ichi st psar piv zz afib frac vwap'], ['osc', '오실레이터', 'rsi rsidiv srsi macd stoch cci mom ao wr roc trix tsi uo cmo fisher copp dpo bbp ppo rvgi kst smi bbpow'], ['vol', '변동성·추세 강도', 'atr bbw chop hv vortex adx aroon sd mass rvi'], ['volu', '거래량', 'obv mfi cmf ad chosc pvt efi volosc netvol eom']];
 const indCat = k => { for (const [c, , ks] of IND_CAT) if (ks.split(' ').includes(k)) return c; return 'etc'; };
-const plName = x => x.tag || PLN[x.k] || x.k;
+const plName = x => x.tag || (x.t === 'segs' ? '다이버전스 선 (상승)' : PLN[x.k] || x.k);
 const shiftA = (a, d) => { const r = nanA(a.length + d); for (let i = 0; i < a.length; i++) r[i + d] = a[i]; return r; };
 const barMs = T => { const n = T.length; if (n < 3) return 864e5; const d = []; for (let i = Math.max(1, n - 50); i < n; i++) d.push(T[i] - T[i - 1]); d.sort((a, b) => a - b); return d[d.length >> 1] || 864e5; };
 const PIVT = [[1, '전통'], [2, '피보나치'], [3, '우디'], [4, '카마릴라']];
@@ -995,6 +995,16 @@ Object.assign(IND, {
     calc: (X, p) => { const c = X.c, L = c.length, roc = n => { const r = nanA(L); for (let i = n; i < L; i++) r[i] = (c[i] / c[i - n] - 1) * 100; return r; }, a = sma(roc(10), 10), b = sma(roc(15), 10), d = sma(roc(20), 10), e = sma(roc(30), 15), k = nanA(L); for (let i = 0; i < L; i++) k[i] = a[i] + 2 * b[i] + 3 * d[i] + 4 * e[i]; return { k, g: sma(k, p.sig) }; } },
   bbpow: { name: '강세·약세 힘 (Bull Bear Power)', s: 'BBPower', params: [P('len', '기간', 13)], levels: [0], plots: [{ k: 'b', t: 'hist', hc: 'sign', c: '#2fbf8a', c2: '#f04452' }],
     calc: (X, p) => { const e = ema(arr(X.c), p.len), b = nanA(e.length); for (let i = 0; i < b.length; i++) b[i] = (X.h[i] - e[i]) + (X.l[i] - e[i]); return { b }; } },
+  /* RSI 다이버전스 (트레이딩뷰 내장 'RSI Divergence Indicator'와 같은 규칙: 좌우 봉 수로 RSI 피봇을 찾고, 이웃한 두 피봇 사이 가격과 RSI 방향을 비교) */
+  rsidiv: { name: 'RSI 다이버전스', s: 'RSI Div', params: [P('len', 'RSI 기간', 14), P('lbL', '피봇 왼쪽 봉', 5, 1, 50, 1), P('lbR', '피봇 오른쪽 봉', 5, 1, 50, 1), P('rmin', '피봇 간격 최소', 5, 1, 500, 1), P('rmax', '피봇 간격 최대', 60, 2, 1000, 1), { ...P('hid', '숨은 다이버전스', 0), o: [[0, '끄기'], [1, '켜기']] }],
+    levels: [30, 70], range: [0, 100], plots: [{ k: 'r', t: 'line', c: '#b388ff' }, { t: 'segs', s: 'dv', c: '#2fbf8a', c2: '#f04452' }],
+    calc: (X, p) => { const r = IND.rsi.calc(X, { len: p.len }).rsi, L = r.length, dv = [], lo = [], hi = [];
+      for (let i = p.lbL; i < L - p.lbR; i++) { const v = r[i]; if (v !== v) continue; let isL = true, isH = true;
+        for (let k = i - p.lbL; k <= i + p.lbR; k++) { if (k === i) continue; const w = r[k]; if (w !== w) { isL = isH = false; break; } if (w <= v) isL = false; if (w >= v) isH = false; }
+        if (isL) { const q = lo[lo.length - 1]; if (q != null && i - q >= p.rmin && i - q <= p.rmax) { const pr = X.l[i] < X.l[q], rr = v > r[q]; if (pr && rr) dv.push({ i0: q, v0: r[q], i1: i, v1: v, bull: 1, lab: '상승' }); else if (p.hid && !pr && !rr && X.l[i] > X.l[q]) dv.push({ i0: q, v0: r[q], i1: i, v1: v, bull: 1, hid: 1, lab: '숨은 상승' }); } lo.push(i); }
+        if (isH) { const q = hi[hi.length - 1]; if (q != null && i - q >= p.rmin && i - q <= p.rmax) { const pr = X.h[i] > X.h[q], rr = v < r[q]; if (pr && rr) dv.push({ i0: q, v0: r[q], i1: i, v1: v, bull: 0, lab: '하락' }); else if (p.hid && !pr && !rr && X.h[i] < X.h[q]) dv.push({ i0: q, v0: r[q], i1: i, v1: v, bull: 0, hid: 1, lab: '숨은 하락' }); } hi.push(i); }
+      }
+      return { r, dv }; } },
   smi: { name: 'SMI 에르고딕', s: 'SMIO', params: [P('l', '장기', 20), P('s', '단기', 5), P('g', '시그널', 5)], levels: [0], plots: [{ k: 'h', t: 'hist', hc: 'sign', c: '#2fbf8a', c2: '#f04452' }, { k: 'i', t: 'line', c: '#4cc9f0' }, { k: 'g', t: 'line', c: '#f2b84b' }],
     calc: (X, p) => { const c = X.c, L = c.length, m = nanA(L), am = nanA(L); for (let i = 1; i < L; i++) { m[i] = c[i] - c[i - 1]; am[i] = Math.abs(m[i]); } const a = ema(ema(m, p.l), p.s), b = ema(ema(am, p.l), p.s), ii = nanA(L); for (let i = 0; i < L; i++) ii[i] = b[i] ? a[i] / b[i] : NaN; const g = ema(ii, p.g), hh = nanA(L); for (let i = 0; i < L; i++) hh[i] = ii[i] - g[i]; return { i: ii, g, h: hh }; } },
   bbp: { name: '볼린저 밴드 %B', s: '%B', params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], levels: [0, 1], plots: [{ k: 'b', t: 'line', c: '#4cc9f0' }],
@@ -1033,6 +1043,7 @@ IND_ORDER.splice(IND_ORDER.indexOf('dc') + 1, 0, 'piv', 'zz', 'afib');
 IND_ORDER.push('bbp', 'bbw', 'chop', 'vortex', 'dpo', 'hv', 'tsi', 'uo', 'efi', 'ad', 'chosc', 'pvt', 'cmo', 'fisher', 'copp');
 IND_ORDER.splice(IND_ORDER.indexOf('alli') + 1, 0, 'marib', 'macross', 'mcg', 'frac');
 IND_ORDER.push('sd', 'ppo', 'volosc', 'netvol', 'eom', 'mass', 'rvgi', 'rvi', 'kst', 'bbpow', 'smi');
+IND_ORDER.splice(IND_ORDER.indexOf('rsi') + 1, 0, 'rsidiv');
 function newInd(key) {
   const d = IND[key], inst = { id: uid(), key, params: {}, colors: {}, vis: true };
   d.params.forEach(q => inst.params[q.k] = q.d);
@@ -1484,6 +1495,13 @@ Object.assign(Chart.prototype, {
       } else if (pl.t === 'hist') {
         const arr = out[pl.k], y0 = Y(0), bw = Math.max(1, Math.floor(bs * 0.7)), lim = Math.min(b, N - 1);
         for (let i = a; i <= lim; i++) { const v = arr[i]; if (v !== v) continue; const x = Math.round(this.xi(i)), y = Y(v); g.fillStyle = hexA(v >= 0 ? pl.c : pl.c2, (i && arr[i - 1] === arr[i - 1] && Math.abs(v) < Math.abs(arr[i - 1])) ? .45 : .85); g.fillRect(x - (bw >> 1), Math.min(y, y0), bw, Math.max(1, Math.abs(y - y0))); }
+      } else if (pl.t === 'segs') {
+        /* 두 점을 잇는 선분 목록 (다이버전스) */
+        g.save(); g.lineWidth = 1.6; g.font = '10px ' + FONT.split('px ')[1]; g.textAlign = 'center';
+        for (const sg of out[pl.s] || []) { if (sg.i1 < a - 1 || sg.i0 > b + 1) continue; const col = sg.bull ? pl.c : (pl.c2 || pl.c), x0 = this.xi(sg.i0), x1 = this.xi(sg.i1), y0 = Y(sg.v0), y1 = Y(sg.v1);
+          g.strokeStyle = col; g.setLineDash(sg.hid ? [4, 3] : []); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]);
+          if (bs > 2.5) { const t = sg.lab, w = g.measureText(t).width + 8, ty = sg.bull ? y1 + 12 : y1 - 12; g.fillStyle = col; g.fillRect(x1 - w / 2, ty - 7, w, 14); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(t, x1, ty); } }
+        g.restore();
       } else if (pl.t === 'dots') {
         const arr = out[pl.k], lim = Math.min(b, N - 1); g.fillStyle = pl.c; for (let i = a; i <= lim; i++) { const v = arr[i]; if (v !== v) continue; g.beginPath(); g.arc(this.xi(i), Y(v), Math.max(1.2, Math.min(2.4, bs * .22)), 0, 7); g.fill(); }
       } else {
