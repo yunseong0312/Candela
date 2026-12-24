@@ -88,7 +88,7 @@ input[type=range]{accent-color:var(--acc)}
 .sech{font-size:11px;color:var(--mut);text-transform:none;letter-spacing:.3px;margin:14px 0 4px;font-weight:600}
 .list .it{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);cursor:pointer;min-height:44px}
 .list .it:hover{background:var(--hover)}.list .it.sel{background:var(--hover)}
-.leg.mini .row:not(:first-child){display:none}.it .nm{font-weight:600}.it .sub{color:var(--mut);font-size:11px}.it .r{margin-left:auto;text-align:right}
+.leg.mini .row:not(:first-child){display:none}.trate{margin-top:10px;font-size:12px}.trh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.trbar{position:relative;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--dn),var(--line) 50%,var(--up))}.trbar i{position:absolute;top:-3px;width:4px;height:12px;border-radius:2px;margin-left:-2px;box-shadow:0 0 0 2px var(--panel)}.trs{display:flex;justify-content:space-between;font-size:10.5px;margin-top:3px}.trd{display:flex;justify-content:space-between;gap:6px;margin-top:6px;cursor:pointer;color:var(--tx);flex-wrap:wrap}.trd:hover{color:var(--acc)}.it .nm{font-weight:600}.it .sub{color:var(--mut);font-size:11px}.it .r{margin-left:auto;text-align:right}
 .wh{display:grid;grid-template-columns:1fr 84px 70px;gap:6px;padding:4px 10px 4px 4px;color:var(--mut);font-size:11px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
 .wsort{border:0;background:none;color:var(--mut);font-size:11px;padding:3px 0;cursor:pointer;white-space:nowrap;overflow:hidden}.wsort:hover{color:var(--tx)}.wsort.on{color:var(--acc)}
 .whd{display:flex;gap:4px;padding:8px;align-items:center}.wsel{flex:1;min-width:0}
@@ -2113,6 +2113,32 @@ class DrawLayer {
   redo() { const r = DrawStore.redo(this.c.key); if (r) this.select(null); return r; }
 }
 
+
+/* ===== 기술적 등급 (트레이딩뷰 'Technicals' 요약과 같은 방식) =====
+   이동평균 15개와 오실레이터 10개가 각각 매수(+1)·중립(0)·매도(−1)를 내고, 평균으로 등급을 정합니다 */
+function techRating(C) {
+  const L = C.c.length; if (L < 60) return null; const n = L - 1, c = C.c[n], run = (k, p) => { const d = IND[k], q = {}; d.params.forEach(x => q[x.k] = x.d); return d.calc(C, { ...q, ...(p || {}) }); };
+  const ma = [], osc = [], v = (a, i = n) => a && a[i];
+  for (const len of [10, 20, 30, 50, 100, 200]) for (const k of ['sma', 'ema']) { const m = v(run(k, { len }).ma); if (m === m && m != null) ma.push({ n: k.toUpperCase() + ' ' + len, s: m < c ? 1 : m > c ? -1 : 0 }); }
+  { const b = v(run('ichi').bs); if (b === b) ma.push({ n: '일목 기준선', s: b < c ? 1 : b > c ? -1 : 0 }); }
+  { const m = v(run('vwma').ma); if (m === m) ma.push({ n: 'VWMA 20', s: m < c ? 1 : m > c ? -1 : 0 }); }
+  { const m = v(run('hma').ma); if (m === m) ma.push({ n: 'HMA 9', s: m < c ? 1 : m > c ? -1 : 0 }); }
+  const O = (nm, sv) => { if (sv != null) osc.push({ n: nm, s: sv }); };
+  { const r = run('rsi').rsi, a = r[n], b = r[n - 1]; O('RSI 14', a === a ? (a < 30 && a > b ? 1 : a > 70 && a < b ? -1 : 0) : null); }
+  { const o = run('stoch', { sk: 3 }), k = o.k[n], d = o.d[n]; O('스토캐스틱 14,3,3', k === k && d === d ? (k < 20 && d < 20 && k > d ? 1 : k > 80 && d > 80 && k < d ? -1 : 0) : null); }
+  { const r = run('cci').cci, a = r[n], b = r[n - 1]; O('CCI 20', a === a ? (a < -100 && a > b ? 1 : a > 100 && a < b ? -1 : 0) : null); }
+  { const o = run('adx'), a = o.adx[n], b = o.adx[n - 1], p = o.pdi[n], m = o.mdi[n]; O('ADX 14', a === a ? (a > 20 && a > b && p > m ? 1 : a > 20 && a > b && p < m ? -1 : 0) : null); }
+  { const r = run('ao').ao, a = r[n], b = r[n - 1]; O('어썸 오실레이터', a === a && b === b ? (a > 0 && b <= 0 || a > 0 && a > b ? 1 : a < 0 && b >= 0 || a < 0 && a < b ? -1 : 0) : null); }
+  { const r = run('mom').m, a = r[n], b = r[n - 1]; O('모멘텀 10', a === a && b === b ? (a > b ? 1 : a < b ? -1 : 0) : null); }
+  { const o = run('macd'), a = o.macd[n], g = o.sig[n]; O('MACD 12,26', a === a && g === g ? (a > g ? 1 : a < g ? -1 : 0) : null); }
+  { const o = run('srsi'), k = o.k[n], d = o.d[n]; O('스토캐스틱 RSI', k === k && d === d ? (k < 20 && d < 20 && k > d ? 1 : k > 80 && d > 80 && k < d ? -1 : 0) : null); }
+  { const r = run('wr').wr, a = r[n], b = r[n - 1]; O('윌리엄스 %R', a === a ? (a < -80 && a > b ? 1 : a > -20 && a < b ? -1 : 0) : null); }
+  { const r = run('uo').u, a = r[n]; O('얼티밋 오실레이터', a === a ? (a > 70 ? 1 : a < 30 ? -1 : 0) : null); }
+  const avg = A => A.length ? A.reduce((x, y) => x + y.s, 0) / A.length : 0, m1 = avg(ma), o1 = avg(osc), all = (m1 + o1) / 2;
+  const cnt = A => ({ b: A.filter(x => x.s > 0).length, n: A.filter(x => !x.s).length, s: A.filter(x => x.s < 0).length });
+  return { ma: m1, osc: o1, all, maL: ma, oscL: osc, maC: cnt(ma), oscC: cnt(osc) };
+}
+const rateTxt = v => v > .5 ? ['적극 매수', 2] : v > .1 ? ['매수', 1] : v >= -.1 ? ['중립', 0] : v >= -.5 ? ['매도', -1] : ['적극 매도', -2];
 /* ===== 알림 엔진 ===== */
 const OPS = { up: '상향 돌파', down: '하향 돌파', cross: '교차', gt: '이상이 됨', lt: '이하가 됨', enter: '채널 진입', exit: '채널 이탈' };
 const IALERT = {
@@ -2685,6 +2711,10 @@ Object.assign(UI, {
     if (App.chart.cfg.iv === iv) tgt.forEach(c => { if (c.ds && c.ds.status === 'ok') { c.pendingFit = null; c.fitSpan(f); } });
     else this.setInterval(iv);
   },
+  techDlg(p, s, R) {
+    const sec = (t, L) => h('div', null, h('div', { class: 'sech' }, (C => `${t} · ${rateTxt(t === '이동평균' ? R.ma : R.osc)[0]} (매수 ${C.b}, 중립 ${C.n}, 매도 ${C.s})`)(t === '이동평균' ? R.maC : R.oscC)), ...L.map(x => h('div', { class: 'fr' }, h('label', null, x.n), h('div', { class: 'v', style: { color: x.s > 0 ? TH.up : x.s < 0 ? TH.dn : TH.mut, fontWeight: 600 } }, x.s > 0 ? '매수' : x.s < 0 ? '매도' : '중립'))));
+    dialog({ title: symTitle(p, s) + ' 기술적 등급 (1일)', body: h('div', null, h('div', { class: 'mut', style: { marginBottom: '8px', lineHeight: 1.6 } }, '트레이딩뷰 기술적 등급과 같은 규칙으로 계산한 참고용 요약입니다. 투자 조언이 아닙니다.'), sec('이동평균', R.maL), sec('오실레이터', R.oscL)) });
+  },
   gotoDlg() {
     const d = tzD(Date.now()), pad2 = n => String(n).padStart(2, '0'), v = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
     const inp = h('input', { type: 'date', value: v, style: { width: '100%' } });
@@ -3034,8 +3064,8 @@ Object.assign(UI, {
     };
     /* 종목 상세: 시세 + 트레이딩뷰식 기간 수익률 타일과 52주 고저 (일봉으로 계산) */
     let doff = null, pds = null, poff = null; const detail = () => { doff && doff(); poff && poff(); DSM.rel(pds); pds = null; poff = null; const c = App.chart; det.innerHTML = ''; if (!c) return;
-      const t = h('div', { style: { fontWeight: 700, marginBottom: '6px' } }, symTitle(c.cfg.p, c.cfg.s)), g = h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px 12px', fontSize: '12px' } }), perf = h('div', { class: 'perf' }), wk = h('div', { class: 'mut', style: { fontSize: '11.5px', marginTop: '6px' } });
-      const nt = (S.wlNotes || {})[keyOf(c.cfg.p, c.cfg.s)]; det.append(...[t, nt ? h('div', { class: 'wnt', onclick: () => this.noteDlg({ p: c.cfg.p, s: c.cfg.s }) }, nt) : null, g, perf, wk].filter(Boolean));
+      const t = h('div', { style: { fontWeight: 700, marginBottom: '6px' } }, symTitle(c.cfg.p, c.cfg.s)), g = h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px 12px', fontSize: '12px' } }), perf = h('div', { class: 'perf' }), wk = h('div', { class: 'mut', style: { fontSize: '11.5px', marginTop: '6px' } }), tr = h('div', { class: 'trate' });
+      const nt = (S.wlNotes || {})[keyOf(c.cfg.p, c.cfg.s)]; det.append(...[t, nt ? h('div', { class: 'wnt', onclick: () => this.noteDlg({ p: c.cfg.p, s: c.cfg.s }) }, nt) : null, g, perf, wk, tr].filter(Boolean));
       doff = Q.sub(c.cfg.p, c.cfg.s, q => { g.innerHTML = ''; [['현재가', fmtLast(q.last)], ['24시간 등락', fmtPct(q.pct)], ['24시간 고가', fmtLast(q.high)], ['24시간 저가', fmtLast(q.low)], ['시가', fmtLast(q.open)], ['거래대금', fmtV(q.vol)]].forEach(([a, b]) => g.append(h('span', { class: 'mut' }, a), h('span', { style: { textAlign: 'right' } }, b))); });
       if (S.wlPerf === false) return;
       pds = DSM.get(c.cfg.p, c.cfg.s, '1d'); const drawP = () => { if (pds.status !== 'ok' || !pds.bars.length) return; const B = pds.bars, last = B[B.length - 1].c, now = B[B.length - 1].t;
@@ -3043,7 +3073,11 @@ Object.assign(UI, {
         const y0 = (y => y - tzOff(y))(Date.UTC(tzD(now).getUTCFullYear(), 0, 1)), ytdBar = B.find(x => x.t >= y0), prevY = B.filter(x => x.t < y0).pop();
         const P = [['1주', ret(7 * 864e5)], ['1개월', ret(30 * 864e5)], ['3개월', ret(91 * 864e5)], ['6개월', ret(182 * 864e5)], ['연초 대비', prevY ? (last / prevY.c - 1) * 100 : ytdBar ? (last / ytdBar.o - 1) * 100 : null], ['1년', ret(365 * 864e5)]];
         perf.innerHTML = ''; P.forEach(([l, v]) => perf.append(h('div', { class: 'pt', style: v == null ? null : { background: hexA(v >= 0 ? TH.up : TH.dn, .14), color: v >= 0 ? TH.up : TH.dn } }, h('b', null, v == null ? '—' : fmtPct(v)), h('span', null, l))));
-        const yr = B.filter(x => x.t > now - 365 * 864e5); if (yr.length) wk.textContent = `52주 범위 ${fmtLast(Math.min(...yr.map(x => x.l)))} – ${fmtLast(Math.max(...yr.map(x => x.h)))}`; };
+        const yr = B.filter(x => x.t > now - 365 * 864e5); if (yr.length) wk.textContent = `52주 범위 ${fmtLast(Math.min(...yr.map(x => x.l)))} – ${fmtLast(Math.max(...yr.map(x => x.h)))}`;
+        /* 기술적 등급 (일봉 기준) */
+        let R = null; try { R = techRating(pds.C); } catch (e) { } tr.innerHTML = ''; if (!R) return; const [lab, lv] = rateTxt(R.all), col = lv > 0 ? TH.up : lv < 0 ? TH.dn : TH.mut;
+        tr.append(h('div', { class: 'trh' }, h('span', { class: 'mut' }, '기술적 등급 · 1일'), h('b', { style: { color: col } }, lab)), h('div', { class: 'trbar' }, h('i', { style: { left: (50 + R.all * 50) + '%', background: col } })), h('div', { class: 'trs mut' }, h('span', null, '적극 매도'), h('span', null, '중립'), h('span', null, '적극 매수')),
+          h('div', { class: 'trd', title: '자세히', onclick: () => this.techDlg(c.cfg.p, c.cfg.s, R) }, h('span', null, '이동평균 ' + rateTxt(R.ma)[0]), h('span', null, '오실레이터 ' + rateTxt(R.osc)[0]), h('span', { style: { color: 'var(--acc)' } }, '자세히'))); };
       poff = pds.on(drawP); drawP(); };
     if (hot) { const prov = App.chart.cfg.p, load = async () => { try { const arr = await symbolList(prov); if (!rowsEl.isConnected) return; this.hotItems = HOTS[hot].pick(arr).slice(0, 25).map(x => ({ p: x.p || prov, s: x.s })); rows(); } catch (e) { rowsEl.innerHTML = '<div class="empty">목록을 불러오지 못했습니다</div>'; } }; this.hotItems = null; load(); const ht = setInterval(load, 20000); this.sideOff.push(() => clearInterval(ht)); }
     rows(); this.sideOff.push(clear, () => { doff && doff(); poff && poff(); DSM.rel(pds); clearTimeout(reT); }, Bus.on('wl', rows), Bus.on('actchart', () => { const c = App.chart; $$('.wr', rowsEl).forEach(r => r.classList.toggle('sel', r.dataset.k === keyOf(c.cfg.p, c.cfg.s))); detail(); }), Bus.on('netui', rows));
