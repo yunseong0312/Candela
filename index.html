@@ -1523,6 +1523,22 @@ Object.assign(Chart.prototype, {
       const B = this.ds.bars, lastDay = tzD(B[N - 1].t).getUTCDate(); let k = N - 1; while (k > 0 && tzD(B[k].t).getUTCDate() === lastDay) k--;
       if (k > 0 || tzD(B[0].t).getUTCDate() !== lastDay) { const pcv = B[k].c, y = this.py(pcv); if (y >= M.top && y <= M.top + M.h) { g.save(); g.strokeStyle = TH.mut; g.setLineDash([6, 4]); g.lineWidth = 1; g.beginPath(); g.moveTo(0, Math.round(y) + .5); g.lineTo(pw, Math.round(y) + .5); g.stroke(); g.restore(); g.fillStyle = TH.lab; g.fillRect(pw, y - 8, this.AW, 16); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(fmtP(pcv, this.dec), pw + 6, y); g.fillStyle = TH.mut; g.fillText('전일 종가', 6, y - 8); } }
     }
+    // 보이는 구간의 최고·최저 가격 표시와 평균 종가선 (트레이딩뷰 '고가·저가 가격 라벨', '평균 종가')
+    if ((S.hlLab || S.avgLine) && !mm && !this.cfg.pct && N) {
+      const a = Math.max(0, Math.ceil(this.iL)), b = Math.min(N - 1, Math.floor(this.iR));
+      if (b >= a) {
+        let hi = -Infinity, lo = Infinity, hiI = a, loI = a, sum = 0; for (let i = a; i <= b; i++) { const q = this.bar(i); if (q.h > hi) { hi = q.h; hiI = i; } if (q.l < lo) { lo = q.l; loI = i; } sum += this.ds.bars[i].c; }
+        g.save(); g.font = FONT; g.textBaseline = 'middle';
+        if (S.hlLab) for (const [v, i, up] of [[hi, hiI, 1], [lo, loI, 0]]) {
+          const x = this.xi(i), y = this.py(v); if (y < M.top || y > M.top + M.h) continue;
+          const t = (up ? '최고 ' : '최저 ') + fmtP(v, this.dec), w = g.measureText(t).width, right = x + 26 + w < pw;
+          g.strokeStyle = TH.mut; g.lineWidth = 1; g.beginPath(); g.moveTo(x, Math.round(y) + .5); g.lineTo(right ? x + 18 : x - 18, Math.round(y) + .5); g.stroke();
+          g.fillStyle = TH.txs; g.textAlign = right ? 'left' : 'right'; g.fillText(t, right ? x + 22 : x - 22, Math.round(y));
+        }
+        if (S.avgLine) { const av = sum / (b - a + 1), y = this.py(av); if (y >= M.top && y <= M.top + M.h) { g.strokeStyle = '#a78bfa'; g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.moveTo(0, Math.round(y) + .5); g.lineTo(pw, Math.round(y) + .5); g.stroke(); g.setLineDash([]); g.fillStyle = '#a78bfa'; g.fillRect(pw, y - 8, this.AW, 16); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(fmtP(av, this.dec), pw + 6, y); g.fillStyle = '#a78bfa'; g.fillText('평균 종가', 6, y - 8); } }
+        g.restore();
+      }
+    }
     // 현재가선
     if (S.lastLine && !mm) {
       const bk = this.ds.brick && !this.rp, bq = bk && this.ds.base.bars[this.ds.base.bars.length - 1], lb = bq ? { t: 0, o: this.ds.bars[N - 1].c, c: bq.c } : this.ds.bars[N - 1], y = this.py(lb.c); const col = lb.c >= lb.o ? TH.up : TH.dn; /* 벽돌 차트: 현재가 선은 실제 마지막 가격 */
@@ -2985,7 +3001,7 @@ Object.assign(UI, {
       pSym.append(field('전 봉 종가 기준 색', toggle(!!S.prevCol, v => { S.prevCol = v; redraw(); })), field('캔들 몸통', toggle(S.cBody !== false, v => { S.cBody = v; redraw(); })), field('캔들 심지', toggle(S.cWick !== false, v => { S.cWick = v; redraw(); })),
         field('가격 소수 자리', selBox([['', '거래소 기본값'], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => [String(n), String(n) + '자리'])], App.chart && App.chart.cfg.prec != null ? String(App.chart.cfg.prec) : '', v => { const c = App.chart; if (!c) return; c.cfg.prec = v === '' ? null : +v; c.buildLegends(); redraw(); })));
       pCan.append(field('세션 구분선', toggle(!!S.sessBrk, v => { S.sessBrk = v; redraw(); })), field('종목 워터마크', toggle(!!S.wmark, v => { S.wmark = v; redraw(); })));
-      pScale.append(field('전일 종가선', toggle(!!S.prevClose, v => { S.prevClose = v; redraw(); })));
+      pScale.append(field('전일 종가선', toggle(!!S.prevClose, v => { S.prevClose = v; redraw(); })), field('보이는 구간 최고·최저가 표시', toggle(!!S.hlLab, v => { S.hlLab = v; redraw(); })), field('보이는 구간 평균 종가선', toggle(!!S.avgLine, v => { S.avgLine = v; redraw(); })));
       pScale.append(field('오른쪽 여백 (봉)', num(rMargin(), v => { S.rmargin = clamp(Math.round(v), 0, 200); save(); App.charts.forEach(c => { c.ro = rMargin(); c.clampView(); c.invalidate(2); }); }, { min: 0, max: 200, step: 1 })));
       pScale.append(field('지표 값 라벨', toggle(S.indLab !== false, v => { S.indLab = v; redraw(); })));
       pScale.append(field('가격 축 반전', toggle(!!(App.chart && App.chart.cfg.inv), v => { if (App.chart && !!App.chart.cfg.inv !== v) App.chart.toggleInv(); })), field('시간대', selBox(TZS.map(([z, l]) => [z, l]), S.tz || 'local', v => { S.tz = v; save(); UI.buildBot(); App.charts.forEach(c => c.invalidate(2)); })));
