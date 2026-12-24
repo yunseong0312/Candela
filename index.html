@@ -915,7 +915,7 @@ const PLN = { hist: '히스토그램', macd: 'MACD', sig: '시그널', up: '위'
 /* 지표를 차트 위/별도 패널 어디에 그릴지 (트레이딩뷰 '옮기기'). 가격 계열 지표만 새 패널로 뺄 수 있습니다 */
 const isOv = i => i.pane ? false : !!IND[i.key].ov;
 /* 지표 분류 (트레이딩뷰 지표 창의 분류처럼) */
-const IND_CAT = [['ma', '이동평균', 'sma ema wma hma vwma dema tema alma lsma alli'], ['trend', '추세·채널', 'bb kc env dc ichi st psar piv zz afib vwap'], ['osc', '오실레이터', 'rsi srsi macd stoch cci mom ao wr roc trix tsi uo cmo fisher copp dpo bbp'], ['vol', '변동성·추세 강도', 'atr bbw chop hv vortex adx aroon'], ['volu', '거래량', 'obv mfi cmf ad chosc pvt efi']];
+const IND_CAT = [['ma', '이동평균', 'sma ema wma hma vwma dema tema alma lsma alli marib macross mcg'], ['trend', '추세·채널', 'bb kc env dc ichi st psar piv zz afib frac vwap'], ['osc', '오실레이터', 'rsi srsi macd stoch cci mom ao wr roc trix tsi uo cmo fisher copp dpo bbp ppo rvgi kst smi bbpow'], ['vol', '변동성·추세 강도', 'atr bbw chop hv vortex adx aroon sd mass rvi'], ['volu', '거래량', 'obv mfi cmf ad chosc pvt efi volosc netvol eom']];
 const indCat = k => { for (const [c, , ks] of IND_CAT) if (ks.split(' ').includes(k)) return c; return 'etc'; };
 const plName = x => x.tag || PLN[x.k] || x.k;
 const shiftA = (a, d) => { const r = nanA(a.length + d); for (let i = 0; i < a.length; i++) r[i + d] = a[i]; return r; };
@@ -964,6 +964,37 @@ Object.assign(IND, {
     calc: (X, p) => { const L = X.c.length, o = {}; for (let k = 0; k < 7; k++) o['f' + k] = nanA(L); const z = IND.zz.calc(X, p).z, pv = []; for (let i = 1; i < L - 1; i++) { const a = z[i - 1], b = z[i], c = z[i + 1]; if (b === b && a === a && c === c && (b - a) * (c - b) < 0) pv.push(i); }
       if (pv.length < 1) return o; const i1 = pv[pv.length - 1], i0 = pv.length > 1 ? pv[pv.length - 2] : 0, v0 = z[i0], v1 = z[i1]; if (!(v0 === v0 && v1 === v1)) return o;
       [0, .236, .382, .5, .618, .786, 1].forEach((r, k) => { const y = v1 + (v0 - v1) * r; for (let i = i0; i < L; i++) o['f' + k][i] = y; }); return o; } },
+
+  /* ── 내장 지표 추가 (3차) ── */
+  marib: { name: '이동평균 리본', s: 'MA Ribbon', ov: 1, params: [P('a', '기간 1', 20), P('b', '기간 2', 50), P('c', '기간 3', 100), P('d', '기간 4', 200)], plots: [{ k: 'a', t: 'line', c: '#f2b84b', w: 1.2 }, { k: 'b', t: 'line', c: '#ff9f43', w: 1.2 }, { k: 'c', t: 'line', c: '#ff7eb6', w: 1.2 }, { k: 'd', t: 'line', c: '#f04452', w: 1.2 }],
+    calc: (X, p) => { const c = arr(X.c); return { a: ema(c, p.a), b: ema(c, p.b), c: ema(c, p.c), d: ema(c, p.d) }; } },
+  macross: { name: '이동평균 교차', s: 'MA Cross', ov: 1, params: [P('f', '단기', 9), P('s', '장기', 21)], plots: [{ k: 'f', t: 'line', c: '#2fbf8a' }, { k: 's', t: 'line', c: '#f04452' }, { k: 'x', t: 'dots', c: '#f2b84b' }],
+    calc: (X, p) => { const c = arr(X.c), f = sma(c, p.f), sl = sma(c, p.s), x = nanA(c.length); for (let i = 1; i < c.length; i++) if ((f[i] - sl[i]) * (f[i - 1] - sl[i - 1]) < 0) x[i] = f[i]; return { f, s: sl, x }; } },
+  mcg: { name: '맥긴리 다이내믹', s: 'McGinley', ov: 1, params: [P('len', '기간', 14)], plots: [{ k: 'm', t: 'line', c: '#4cc9f0' }],
+    calc: (X, p) => { const c = X.c, L = c.length, m = nanA(L); if (!L) return { m }; m[0] = c[0]; for (let i = 1; i < L; i++) { const r = c[i] / m[i - 1]; m[i] = m[i - 1] + (c[i] - m[i - 1]) / (p.len * Math.pow(r, 4)); } return { m }; } },
+  frac: { name: '윌리엄스 프랙탈', s: 'Fractals', ov: 1, params: [P('n', '기간', 2, 1, 10, 1)], plots: [{ k: 'u', t: 'dots', c: '#f04452' }, { k: 'd', t: 'dots', c: '#2fbf8a' }],
+    calc: (X, p) => { const L = X.c.length, n = p.n, u = nanA(L), d = nanA(L); for (let i = n; i < L - n; i++) { let up = true, dn = true; for (let j = 1; j <= n; j++) { if (!(X.h[i] > X.h[i - j] && X.h[i] > X.h[i + j])) up = false; if (!(X.l[i] < X.l[i - j] && X.l[i] < X.l[i + j])) dn = false; } if (up) u[i] = X.h[i] * 1.002; if (dn) d[i] = X.l[i] * .998; } return { u, d }; } },
+  sd: { name: '표준편차', s: 'StdDev', params: [P('len', '기간', 20)], plots: [{ k: 's', t: 'line', c: '#b388ff' }], calc: (X, p) => ({ s: stdev(arr(X.c), p.len) }) },
+  ppo: { name: '가격 오실레이터 (PPO)', s: 'PPO', params: [P('f', '단기', 12), P('s', '장기', 26), P('g', '시그널', 9)], levels: [0], plots: [{ k: 'h', t: 'hist', hc: 'sign', c: '#2fbf8a', c2: '#f04452' }, { k: 'p', t: 'line', c: '#4cc9f0' }, { k: 'g', t: 'line', c: '#f2b84b' }],
+    calc: (X, p) => { const c = arr(X.c), a = ema(c, p.f), b = ema(c, p.s), r = nanA(c.length); for (let i = 0; i < r.length; i++) r[i] = b[i] ? (a[i] - b[i]) / b[i] * 100 : NaN; const g = ema(r, p.g), hh = nanA(r.length); for (let i = 0; i < r.length; i++) hh[i] = r[i] - g[i]; return { p: r, g, h: hh }; } },
+  volosc: { name: '거래량 오실레이터', s: 'VolOsc', params: [P('f', '단기', 5), P('s', '장기', 10)], levels: [0], plots: [{ k: 'o', t: 'line', c: '#4cc9f0' }],
+    calc: (X, p) => { const v = arr(X.v), a = ema(v, p.f), b = ema(v, p.s), o = nanA(v.length); for (let i = 0; i < o.length; i++) o[i] = b[i] ? 100 * (a[i] - b[i]) / b[i] : NaN; return { o }; } },
+  netvol: { name: '순거래량', s: 'NetVol', params: [], levels: [0], plots: [{ k: 'n', t: 'hist', hc: 'sign', c: '#2fbf8a', c2: '#f04452' }],
+    calc: X => { const L = X.c.length, n = nanA(L); for (let i = 1; i < L; i++) n[i] = X.c[i] > X.c[i - 1] ? X.v[i] : X.c[i] < X.c[i - 1] ? -X.v[i] : 0; return { n }; } },
+  eom: { name: '이지 오브 무브먼트', s: 'EOM', params: [P('len', '기간', 14)], levels: [0], plots: [{ k: 'e', t: 'line', c: '#a3e635' }],
+    calc: (X, p) => { const L = X.c.length, e = nanA(L); for (let i = 1; i < L; i++) { const hl = X.h[i] - X.l[i], mm = (X.h[i] + X.l[i]) / 2 - (X.h[i - 1] + X.l[i - 1]) / 2; e[i] = hl && X.v[i] ? 1e4 * mm * hl / X.v[i] : 0; } return { e: sma(e, p.len) }; } },
+  mass: { name: '매스 인덱스', s: 'Mass', params: [P('len', '기간', 10)], plots: [{ k: 'm', t: 'line', c: '#ff9f43' }],
+    calc: (X, p) => { const L = X.c.length, hl = nanA(L); for (let i = 0; i < L; i++) hl[i] = X.h[i] - X.l[i]; const e1 = ema(hl, 9), e2 = ema(e1, 9), r = nanA(L); for (let i = 0; i < L; i++) r[i] = e2[i] ? e1[i] / e2[i] : NaN; const m = nanA(L); let s2 = 0, n = 0; for (let i = 0; i < L; i++) { if (r[i] === r[i]) { s2 += r[i]; n++; } if (i >= p.len && r[i - p.len] === r[i - p.len]) { s2 -= r[i - p.len]; n--; } if (n >= p.len) m[i] = s2; } return { m }; } },
+  rvgi: { name: '상대 활력 지수 (RVGI)', s: 'RVGI', params: [P('len', '기간', 10)], levels: [0], plots: [{ k: 'r', t: 'line', c: '#2fbf8a' }, { k: 'g', t: 'line', c: '#f04452' }],
+    calc: (X, p) => { const L = X.c.length, a = nanA(L), b = nanA(L); for (let i = 3; i < L; i++) { const co = k => X.c[i - k] - X.o[i - k], hl = k => X.h[i - k] - X.l[i - k]; a[i] = (co(0) + 2 * co(1) + 2 * co(2) + co(3)) / 6; b[i] = (hl(0) + 2 * hl(1) + 2 * hl(2) + hl(3)) / 6; } const sa = sma(a, p.len), sb = sma(b, p.len), r = nanA(L), g = nanA(L); for (let i = 0; i < L; i++) r[i] = sb[i] ? sa[i] / sb[i] : NaN; for (let i = 3; i < L; i++) g[i] = (r[i] + 2 * r[i - 1] + 2 * r[i - 2] + r[i - 3]) / 6; return { r, g }; } },
+  rvi: { name: '상대 변동성 지수', s: 'RVI', params: [P('len', '표준편차 기간', 10), P('s', '평활', 14)], levels: [20, 50, 80], range: [0, 100], plots: [{ k: 'v', t: 'line', c: '#4cc9f0' }],
+    calc: (X, p) => { const c = arr(X.c), L = c.length, sd = stdev(c, p.len), u = nanA(L), d = nanA(L); for (let i = 1; i < L; i++) { const ch = c[i] - c[i - 1], v = sd[i] === sd[i] ? sd[i] : 0; u[i] = ch > 0 ? v : 0; d[i] = ch < 0 ? v : 0; } const eu = ema(u, p.s), ed = ema(d, p.s), v = nanA(L); for (let i = 0; i < L; i++) v[i] = eu[i] + ed[i] ? 100 * eu[i] / (eu[i] + ed[i]) : NaN; return { v }; } },
+  kst: { name: 'KST (Know Sure Thing)', s: 'KST', params: [P('sig', '시그널', 9)], levels: [0], plots: [{ k: 'k', t: 'line', c: '#2fbf8a' }, { k: 'g', t: 'line', c: '#f04452' }],
+    calc: (X, p) => { const c = X.c, L = c.length, roc = n => { const r = nanA(L); for (let i = n; i < L; i++) r[i] = (c[i] / c[i - n] - 1) * 100; return r; }, a = sma(roc(10), 10), b = sma(roc(15), 10), d = sma(roc(20), 10), e = sma(roc(30), 15), k = nanA(L); for (let i = 0; i < L; i++) k[i] = a[i] + 2 * b[i] + 3 * d[i] + 4 * e[i]; return { k, g: sma(k, p.sig) }; } },
+  bbpow: { name: '강세·약세 힘 (Bull Bear Power)', s: 'BBPower', params: [P('len', '기간', 13)], levels: [0], plots: [{ k: 'b', t: 'hist', hc: 'sign', c: '#2fbf8a', c2: '#f04452' }],
+    calc: (X, p) => { const e = ema(arr(X.c), p.len), b = nanA(e.length); for (let i = 0; i < b.length; i++) b[i] = (X.h[i] - e[i]) + (X.l[i] - e[i]); return { b }; } },
+  smi: { name: 'SMI 에르고딕', s: 'SMIO', params: [P('l', '장기', 20), P('s', '단기', 5), P('g', '시그널', 5)], levels: [0], plots: [{ k: 'h', t: 'hist', hc: 'sign', c: '#2fbf8a', c2: '#f04452' }, { k: 'i', t: 'line', c: '#4cc9f0' }, { k: 'g', t: 'line', c: '#f2b84b' }],
+    calc: (X, p) => { const c = X.c, L = c.length, m = nanA(L), am = nanA(L); for (let i = 1; i < L; i++) { m[i] = c[i] - c[i - 1]; am[i] = Math.abs(m[i]); } const a = ema(ema(m, p.l), p.s), b = ema(ema(am, p.l), p.s), ii = nanA(L); for (let i = 0; i < L; i++) ii[i] = b[i] ? a[i] / b[i] : NaN; const g = ema(ii, p.g), hh = nanA(L); for (let i = 0; i < L; i++) hh[i] = ii[i] - g[i]; return { i: ii, g, h: hh }; } },
   bbp: { name: '볼린저 밴드 %B', s: '%B', params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], levels: [0, 1], plots: [{ k: 'b', t: 'line', c: '#4cc9f0' }],
     calc: (X, p) => { const c = arr(X.c), m = sma(c, p.len), sd = stdev(c, p.len), r = nanA(c.length); for (let i = 0; i < c.length; i++) { const w = 2 * p.mult * sd[i]; r[i] = w ? (c[i] - (m[i] - p.mult * sd[i])) / w : NaN; } return { b: r }; } },
   bbw: { name: '볼린저 밴드 폭', s: 'BBW', params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], plots: [{ k: 'w', t: 'line', c: '#ff9f43' }],
@@ -998,6 +1029,8 @@ Object.assign(IND, {
 IND_ORDER.splice(IND_ORDER.indexOf('dema') + 1, 0, 'tema', 'alma', 'lsma', 'alli');
 IND_ORDER.splice(IND_ORDER.indexOf('dc') + 1, 0, 'piv', 'zz', 'afib');
 IND_ORDER.push('bbp', 'bbw', 'chop', 'vortex', 'dpo', 'hv', 'tsi', 'uo', 'efi', 'ad', 'chosc', 'pvt', 'cmo', 'fisher', 'copp');
+IND_ORDER.splice(IND_ORDER.indexOf('alli') + 1, 0, 'marib', 'macross', 'mcg', 'frac');
+IND_ORDER.push('sd', 'ppo', 'volosc', 'netvol', 'eom', 'mass', 'rvgi', 'rvi', 'kst', 'bbpow', 'smi');
 function newInd(key) {
   const d = IND[key], inst = { id: uid(), key, params: {}, colors: {}, vis: true };
   d.params.forEach(q => inst.params[q.k] = q.d);
@@ -1010,7 +1043,7 @@ const indLabel = (i, ms) => { const d = IND[i.key]; const ps = d.params.map(q =>
 const indMtfOk = k => !IND[k].ext && !IND[k].plots.some(p => p.off) && k !== 'vwap';
 /* 지표 '소스' (트레이딩뷰: close, open, high, low, hl2, hlc3, ohlc4). 종가로 계산하는 지표에만 붙습니다 */
 const SRCS = [['close', '종가'], ['open', '시가'], ['high', '고가'], ['low', '저가'], ['hl2', 'hl2'], ['hlc3', 'hlc3'], ['ohlc4', 'ohlc4']];
-const SRC_OK = new Set(['sma', 'ema', 'wma', 'hma', 'vwma', 'dema', 'bb', 'env', 'rsi', 'macd', 'roc', 'mom', 'trix', 'srsi', 'tema', 'alma', 'lsma', 'bbp', 'bbw', 'dpo', 'tsi', 'cmo', 'copp']);
+const SRC_OK = new Set(['sma', 'ema', 'wma', 'hma', 'vwma', 'dema', 'bb', 'env', 'rsi', 'macd', 'roc', 'mom', 'trix', 'srsi', 'tema', 'alma', 'lsma', 'bbp', 'bbw', 'dpo', 'tsi', 'cmo', 'copp', 'marib', 'macross', 'mcg', 'sd', 'ppo', 'kst', 'smi']);
 function srcX(X, p) {
   const k = p && p.src; if (!k || k === 'close' || String(k).startsWith('i:')) return X; const L = X.c.length, c = new Float64Array(L);
   for (let i = 0; i < L; i++) c[i] = k === 'open' ? X.o[i] : k === 'high' ? X.h[i] : k === 'low' ? X.l[i] : k === 'hl2' ? (X.h[i] + X.l[i]) / 2 : k === 'hlc3' ? (X.h[i] + X.l[i] + X.c[i]) / 3 : (X.o[i] + X.h[i] + X.l[i] + X.c[i]) / 4;
