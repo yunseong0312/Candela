@@ -1890,6 +1890,7 @@ Object.assign(Chart.prototype, {
       { label: '자동 스케일', icon: 'refresh', act: () => this.resetScale() },
       { label: (cf.inv ? '✓ ' : '') + '가격 축 반전', key: 'Alt+I', act: () => this.toggleInv() },
       { label: '차트 설정', icon: 'gear', act: () => UI.settings() },
+      { label: '차트 데이터 내보내기 (CSV)', icon: 'download', act: () => UI.exportCsv(this) },
       { label: '단축키', icon: 'text', key: '?', act: () => UI.keysDlg() }
     ], { minWidth: 240 });
   },
@@ -2927,6 +2928,16 @@ const UI = {
     const sel = h('button', { class: 'b', title: '시작 봉 다시 고르기', onclick: () => { c.stopRp(); c.beginReplaySel(); }, html: icon('replay') });
     const dt = h('input', { type: 'date', class: 'hide-m', title: '이 날짜부터 다시 보기', style: { height: '30px', width: '132px' }, onchange: () => { const u = Date.parse(dt.value + 'T00:00:00Z'), t = u - tzOff(u); if (!(t === t)) return; const B = c.ds.bars; let k = B.findIndex(x => x.t >= t); if (k < 0) k = B.length - 1; c.startReplay(k); } });
     R.append(h('span', { class: 'pill warn' }, '리플레이'), sel, bk, b, st, sp, lab, dt, ex); R._u = { c, r, b, sp, lab };
+  },
+  /* 차트 데이터 내보내기 (트레이딩뷰 'Export chart data'): 봉 OHLCV와 보이는 지표 값. 시각은 차트 시간대 */
+  exportCsv(c) {
+    const B = c.ds.bars; if (!B.length) return toast('내보낼 데이터가 없습니다', 'bad'); const cols = [], vals = [];
+    for (const inst of c.cfg.inds) { if (inst.vis === false) continue; let out; try { out = c.getInd(inst); } catch (e) { continue; } for (const pl of indPlots(inst)) { if (!pl.k || pl.t === 'fill' || pl.t === 'cloud' || !out[pl.k]) continue; cols.push(IND[inst.key].s + ' ' + plName(pl)); vals.push(out[pl.k]); } }
+    const q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v, tzs = t => { const d = tzD(t); return d.toISOString().slice(0, 19).replace('T', ' '); };
+    const lines = [['time', 'open', 'high', 'low', 'close', 'volume', ...cols].map(q).join(',')];
+    B.forEach((b, i) => lines.push([tzs(b.t), ...[b.o, b.h, b.l, b.c, b.v].map(v => +(+v).toPrecision(12)), ...vals.map(a => { const v = a[i]; return v === v && v != null ? +(+v).toPrecision(10) : ''; })].join(',')));
+    const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv' })), a = h('a', { href: url, download: `candela-${c.cfg.s}-${c.cfg.iv}.csv` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); toast(`봉 ${B.length}개를 내보냈습니다`, 'ok', 2200);
   },
   snapshot() {
     const c = App.chart, cv = document.createElement('canvas'); cv.width = c.cv.width; cv.height = c.cv.height; const g = cv.getContext('2d'); g.drawImage(c.cv, 0, 0); g.drawImage(c.tc, 0, 0); g.setTransform(c.dpr, 0, 0, c.dpr, 0, 0);
