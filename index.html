@@ -47,7 +47,8 @@ svg{display:block;flex:none}
 .leg .ttl{font-weight:700;font-size:13px;color:var(--tx)}
 .leg .mut{color:var(--mut)}.leg .ir{background:color-mix(in srgb,var(--bg) 70%,transparent);border-radius:4px;padding:0 2px}
 .leg .lb{pointer-events:auto;border:0;background:none;color:var(--mut);cursor:pointer;width:22px;height:20px;padding:0;display:none;align-items:center;justify-content:center;border-radius:4px}
-.leg .row:hover .lb,.m .leg .lb{display:inline-flex}.leg .lb:hover{background:var(--hover);color:var(--tx)}
+.leg .ir>.mut{pointer-events:auto;cursor:pointer}.leg .ir .lb{display:inline-flex;opacity:.8}.leg .ir:hover .lb{opacity:1}.leg .ir .lb.mv{display:none}.leg .ir:hover .lb.mv,.m .leg .ir .lb.mv{display:inline-flex}
+.lcoll{pointer-events:auto;display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 6px;margin-top:2px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--mut);font-size:11px;cursor:pointer}.lcoll:hover{color:var(--tx)}.leg .lb:hover{background:var(--hover);color:var(--tx)}
 .cbtns{position:absolute;right:4px;bottom:3px;display:flex;gap:2px;z-index:3}
 .cbtns button{height:20px;min-width:22px;padding:0 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--mut);cursor:pointer;font-size:11px}
 .cbtns button.on{color:var(--acc);border-color:var(--acc)}
@@ -76,7 +77,14 @@ kbd{font:600 11px/1 ui-monospace,Menlo,monospace;background:var(--panel2);border
 .dlg{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(560px,100%);max-height:88vh;display:flex;flex-direction:column;box-shadow:var(--shadow)}
 .dlg.wide{width:min(980px,100%);height:82vh}
 .dh{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
-.dh .x{margin-left:auto}.db{padding:12px 14px;overflow:auto;flex:1;min-height:0}.df{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line)}
+.dh.grab,.grip.grab{cursor:move;touch-action:none}.dh .x{margin-left:auto}.ovl.float{background:none;pointer-events:none}.ovl.float .dlg{pointer-events:auto;box-shadow:0 14px 44px rgba(0,0,0,.6)}.dlg.fdlg{width:min(420px,100%);max-height:76vh}.m .dlg.fdlg{width:100%;max-height:58vh}
+.grip{display:inline-flex;color:var(--mut);padding:0 2px;height:30px;align-items:center;flex:none}
+.pbar{overflow-x:auto;scrollbar-width:none;touch-action:pan-x}.pbar::-webkit-scrollbar{display:none}.pbar>*{flex:none;white-space:nowrap}
+.cbtn{width:34px;height:28px;border-radius:6px;border:2px solid var(--panel);outline:1px solid var(--line);cursor:pointer;flex:none}
+.menu.cpop{padding:10px;min-width:0;max-height:none}.cg{display:grid;grid-template-columns:repeat(10,22px);gap:4px}.cc{width:22px;height:22px;border-radius:4px;border:0;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(128,128,128,.35);flex:none}.cc.on{outline:2px solid var(--acc);outline-offset:1px}.cc.add{background:var(--panel2);color:var(--tx);display:inline-flex;align-items:center;justify-content:center}.cr0{display:flex;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.m .cg{grid-template-columns:repeat(10,28px)}.m .cpop .cc{width:28px;height:28px}
+.csv{position:relative;width:256px;height:150px;border-radius:6px;cursor:crosshair;touch-action:none}.csv i{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #000;pointer-events:none}.chue{-webkit-appearance:none;appearance:none;width:256px;height:14px;border-radius:7px;margin:12px 0;display:block;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}.chue::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid #333;cursor:pointer}.cr1{display:flex;gap:6px;align-items:center}
+.tedit{position:absolute;z-index:9;border:1px solid var(--acc);border-radius:4px;padding:3px 4px;height:auto;line-height:1.25;resize:none;overflow:hidden;white-space:pre;outline:none;min-width:90px}.db{padding:12px 14px;overflow:auto;flex:1;min-height:0}.df{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line)}
 .fr{display:flex;align-items:center;gap:10px;min-height:38px}.fr>label{width:112px;flex:none;color:var(--mut)}.fr>.v{flex:1;min-width:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 input[type=text],input[type=number],input[type=password],input[type=search],select,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:8px;height:34px;padding:0 10px;min-width:0;-webkit-user-select:text;user-select:text;font-size:14px}
 textarea{height:96px;padding:8px 10px;width:100%;resize:vertical}
@@ -115,6 +123,7 @@ input[type=range]{accent-color:var(--acc)}
 .empty{padding:28px 18px;color:var(--mut);text-align:center;line-height:1.7}
 .toasts{position:fixed;right:12px;top:58px;z-index:90;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:min(360px,calc(100% - 24px))}
 .toast{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;padding:10px 12px;box-shadow:var(--shadow);animation:ti .18s}
+.toast{display:flex;align-items:flex-start;gap:8px;touch-action:pan-y;cursor:grab}.toast .tb{flex:1;min-width:0}.toast .tx{border:0;background:none;color:var(--mut);cursor:pointer;width:26px;height:26px;margin:-4px -6px 0 0;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;flex:none}.toast .tx:hover{background:var(--hover);color:var(--tx)}
 .toast.bad{border-left-color:var(--bad)}.toast.ok{border-left-color:var(--ok)}
 @keyframes ti{from{opacity:0;transform:translateY(-6px)}}
 #bnav{display:none;flex:none;height:54px;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-sizing:content-box}
@@ -309,6 +318,7 @@ function niceStep(range, target) {
 
 /* ===== 아이콘 (24x24, 선 아이콘) ===== */
 const ICO = {
+  grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="2.6" stroke-linecap="round"/>',
   zoomr: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M8 10.5h5M10.5 8v5"/>',
   fibspd: '<path d="M4 20L20 4M4 20l16-6M4 20l6-16M4 20l16-11M4 20l11-16"/>', fibwedge: '<path d="M4 20L20 8M4 20l9-15"/><path d="M10 15.5a7 7 0 0 0 2-6M15 12a12 12 0 0 0 1-8"/>', fibspiral: '<path d="M12 12a2 2 0 1 1 2 2 4 4 0 1 1-4-4 7 7 0 1 1 7 7"/>', pitchfan: '<path d="M4 20L20 4M4 20L20 10M4 20L20 16M20 4v12" />', flagm: '<path d="M6 21V3M6 4l11 4-11 4"/>', signp: '<rect x="5" y="3" width="14" height="8" rx="2"/><path d="M12 11v10"/>', pnote: '<circle cx="5" cy="18" r="2"/><path d="M6.5 16.5L13 10"/><rect x="12" y="5" width="9" height="6" rx="1.5"/>',
   vcandle: '<path d="M6 3v18M18 6v12"/><rect x="3" y="7" width="6" height="9"/><rect x="16" y="9" width="4" height="5"/>',
@@ -360,8 +370,13 @@ const ib = (n, s) => { const e = document.createElement('span'); e.style.display
 
 /* ===== 토스트 / 메뉴 / 다이얼로그 ===== */
 function toast(msg, kind, ms = 3800) {
-  const t = h('div', { class: 'toast ' + (kind || '') }, msg);
-  $('#toasts').append(t); setTimeout(() => t.remove(), ms); return t;
+  const t = h('div', { class: 'toast ' + (kind || '') }, h('div', { class: 'tb' }, msg), h('button', { class: 'tx', 'aria-label': '닫기', onclick: () => t.remove(), html: icon('x', 15) }));
+  $('#toasts').append(t); let tm = setTimeout(() => t.remove(), ms), x0 = null, y0 = 0, dx = 0, side = false;
+  /* 옆으로 밀어서 지우기 (마우스로 끌어도 됩니다) */
+  t.onpointerdown = e => { if (e.target.closest('button')) return; x0 = e.clientX; y0 = e.clientY; dx = 0; side = false; clearTimeout(tm); };
+  t.onpointermove = e => { if (x0 == null) return; dx = e.clientX - x0; if (!side && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(e.clientY - y0)) { side = true; try { t.setPointerCapture(e.pointerId); } catch (x) { } t.style.transition = 'none'; } if (side) { t.style.transform = `translateX(${dx}px)`; t.style.opacity = Math.max(.15, 1 - Math.abs(dx) / 220); } };
+  const up = () => { if (x0 == null) return; x0 = null; if (side && Math.abs(dx) > 56) { t.style.transition = 'transform .16s,opacity .16s'; t.style.transform = `translateX(${dx > 0 ? 420 : -420}px)`; t.style.opacity = 0; setTimeout(() => t.remove(), 160); return; } t.style.transition = 'transform .16s,opacity .16s'; t.style.transform = ''; t.style.opacity = ''; tm = setTimeout(() => t.remove(), ms); };
+  t.onpointerup = up; t.onpointercancel = up; return t;
 }
 let _menu = null;
 function closeMenu() { if (_menu) { _menu.el.remove(); document.removeEventListener('pointerdown', _menu.off, true); _menu = null; } }
@@ -393,27 +408,67 @@ function placeMenu(el, anchor, opt = {}) {
   x = clamp(x, 6, Math.max(6, vw - mw - 6)); y = Math.max(6, y);
   el.style.left = x + 'px'; el.style.top = y + 'px';
   const off = e => { if (!el.contains(e.target)) closeMenu(); };
-  setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
+  setTimeout(() => { if (_menu && _menu.el === el) document.addEventListener('pointerdown', off, true); }, 0); /* 열자마자 닫힌 메뉴의 감시가 남아 다음 메뉴를 닫지 않게 */
   _menu = { el, off }; return el;
 }
-function dialog({ title, body, buttons = [], wide, onClose, cls }) {
-  const ovl = h('div', { class: 'ovl' });
+/* 끌어서 옮기기: 손잡이(hd)를 잡고 el을 움직입니다. 화면 밖으로 완전히 나가지는 않습니다 */
+function dragMove(el, hd, key) {
+  const P = dragMove.at ||= {}; let cur = (key && P[key]) || { x: 0, y: 0 };
+  const put = (x, y) => { el.style.translate = x || y ? `${x}px ${y}px` : ''; };
+  const fit = (x, y) => { put(0, 0); const r = el.getBoundingClientRect(), hh = Math.min(44, r.height); return { x: Math.round(clamp(x, 60 - r.right, innerWidth - 60 - r.left)), y: Math.round(clamp(y, -r.top, innerHeight - hh - r.top)) }; };
+  hd.classList.add('grab');
+  hd.addEventListener('pointerdown', e => {
+    if (e.button > 0 || e.target.closest('button,input,select,textarea,.sw')) return; e.preventDefault(); const x0 = e.clientX - cur.x, y0 = e.clientY - cur.y; try { hd.setPointerCapture(e.pointerId); } catch (x) { }
+    const mv = q => { cur = fit(q.clientX - x0, q.clientY - y0); put(cur.x, cur.y); if (key) P[key] = cur; }, up = () => { hd.removeEventListener('pointermove', mv); hd.removeEventListener('pointerup', up); hd.removeEventListener('pointercancel', up); };
+    hd.addEventListener('pointermove', mv); hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+  });
+  return { restore() { if (cur.x || cur.y) { cur = fit(cur.x, cur.y); put(cur.x, cur.y); } } };
+}
+/* float: 어두운 배경 없이 뜨는 창. 창을 열어 둔 채 차트를 보고 움직일 수 있습니다 (지표·드로잉·알림 설정) */
+function dialog({ title, body, buttons = [], wide, onClose, cls, float }) {
+  if (float) $$('.ovl.float').forEach(o => o._close());
+  const ovl = h('div', { class: 'ovl' + (float ? ' float' : '') });
   const close = () => { if (!ovl.isConnected) return; ovl.remove(); onClose && onClose(); };
   ovl._close = close;
-  const dlg = h('div', { class: 'dlg' + (wide ? ' wide' : '') + (cls ? ' ' + cls : '') });
-  dlg.append(h('div', { class: 'dh' }, title, h('button', { class: 'b x', onclick: close, 'aria-label': '닫기', html: icon('x') })));
+  const dlg = h('div', { class: 'dlg' + (wide ? ' wide' : '') + (cls ? ' ' + cls : '') }), dh = h('div', { class: 'dh', title: '끌어서 옮길 수 있습니다' }, title, h('button', { class: 'b x', onclick: close, 'aria-label': '닫기', html: icon('x') }));
+  dlg.append(dh);
   const db = h('div', { class: 'db' }); db.append(body); dlg.append(db);
   if (buttons.length) dlg.append(h('div', { class: 'df' }, buttons.map(b => h('button', { class: 'b ' + (b.cls || 'bd'), onclick: () => { const r = b.act && b.act(); if (r !== false) close(); } }, b.label))));
   ovl.append(dlg);
-  ovl.addEventListener('pointerdown', e => { if (e.target === ovl) close(); });
-  document.body.append(ovl); return { el: dlg, close, body: db };
+  if (!float) ovl.addEventListener('pointerdown', e => { if (e.target === ovl) close(); });
+  document.body.append(ovl); dragMove(dlg, dh, float ? 'f:' + cls : null).restore(); return { el: dlg, close, body: db };
 }
 function field(label, ...ctrl) { return h('div', { class: 'fr' }, h('label', null, label), h('div', { class: 'v' }, ctrl)); }
 function toggle(on, fn) { const b = h('button', { class: 'sw2' + (on ? ' on' : ''), role: 'switch', 'aria-checked': !!on }); b.onclick = () => { on = !on; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); fn(on); }; return b; }
 function seg(opts, cur, fn) { const w = h('div', { class: 'seg' }); opts.forEach(([v, l]) => { const b = h('button', { class: v === cur ? 'on' : '', onclick: () => { $$('button', w).forEach(x => x.classList.remove('on')); b.classList.add('on'); fn(v); } }, l); w.append(b); }); return w; }
 function selBox(opts, cur, fn) { const x = h('select', { onchange: () => fn(x.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(cur) }, l))); return x; }
 function num(v, fn, o = {}) { const i = h('input', { type: 'number', value: v, step: o.step || 'any', min: o.min, max: o.max }); i.onchange = () => { let x = parseFloat(i.value); if (!isFinite(x)) x = v; if (o.min != null) x = Math.max(o.min, x); if (o.max != null) x = Math.min(o.max, x); i.value = x; fn(x); }; return i; }
-function color(v, fn) { const i = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(v) ? v : '#ffffff' }); i.oninput = () => fn(i.value); return i; }
+/* 색 고르기: 자주 쓰는 색을 격자로 보여 주고, 다른 색은 '직접 고르기'에서 (모든 기기에서 같은 모양) */
+const COLGRID = [
+  ['#ffffff', '#d1d4dc', '#b2b5be', '#9598a1', '#787b86', '#5d606b', '#434651', '#2a2e39', '#131722', '#000000'],
+  ['#f23645', '#ff9800', '#ffeb3b', '#4caf50', '#089981', '#00bcd4', '#2962ff', '#673ab7', '#9c27b0', '#e91e63'],
+  ['#fccbcd', '#ffe0b2', '#fff9c4', '#c8e6c9', '#ace5dc', '#b2ebf2', '#bbd9fb', '#d1c4e9', '#e1bee7', '#f8bbd0'],
+  ['#faa1a4', '#ffcc80', '#fff59d', '#a5d6a7', '#70ccbd', '#80deea', '#90bff9', '#b39ddb', '#ce93d8', '#f48fb1'],
+  ['#f77c80', '#ffb74d', '#fff176', '#81c784', '#42bda8', '#4dd0e1', '#5b9cf6', '#9575cd', '#ba68c8', '#f06292'],
+  ['#f04452', '#ffa726', '#fdd835', '#66bb6a', '#22ab94', '#26c6da', '#3182f6', '#7e57c2', '#ab47bc', '#ec407a'],
+  ['#b22833', '#f57c00', '#fbc02d', '#388e3c', '#056656', '#0097a7', '#1848cc', '#512da8', '#7b1fa2', '#c2185b'],
+  ['#801922', '#e65100', '#f57f17', '#1b5e20', '#00332a', '#006064', '#0c3299', '#311b92', '#4a148c', '#880e4f']];
+const hex6 = v => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v || '').trim()); return m ? '#' + (m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]).toLowerCase() : null; };
+const hsv2hex = (H, s, v) => { const f = n => { const k = (n + H / 60) % 6; return Math.round((v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255).toString(16).padStart(2, '0'); }; return '#' + f(5) + f(3) + f(1); };
+const hex2hsv = x => { const n = parseInt(x.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); return [d ? 60 * (mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) : 0, mx ? d / mx : 0, mx]; };
+function colorGrid(el, cur, pick, live) {
+  cur = hex6(cur); const cell = c0 => h('button', { class: 'cc' + (c0 === cur ? ' on' : ''), style: { background: c0 }, title: c0, 'aria-label': '색 ' + c0, onclick: () => pick(c0) });
+  const draw = () => { el.innerHTML = ''; el.append(h('div', { class: 'cg' }, COLGRID.flat().map(cell))); const R = S.recCol || []; el.append(h('div', { class: 'cr0' }, ...R.slice(0, 9).map(cell), h('button', { class: 'cc add', title: '다른 색 직접 고르기', onclick: more, html: icon('plus', 15) }))); };
+  const more = () => { /* 스펙트럼 + 색상 슬라이더 + 코드 */
+    let [H, s, v] = hex2hsv(cur || '#2962ff'); el.innerHTML = ''; const box = h('div', { class: 'csv' }, h('i')), hue = h('input', { type: 'range', min: 0, max: 359, value: Math.round(H), class: 'chue', 'aria-label': '색상' }), tx = h('input', { type: 'text', maxlength: 7, 'aria-label': '색 코드', style: { width: '92px' } }), chip = h('span', { class: 'cc' });
+    const show = (t = true) => { const x = hsv2hex(H, s, v); box.style.background = `linear-gradient(0deg,#000,transparent),linear-gradient(90deg,#fff,hsl(${H} 100% 50%))`; const d = box.firstChild; d.style.left = s * 100 + '%'; d.style.top = (1 - v) * 100 + '%'; chip.style.background = x; if (t) tx.value = x; cur = x; return x; };
+    const at = e => { const r = box.getBoundingClientRect(); s = clamp((e.clientX - r.left) / r.width, 0, 1); v = 1 - clamp((e.clientY - r.top) / r.height, 0, 1); show(); };
+    box.onpointerdown = e => { e.preventDefault(); box.setPointerCapture(e.pointerId); at(e); box.onpointermove = at; }; box.onpointerup = box.onpointercancel = () => { box.onpointermove = null; live && live(cur); };
+    hue.oninput = () => { H = +hue.value; show(); }; hue.onchange = () => live && live(cur); tx.oninput = () => { const x = hex6(tx.value); if (x) { [H, s, v] = hex2hsv(x); hue.value = Math.round(H); show(false); } };
+    el.append(box, hue, h('div', { class: 'cr1' }, chip, tx, h('button', { class: 'b bd', onclick: draw }, '격자'), h('button', { class: 'b pri', onclick: () => { S.recCol = [cur, ...(S.recCol || []).filter(x => x !== cur)].slice(0, 9); save(); pick(cur); } }, '확인'))); show(); };
+  draw();
+}
+function color(v, fn) { const b = h('button', { class: 'cbtn', type: 'button', style: { background: v }, title: '색 고르기', onclick: () => popPanel(b, el => colorGrid(el, v, x => { closeMenu(); v = x; b.style.background = x; fn(x); }, x => { v = x; b.style.background = x; fn(x); }), { cls: 'cpop' }) }); return b; }
 function copyText(t) { try { navigator.clipboard.writeText(t).then(() => toast('복사했습니다', 'ok', 1800), () => toast('복사하지 못했습니다. 직접 선택해 복사해 주세요', 'bad')); } catch (e) { toast('복사하지 못했습니다. 직접 선택해 복사해 주세요', 'bad'); } }
 
 /* ===== 데이터 계층: 제공자, 데이터셋, 시세 ===== */
@@ -1107,7 +1162,7 @@ const DEF = {
   charts: [{ p: 'bnS', s: 'BTCUSDT', iv: '1h', type: 'candle', inds: [], log: false, pct: false, pw: {} }],
   act: 0, sideOpen: true, sideTab: 'wl',
   wl: { cur: 0, lists: [{ n: '기본', it: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT', 'DOGEUSDT', 'ADAUSDT', 'AVAXUSDT', 'LINKUSDT'].map(s => ({ p: 'bnS', s })) }, { n: '선물', it: ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'].map(s => ({ p: 'bnF', s })) }] },
-  alerts: [], alog: [], ntf: { sound: true, vib: true, os: false, tgTok: '', tgChat: '', hook: '' },
+  alerts: [], alog: [], ntf: { sound: true, vib: true, os: true, tgTok: '', tgChat: '', hook: '' },
   favIv: ['1m', '5m', '15m', '1h', '4h', '1d', '1w'], layouts: [], demoOnly: false,
   integ: { url: '', token: '', byBase: '', byWs: '', byProxy: false, sync: false, notify: false, tr: { on: true, closed: true, days: 14, cat: 'auto', demo: false } }
 };
@@ -1153,14 +1208,15 @@ class Chart {
     this.legs = h('div'); this.badge = h('div', { class: 'badge' });
     this.bPct = h('button', { title: '퍼센트 스케일', onclick: () => { this.cfg.pct = !this.cfg.pct; this.cfg.idx = false; if (this.cfg.pct) this.cfg.log = false; this.resetScale(); save(); this.syncBtns(); } }, '%');
     this.bLog = h('button', { title: '로그 스케일', onclick: () => { this.cfg.log = !this.cfg.log; if (this.cfg.log) { this.cfg.pct = false; this.cfg.idx = false; } this.resetScale(); save(); this.syncBtns(); } }, 'log');
-    this.bAuto = h('button', { title: '자동 스케일', onclick: () => { this.resetScale(); this.syncBtns(); } }, '자동');
+    this.bAuto = h('button', { title: '자동 스케일 (가격과 지표 모두)', onclick: () => { this.pm = {}; this.resetScale(); } }, '자동');
     this.cb = h('div', { class: 'cbtns' }, this.bPct, this.bLog, this.bAuto);
     this.jump = h('button', { class: 'jump', title: '최신 봉으로', onclick: () => { this.ro = rMargin(); this.invalidate(); this.viewChanged(); }, html: icon('jump', 16) });
     /* 트레이딩뷰처럼 차트 아래쪽에 마우스를 올리면 나타나는 이동 단추 */
     this.nav = h('div', { class: 'navb' }, ...[['minus', '축소', () => this.zoomBtn(0.8)], ['plus', '확대', () => this.zoomBtn(1.25)], ['chevl', '왼쪽으로', () => this.panBars(-Math.max(5, this.plotW / this.bs / 6))], ['chevr', '오른쪽으로', () => this.panBars(Math.max(5, this.plotW / this.bs / 6))], ['refresh', '차트 보기 초기화 (Alt+R)', () => this.resetAll()]].map(([ic, t, f]) => h('button', { title: t, onclick: f, html: icon(ic, 16) })));
+    this.legs.addEventListener('wheel', e => this.onWheel(e), { passive: false });
     root.append(this.cv, this.tc, this.legs, this.badge, this.jump, this.cb, this.nav);
     this.bs = isMob() ? 6.5 : 8; this.ro = rMargin(); this.AW = 62; this.TH = 24; this.W = 0; this.H = 0; this.dpr = 1;
-    this.mr = null; this.hv = null; this.dirty = 0; this.raf = 0; this.panes = []; this.res = new Map(); this.rp = null; this.extX = null;
+    this.mr = null; this.pm = {}; /* pm: 손으로 맞춘 지표 패널의 범위 { 지표 id: { a, b } } */ this.hv = null; this.dirty = 0; this.raf = 0; this.panes = []; this.res = new Map(); this.rp = null; this.extX = null;
     this.ds = null; this.offDS = null; this.legEls = {};
     this.dl = new DrawLayer(this);
     this.ro_ = new ResizeObserver(() => this.resize()); this.ro_.observe(root);
@@ -1175,7 +1231,7 @@ class Chart {
   get plotW() { return Math.max(10, this.W - this.AW); }
   get key() { return keyOf(this.cfg.p, this.cfg.s); }
   get main() { return this.panes[0]; }
-  syncBtns() { this.bPct.classList.toggle('on', !!this.cfg.pct); this.bLog.classList.toggle('on', !!this.cfg.log); this.bAuto.classList.toggle('on', !this.mr); }
+  syncBtns() { this.bPct.classList.toggle('on', !!this.cfg.pct); this.bLog.classList.toggle('on', !!this.cfg.log); this.bAuto.classList.toggle('on', !this.mr && !Object.keys(this.pm).length); }
   attach() {
     this.offDS && this.offDS(); DSM.rel(this.bds || this.ds); this.ds && this.ds.brick && this.ds.destroy(); this.res.clear(); this.clearMtf && this.clearMtf();
     const c = this.cfg; this.bds = DSM.get(c.p, c.s, c.iv); this.ds = isBrick(c.type) ? new BrickDS(this.bds, c.type, (S.brk || {})[c.type]) : this.bds; this.stopRp();
@@ -1208,7 +1264,10 @@ class Chart {
     this.setBadge(); if (t !== 'tick') Bus.emit('chartdata', this);
     this.invalidate(2);
   }
-  resetView() { this.bs = isMob() ? 6.5 : 8; this.ro = rMargin(); this.resetScale(true); }
+  resetView() { this.bs = isMob() ? 6.5 : 8; this.ro = rMargin(); this.pm = {}; this.resetScale(true); }
+  resetPane(P) { if (P.main) return this.resetScale(); delete this.pm[P.inst.id]; this.invalidate(2); this.syncBtns(); }
+  /* 보이는 값의 범위를 손으로 정합니다 (가격 패널과 지표 패널이 같은 방식) */
+  setRange(P, a, b) { if (!(b > a)) return; if (P.main) { this.mr = { a, b }; if (this.cfg.lrr) { this.cfg.lrr = (b - a) / Math.max(Math.abs((a + b) / 2), 1e-12) / this.main.h * this.bs; save(); } } else this.pm[P.inst.id] = { a, b }; this.invalidate(2); this.syncBtns(); }
   resetScale(keepLock) { this.mr = null; if (this.cfg.lrr && !keepLock) { this.cfg.lrr = 0; save(); } this.invalidate(2); this.syncBtns(); } /* 비율 고정은 자동 스케일을 직접 켤 때만 풀립니다 */
   resize() {
     const r = this.root.getBoundingClientRect(); this.W = Math.floor(r.width); this.H = Math.floor(r.height); if (!this.W || !this.H) return;
@@ -1238,8 +1297,20 @@ class Chart {
   pctTxt(v) { return this.cfg.idx ? (v + 100).toFixed(2) : fmtPct(v); }
   tf(p) { return this.cfg.pct ? (p / this.pbase - 1) * 100 : this.cfg.log ? Math.log(p) : p; }
   itf(v) { return this.cfg.pct ? this.pbase * (1 + v / 100) : this.cfg.log ? Math.exp(v) : v; }
-  py(p, pane = this.main) { const m = pane === this.main, v = m ? this.tf(p) : p; return pane.top + (m && this.cfg.inv ? v - pane.vmin : pane.vmax - v) / (pane.vmax - pane.vmin) * pane.h; }
-  yp(y, pane = this.main) { const m = pane === this.main, f = (y - pane.top) / pane.h * (pane.vmax - pane.vmin), v = m && this.cfg.inv ? pane.vmin + f : pane.vmax - f; return m ? this.itf(v) : v; }
+  py(p, pane = this.main) { const m = pane === this.main, v = m ? this.tf(p) : p; return pane.top + (this.cfg.inv ? v - pane.vmin : pane.vmax - v) / (pane.vmax - pane.vmin) * pane.h; }
+  yp(y, pane = this.main) { const m = pane === this.main, f = (y - pane.top) / pane.h * (pane.vmax - pane.vmin), v = this.cfg.inv ? pane.vmin + f : pane.vmax - f; return m ? this.itf(v) : v; }
+  /* 드로잉이 놓인 패널. 지표 위에 그린 것은 그 지표(없으면 같은 종류의 지표)를 따라갑니다. 지표가 없으면 null */
+  paneFor(d) {
+    if (!d.pane) return this.main; const has = i => i && (i.id === d.pane.id), own = p => !p.main && (has(p.inst) || (p.guests || []).some(has));
+    return this.panes.find(own) || this.panes.find(p => !p.main && p.inst.key === d.pane.k) || null;
+  }
+  /* 지표 패널을 가격 차트처럼 다루는 화면: 좌표는 패널 위쪽이 0, 값은 지표 값 그대로 */
+  view(P) {
+    if (P === this.main) return this; if (P._v) return P._v; const real = this, v = Object.create(this), put = (k, get) => Object.defineProperty(v, k, { get, configurable: true });
+    const main = { main: true, top: 0, h: P.h, get vmin() { return P.vmin; }, get vmax() { return P.vmax; } }, cfg = Object.assign(Object.create(this.cfg), { pct: false, log: false, idx: false });
+    put('main', () => main); put('cfg', () => cfg); put('dec', () => { const sp = P.vmax - P.vmin; return sp > 1e4 ? 0 : clamp(Math.ceil(3 - Math.log10(sp || 1)), 2, 8); });
+    v.real = real; v.invalidate = l => real.invalidate(l); return P._v = v;
+  }
   paneAt(y) { for (const p of this.panes) if (y >= p.top && y < p.top + p.h) return p; return this.panes[this.panes.length - 1]; }
 
   /* ---- 패널 구성 ---- */
@@ -1332,9 +1403,9 @@ class Chart {
         for (const pl of d.plots) { if (!pl.k || hp[pl.k]) continue; const arr = out[pl.k]; if (!arr) continue; for (let i = a; i <= b; i++) { const v = arr[i]; if (v === v) { if (v < l) l = v; if (v > hh) hh = v; } } if (pl.t === 'hist') { if (0 < l) l = 0; if (0 > hh) hh = 0; } }
         if (d.range) { l = Math.min(l, d.range[0]); hh = Math.max(hh, d.range[1]); if (d.range[0] === 0 && d.range[1] === 100) { l = 0; hh = 100; } }
         if (!isFinite(l)) { l = 0; hh = 1; } if (!(hh > l)) { hh = l + 1; } const r = hh - l; return { vmin: l - r * 0.08, vmax: hh + r * 0.08, r01: !!(d.range && d.range[0] === 0 && d.range[1] === 100) }; };
-      const hr = rangeOf(P.inst) || { vmin: 0, vmax: 1 }; P.vmin = hr.vmin; P.vmax = hr.vmax; P.gs = {};
+      const hr = rangeOf(P.inst) || { vmin: 0, vmax: 1 }; P.vmin = hr.vmin; P.vmax = hr.vmax; P.gs = {}; const q = this.pm[P.inst.id], hk = hr.vmax - hr.vmin; if (q) { P.vmin = q.a; P.vmax = q.b; }
       /* 합쳐진 지표: 둘 다 0~100이면 같은 눈금, 아니면 자기 범위로 패널 높이에 맞춤 (트레이딩뷰 '눈금 없음') */
-      for (const gi of P.guests || []) { if (!indOn(this, gi)) continue; const gr = rangeOf(gi); if (gr && !(gr.r01 && hr.r01)) P.gs[gi.id] = { vmin: gr.vmin, vmax: gr.vmax }; }
+      for (const gi of P.guests || []) { if (!indOn(this, gi)) continue; const gr = rangeOf(gi); if (gr && !(gr.r01 && hr.r01)) { const k = q ? (gr.vmax - gr.vmin) / hk : 0; P.gs[gi.id] = q ? { vmin: gr.vmin + (q.a - hr.vmin) * k, vmax: gr.vmin + (q.b - hr.vmin) * k } : { vmin: gr.vmin, vmax: gr.vmax }; } }
     }
   }
   /* ---- 눈금 ---- */
@@ -1346,7 +1417,7 @@ class Chart {
       return out;
     }
     const st = niceStep(span, n);
-    for (let v = Math.ceil(P.vmin / st) * st; v <= P.vmax; v += st) { const vv = Math.abs(v) < st * 1e-9 ? 0 : v; out.push({ v: vv, y: P.top + (P.main && this.cfg.inv ? vv - P.vmin : P.vmax - vv) / span * P.h }); }
+    for (let v = Math.ceil(P.vmin / st) * st; v <= P.vmax; v += st) { const vv = Math.abs(v) < st * 1e-9 ? 0 : v; out.push({ v: vv, y: P.top + (this.cfg.inv ? vv - P.vmin : P.vmax - vv) / span * P.h }); }
     out.step = st; return out;
   }
   fmtAxis(P, v, st) {
@@ -1374,7 +1445,7 @@ class Chart {
 
 /* ===== 차트 렌더링 ===== */
 Object.assign(Chart.prototype, {
-  Yf(P) { const k = P.h / (P.vmax - P.vmin), top = P.top, vmax = P.vmax, vmin = P.vmin; if (P.main) { const pct = this.cfg.pct, lg = this.cfg.log, b = this.pbase, f = p => pct ? (p / b - 1) * 100 : lg ? Math.log(p) : p; return this.cfg.inv ? p => top + (f(p) - vmin) * k : p => top + (vmax - f(p)) * k; } return v => top + (vmax - v) * k; },
+  Yf(P) { const k = P.h / (P.vmax - P.vmin), top = P.top, vmax = P.vmax, vmin = P.vmin; if (P.main) { const pct = this.cfg.pct, lg = this.cfg.log, b = this.pbase, f = p => pct ? (p / b - 1) * 100 : lg ? Math.log(p) : p; return this.cfg.inv ? p => top + (f(p) - vmin) * k : p => top + (vmax - f(p)) * k; } return this.cfg.inv ? v => top + (v - vmin) * k : v => top + (vmax - v) * k; },
   draw() {
     const g = this.g, W = this.W, H = this.H, dpr = this.dpr;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = TH.bg; g.fillRect(0, 0, W, H); g.font = FONT; g.textBaseline = 'middle';
@@ -1544,7 +1615,7 @@ Object.assign(Chart.prototype, {
       g.fillStyle = TH.txs; g.font = FONT; g.textAlign = this.xi(hx) > this.plotW - 70 ? 'right' : 'left'; g.fillText(fmtP(hi, this.dec), this.xi(hx), Math.max(P.top + 8, Y(hi) - 8));
       g.textAlign = this.xi(lx) > this.plotW - 70 ? 'right' : 'left'; g.fillText(fmtP(lo, this.dec), this.xi(lx), Math.min(P.top + P.h - 8, Y(lo) + 10)); g.textAlign = 'left';
     }
-    this.dl.draw(g); if (window.Alerts) Alerts.drawLines(this, g, P); if (window.TR) TR.draw(this, g, P);
+    this.dl.draw(g, P); if (window.Alerts) Alerts.drawLines(this, g, P); if (window.TR) TR.draw(this, g, P);
   },
   drawSub(g, P, a, b) {
     const inst = P.inst, d = IND[inst.key], Y = this.Yf(P), pw = this.plotW;
@@ -1554,6 +1625,7 @@ Object.assign(Chart.prototype, {
     }
     if (indOn(this, inst)) this.drawPlots(g, P, inst, a, b, false);
     for (const gi of P.guests || []) if (indOn(this, gi)) this.drawPlots(g, P.gs && P.gs[gi.id] ? { ...P, ...P.gs[gi.id] } : P, gi, a, b, false);
+    this.dl.draw(g, P);
   },
   drawPlots(g, P, inst, a, b, back) {
     const d = IND[inst.key], out = this.getInd(inst), Y = this.Yf(P), plots = indPlots(inst), N = this.N, bs = this.bs, prm = inst.params;
@@ -1691,13 +1763,15 @@ Object.assign(Chart.prototype, {
       const row = h('div', { class: 'row ir' }, nm, vals,
         h('button', { class: 'lb', title: '표시/숨김', onclick: () => { inst.vis = inst.vis === false; save(); this.invalidate(2); this.buildLegends(); }, html: icon(inst.vis === false ? 'eyeoff' : 'eye', 14) }),
         h('button', { class: 'lb', title: '설정', onclick: () => UI.indSettings(this, inst), html: icon('gear', 14) }),
-        !ov && !pgOf(this.cfg.inds, inst) && this.cfg.inds.filter(x => !isOv(x)).length > 1 ? h('button', { class: 'lb', title: '패널 위로', onclick: () => this.moveSub(inst, -1), html: icon('chev', 14), style: { transform: 'rotate(180deg)' } }) : null,
-        !ov && !pgOf(this.cfg.inds, inst) && this.cfg.inds.filter(x => !isOv(x)).length > 1 ? h('button', { class: 'lb', title: '패널 아래로', onclick: () => this.moveSub(inst, 1), html: icon('chev', 14) }) : null,
+        !ov && !pgOf(this.cfg.inds, inst) && this.cfg.inds.filter(x => !isOv(x)).length > 1 ? h('button', { class: 'lb mv', title: '패널 위로', onclick: () => this.moveSub(inst, -1), html: icon('chev', 14), style: { transform: 'rotate(180deg)' } }) : null,
+        !ov && !pgOf(this.cfg.inds, inst) && this.cfg.inds.filter(x => !isOv(x)).length > 1 ? h('button', { class: 'lb mv', title: '패널 아래로', onclick: () => this.moveSub(inst, 1), html: icon('chev', 14) }) : null,
         !ov && !pgOf(this.cfg.inds, inst) ? h('button', { class: 'lb' + (this.maxP === inst.id ? ' on' : ''), title: this.maxP === inst.id ? '패널 원래대로' : '패널 최대화', onclick: () => this.toggleMax(inst.id), html: icon('full', 14) }) : null,
         h('button', { class: 'lb', title: '삭제', onclick: () => this.removeInd(inst.id), html: icon('x', 14) }));
-      if (!indOn(this, inst)) row.style.opacity = .5;
+      nm.title = '누르면 설정이 열립니다'; nm.onclick = () => UI.indSettings(this, inst);
+      if (!indOn(this, inst)) row.style.opacity = .5; if (ov && S.legColl) row.style.display = 'none';
       host.append(row); this.lv.ind[inst.id] = vals;
     }
+    { const n = this.cfg.inds.filter(i => isOv(i)).length; if (n) m.append(h('button', { class: 'lcoll', title: S.legColl ? '지표 펼치기' : '지표 접기', onclick: () => { S.legColl = !S.legColl; save(); App.charts.forEach(c => c.buildLegends()); } }, h('span', { html: icon('chev', 13), style: { transform: S.legColl ? '' : 'rotate(180deg)', display: 'inline-flex' } }), S.legColl ? `지표 ${n}개` : '')); }
     this.layout(); this.invalidate(1);
   },
   updLegends() {
@@ -1738,8 +1812,8 @@ Object.assign(Chart.prototype, {
     el.addEventListener('pointerup', e => this.pUp(e)); el.addEventListener('pointercancel', e => this.pUp(e));
     el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.drag) { this.hv = null; this.lastEmit = null; Bus.emit('xh', { from: this.id, t: null }); this.invalidate(1); } });
     el.addEventListener('wheel', e => this.onWheel(e), { passive: false });
-    el.addEventListener('contextmenu', e => { e.preventDefault(); if (!(this.drag && this.drag.touch)) this.ctxMenu(e.clientX, e.clientY, this.pos(e)); });
-    el.addEventListener('dblclick', e => { const p = this.pos(e), z = this.zone(p.x, p.y); if (z.k === 'paxis') this.resetScale(); else if (z.k === 'taxis') { this.resetView(); this.viewChanged(); } else if (z.k === 'plot') { const a = window.Alerts && Alerts.hit(this, p.x, p.y); if (a) return UI.alertDlg(a); if (App.tool || this.dl.topHit(p.x, p.y, 7)) return; const P = this.paneAt(p.y); if (this.cfg.inds.some(i => !isOv(i))) this.toggleMax(P.main ? 'main' : P.inst.id); } });
+    el.addEventListener('contextmenu', e => { e.preventDefault(); if (this.dl.endDraw()) return; if (!(this.drag && this.drag.touch)) this.ctxMenu(e.clientX, e.clientY, this.pos(e)); });
+    el.addEventListener('dblclick', e => { const p = this.pos(e), z = this.zone(p.x, p.y); if (z.k === 'paxis') this.resetPane(z.P); else if (z.k === 'taxis') { this.resetView(); this.viewChanged(); } else if (z.k === 'plot') { const a = window.Alerts && Alerts.hit(this, p.x, p.y); if (a) return UI.alertDlg(a); if (App.tool || this.dl.topHit(p.x, p.y, 7)) return; const P = this.paneAt(p.y); if (this.cfg.inds.some(i => !isOv(i))) this.toggleMax(P.main ? 'main' : P.inst.id); } });
     el.style.touchAction = 'none';
   },
   pos(e) { const r = this.tc.getBoundingClientRect(), x = e.clientX - r.left; return { x: S.axSide === 'left' ? (x < this.AW ? this.plotW + x : x - this.AW) : x, y: e.clientY - r.top }; },
@@ -1794,8 +1868,8 @@ Object.assign(Chart.prototype, {
   panBars(n) { this.ro += n; this.clampView(); this.invalidate(2); this.viewChanged(); },
   adoptView(c) { if (!c.ds || !this.ds || !this.N) return; this.bs = c.bs; const te = c.i2t(c.ix(c.plotW)); this.ro = this.t2i(te) - this.N + .5; this.clampView(); this.invalidate(2); },
   priceScale(P, f, anchorY) {
-    if (!P.main) return; const a = P.vmin, b = P.vmax, c = anchorY == null ? (a + b) / 2 : this.cfg.inv ? P.vmin + (anchorY - P.top) / P.h * (b - a) : P.vmax - (anchorY - P.top) / P.h * (b - a), r = (b - a) * f;
-    const ra = c - (c - a) * f, rb = c + (b - c) * f; this.mr = { a: ra, b: rb }; if (this.cfg.lrr) { this.cfg.lrr = (rb - ra) / Math.max(Math.abs((ra + rb) / 2), 1e-12) / this.main.h * this.bs; save(); } this.invalidate(2); this.syncBtns();
+    const a = P.vmin, b = P.vmax, c = anchorY == null ? (a + b) / 2 : this.cfg.inv ? a + (anchorY - P.top) / P.h * (b - a) : b - (anchorY - P.top) / P.h * (b - a);
+    this.setRange(P, c - (c - a) * f, c + (b - c) * f);
   },
   onWheel(e) {
     e.preventDefault(); const p = this.pos(e), z = this.zone(p.x, p.y), dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
@@ -1812,7 +1886,7 @@ Object.assign(Chart.prototype, {
     if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; this.cancelLP(); if (this.drag && this.drag.owner === 'dl') this.dl.cancel(); this.drag = null; this.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, bs0: this.bs, cx: (a.x + b.x) / 2, i0: this.ix((a.x + b.x) / 2) }; return; }
     if (e.button === 2) return;
     const z = this.zone(p.x, p.y), touch = e.pointerType !== 'mouse';
-    const d = this.drag = { z, x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, ro0: this.ro, bs0: this.bs, touch, mr0: this.main ? { a: this.main.vmin, b: this.main.vmax } : null, owner: null, id: e.pointerId };
+    const d = this.drag = { z, x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, ro0: this.ro, bs0: this.bs, touch, mr0: z.P ? { a: z.P.vmin, b: z.P.vmax } : null, owner: null, id: e.pointerId };
     if (z.k === 'sep') { d.hs = this.panes.map(q => q.h); return; }
     if (z.k !== 'plot') return;
     if (this.rpSel) { d.owner = 'rps'; this.hv = { x: p.x, y: p.y }; this.invalidate(1); return; }
@@ -1820,6 +1894,7 @@ Object.assign(Chart.prototype, {
     /* 트레이딩뷰처럼 Shift+클릭으로 바로 측정 */
     { const L = this.dl.list, k = L.findIndex(x => x.tmp); if (k >= 0 && !(App.tool === 'measure' && App.tmpMeasure)) { L.splice(k, 1); this.dl.select(null); this.invalidate(2); } }
     if (e.shiftKey && !App.tool && !touch && DT.measure) { const cd = this.dl.cur(), onH = cd && !cd.lock && this.dl.handles(cd).some(hd => Math.hypot(p.x - hd.x, p.y - hd.y) <= 10); if (!onH && !this.dl.topHit(p.x, p.y, 7)) { App.setTool('measure'); App.tmpMeasure = true; } } /* 드로잉 위에서는 Shift가 수평·수직 고정 */
+    if ((e.ctrlKey || e.metaKey) && !App.tool && !touch) { if (this.dl.typing) this.dl.typing.done(); d.owner = 'mq'; d.q = this.dl.topHit(p.x, p.y, 7); return; } /* Ctrl+끌기: 네모 안의 드로잉 고르기, Ctrl+클릭: 하나씩 더하고 빼기 */
     if (window.Alerts && z.P && z.P.main) { const a = Alerts.hit(this, p.x, p.y); if (a && !App.tool) { d.owner = 'al'; d.al = a; return; } }
     if (this.dl.down(this.mkp(p.x, p.y, e))) { d.owner = 'dl'; return; }
     if (touch) { this.lp = setTimeout(() => { if (this.drag === d && !d.moved && !d.owner) { d.owner = 'xh'; this.hv = { x: d.x, y: d.y }; try { navigator.vibrate && navigator.vibrate(12); } catch (x) { } this.invalidate(1); } }, 360); }
@@ -1838,15 +1913,16 @@ Object.assign(Chart.prototype, {
     d.x = p.x; d.y = p.y; const dx = p.x - d.x0, dy = p.y - d.y0;
     if (!d.moved && Math.hypot(dx, dy) > (d.touch ? 9 : 4)) { d.moved = true; if (d.owner !== 'xh') this.cancelLP(); }
     if (d.owner === 'dl') { this.dl.move(this.mkp(p.x, p.y, e), e); this.hv = { x: p.x, y: p.y }; return; }
+    if (d.owner === 'mq') { if (d.moved) { const x = clamp(p.x, 0, this.plotW), y = clamp(p.y, 0, this.plotH); this.hv = null; this.dl.box = { x: Math.min(d.x0, x), y: Math.min(d.y0, y), w: Math.abs(x - d.x0), h: Math.abs(y - d.y0) }; this.invalidate(1); } return; }
     if (d.owner === 'xh' || d.owner === 'rps') { this.hv = { x: p.x, y: p.y }; this.invalidate(1); this.placePlus(); return; }
     if (d.owner === 'al') { if (d.moved) { d.al._pv = this.yp(p.y); this.hv = null; this.invalidate(2); } return; }
     if (!d.moved) return;
     if (d.z.k === 'plot') {
       this.ro = d.ro0 - dx / d.bs0; this.clampView();
-      if (this.mr && d.mr0) { const M = this.main, k = (d.mr0.b - d.mr0.a) / M.h * (this.cfg.inv ? -1 : 1); this.mr = { a: d.mr0.a + dy * k, b: d.mr0.b + dy * k }; this.syncBtns(); }
+      { const P = d.z.P; if (d.mr0 && (P.main ? this.mr : this.pm[P.inst.id])) { const k = (d.mr0.b - d.mr0.a) / P.h * (this.cfg.inv ? -1 : 1), r = { a: d.mr0.a + dy * k, b: d.mr0.b + dy * k }; if (P.main) this.mr = r; else this.pm[P.inst.id] = r; this.syncBtns(); } }
       if (!d.touch) this.hv = { x: p.x, y: p.y }; this.invalidate(2); this.viewChanged();
     } else if (d.z.k === 'paxis') {
-      if (d.z.P.main && d.mr0) { const f = Math.exp(dy * 0.006), c = (d.mr0.a + d.mr0.b) / 2, h2 = (d.mr0.b - d.mr0.a) / 2 * f; this.mr = { a: c - h2, b: c + h2 }; if (this.cfg.lrr) { this.cfg.lrr = h2 * 2 / Math.max(Math.abs(c), 1e-12) / this.main.h * this.bs; save(); } this.invalidate(2); this.syncBtns(); }
+      if (d.mr0) { const f = Math.exp(dy * 0.006), c = (d.mr0.a + d.mr0.b) / 2, h2 = (d.mr0.b - d.mr0.a) / 2 * f; this.setRange(d.z.P, c - h2, c + h2); }
     } else if (d.z.k === 'taxis') { this.bs = clamp(d.bs0 * Math.exp(dx * 0.005), 0.2, 80); this.clampView(); this.invalidate(2); this.viewChanged(); }
     else if (d.z.k === 'sep') {
       const hs = d.hs.slice(), k = d.z.n; let dd = dy; dd = Math.max(dd, 70 - hs[k - 1] * 0 - (hs[k - 1] - (k === 1 ? 120 : 70))); dd = clamp(dy, -(hs[k - 1] - (k === 1 ? 120 : 70)), hs[k] - 70);
@@ -1858,6 +1934,7 @@ Object.assign(Chart.prototype, {
     if (this.pinch) { if (this.ptrs.size < 2) this.pinch = null; return; }
     const d = this.drag; if (!d || d.id !== e.pointerId) return; this.cancelLP(); this.drag = null; const p = this.pos(e);
     if (d.owner === 'dl') { this.dl.up(this.mkp(p.x, p.y, e), e); if (d.touch) { this.hv = null; } this.invalidate(2); return; }
+    if (d.owner === 'mq') { const L = this.dl, r = L.box, now = L.picked().map(x => x.id); L.box = null; if (r) L.selectMany([...(e.shiftKey ? now : []), ...L.inRect(r).map(x => x.id)]); else if (d.q) L.selectMany(now.includes(d.q.id) ? now.filter(x => x !== d.q.id) : [...now, d.q.id]); this.invalidate(2); return; }
     if (d.owner === 'rps') { const i = clamp(Math.round(this.ix(p.x)), 1, this.ds.bars.length - 1); this.startReplay(i); return; }
     if (d.owner === 'al') { if (d.moved && d.al._pv != null) Alerts.setPrice(d.al, d.al._pv); else UI.alertDlg(d.al); d.al._pv = null; this.invalidate(2); return; }
     if (d.owner === 'xh') { this.placePlus(); return; }
@@ -1873,8 +1950,11 @@ Object.assign(Chart.prototype, {
     const pr = this.yp(p.y, this.main), pane = this.paneAt(p.y), i = clamp(Math.round(this.ix(p.x)), 1, this.ds.bars.length - 1), ps = fmtP(pr, this.dec);
     const cf = this.cfg, scale = (k, v) => { cf.pct = (k === 'pct' || k === 'idx') && v; cf.idx = k === 'idx' && v; cf.log = k === 'log' && v; this.resetScale(); save(); this.syncBtns(); };
     /* 드로잉 위에서 우클릭: 그 드로잉 메뉴 (트레이딩뷰처럼) */
-    const dh = p.x < this.plotW && pane.main && !this.panes[0].mini ? this.dl.topHit(p.x, p.y, 7) : null;
-    if (dh) { this.dl.select(dh.id); const E = fn => UI.dEdit(this, dh, fn), lineT = ['hline', 'hray', 'trend', 'ray', 'ext', 'info', 'channel'].includes(dh.type);
+    const dh = p.x < this.plotW ? this.dl.topHit(p.x, p.y, 7) : null, L = this.dl;
+    if (dh && L.many.size && L.many.has(dh.id)) return popMenu({ x: cx, y: cy }, [{ hd: `드로잉 ${L.many.size}개` },
+      { label: '복제', icon: 'copy', act: () => L.addAll(L.picked().map(x => L.copyOf(x, 6))) }, { label: '잠금', icon: 'lock', act: () => L.editAll(x => { x.lock = true; }) }, { label: '잠금 해제', icon: 'unlock', act: () => L.editAll(x => { x.lock = false; }) },
+      { label: '숨기기', icon: 'eyeoff', act: () => L.editAll(x => { x.vis = false; }) }, { sep: 1 }, { label: '모두 삭제', icon: 'trash', key: 'Del', act: () => L.delSel() }], { minWidth: 200 });
+    if (dh) { this.dl.select(dh.id); const E = fn => UI.dEdit(this, dh, fn), lineT = !dh.pane && ['hline', 'hray', 'trend', 'ray', 'ext', 'info', 'channel'].includes(dh.type);
       return popMenu({ x: cx, y: cy }, [{ hd: DT[dh.type].name },
         { label: '설정…', icon: 'gear', act: () => UI.drawSettings(this, dh) },
         { label: '복제', icon: 'copy', act: () => this.dl.clone(dh) },
@@ -1893,16 +1973,19 @@ Object.assign(Chart.prototype, {
         { label: this.maxP === it.id ? '패널 원래대로' : '패널 최대화', icon: 'full', act: () => this.toggleMax(it.id) },
         k > 0 ? { label: '패널 위로', act: () => this.moveSub(it, -1) } : null, k >= 0 && k < subs.length - 1 ? { label: '패널 아래로', act: () => this.moveSub(it, 1) } : null,
         k > 0 ? { label: '위 패널과 합치기', act: () => merge(subs[k - 1]) } : null, gs.length ? { label: `합친 지표 ${gs.length}개 떼어내기`, act: () => { gs.forEach(x => delete x.pg); save(); this.buildLegends(); this.invalidate(2); } } : null,
+        { label: '눈금 자동 맞춤', icon: 'refresh', on: !this.pm[it.id], act: () => this.resetPane(pane) },
+        { label: '여기에 수평선 그리기', icon: 'hline', act: () => this.dl.addH(this.view(pane).yp(p.y - pane.top), pane) },
         { sep: 1 },
         { label: '이 지표로 알림 만들기', icon: 'bellplus', act: () => { const pl = indPlots(it).filter(q => q.k && q.t !== 'fill' && q.t !== 'cloud'); if (!pl.length) return; if (String(it.params.src || '').startsWith('i:')) return toast('다른 지표를 소스로 쓰는 지표에는 아직 알림을 걸 수 없습니다', 'bad', 2600); const d0 = IND[it.key]; UI.alertDlg(null, { chart: this, ind: { t: 'gen', p: { key: it.key, ip: deep(it.params), pk: pl[0].k, tk: '__v', v: d0.levels ? d0.levels[d0.levels.length - 1] : 0 } } }); } },
         { label: '삭제', icon: 'trash', act: () => this.removeInd(it.id) }], { minWidth: 200 }); }
+    if (p.x >= this.plotW && !pane.main) return popMenu({ x: cx, y: cy }, [{ hd: indLabel(pane.inst, this.ms) + ' 눈금' }, { label: '자동 (화면에 맞춤)', icon: 'refresh', on: !this.pm[pane.inst.id], act: () => this.resetPane(pane) }, { label: (cf.inv ? '✓ ' : '') + '축 반전 (가격과 지표)', key: 'Alt+I', act: () => this.toggleInv() }], { minWidth: 200 });
     /* 가격 축을 우클릭하면 트레이딩뷰처럼 스케일 메뉴 */
     if (p.x >= this.plotW && pane.main) return popMenu({ x: cx, y: cy }, [
       { label: '자동 (화면에 맞춤)', icon: 'refresh', on: !this.mr, act: () => this.resetScale() },
       { sep: 1 },
       { label: '일반', on: !cf.pct && !cf.log, act: () => scale('', false) }, { label: '퍼센트', on: !!cf.pct && !cf.idx, act: () => scale('pct', true) }, { label: '100 기준 지수', on: !!cf.idx && !!cf.pct, act: () => scale('idx', true) }, { label: '로그', on: !!cf.log, act: () => scale('log', true) },
       { sep: 1 },
-      { label: (cf.inv ? '✓ ' : '') + '가격 축 반전', key: 'Alt+I', act: () => this.toggleInv() }, { label: (cf.so ? '✓ ' : '') + '가격 차트만 맞춤', act: () => { cf.so = !cf.so; this.resetScale(true); save(); } }, { label: (cf.lrr ? '✓ ' : '') + '가격 대 봉 비율 고정', act: () => { const M = this.main; if (cf.lrr) cf.lrr = 0; else if (!cf.log && !cf.pct && !cf.idx) cf.lrr = (M.vmax - M.vmin) / Math.max(Math.abs((M.vmax + M.vmin) / 2), 1e-12) / M.h * this.bs; /* 가운데 가격에 대한 비율로 저장해 종목이 바뀌어도 맞습니다 */ else { toast('로그·% 스케일에서는 비율을 고정할 수 없습니다'); return; } this.invalidate(2); this.syncBtns(); save(); } }
+      { label: (cf.inv ? '✓ ' : '') + '축 반전 (가격과 지표)', key: 'Alt+I', act: () => this.toggleInv() }, { label: (cf.so ? '✓ ' : '') + '가격 차트만 맞춤', act: () => { cf.so = !cf.so; this.resetScale(true); save(); } }, { label: (cf.lrr ? '✓ ' : '') + '가격 대 봉 비율 고정', act: () => { const M = this.main; if (cf.lrr) cf.lrr = 0; else if (!cf.log && !cf.pct && !cf.idx) cf.lrr = (M.vmax - M.vmin) / Math.max(Math.abs((M.vmax + M.vmin) / 2), 1e-12) / M.h * this.bs; /* 가운데 가격에 대한 비율로 저장해 종목이 바뀌어도 맞습니다 */ else { toast('로그·% 스케일에서는 비율을 고정할 수 없습니다'); return; } this.invalidate(2); this.syncBtns(); save(); } }
     ], { minWidth: 210 });
     popMenu({ x: cx, y: cy }, [
       { label: '차트 보기 초기화', icon: 'refresh', key: 'Alt+R', act: () => this.resetAll() },
@@ -1916,14 +1999,14 @@ Object.assign(Chart.prototype, {
       this.dl.list.length ? { label: `드로잉 ${this.dl.list.length}개 모두 삭제`, icon: 'trashall', act: () => this.dl.clearAll() } : null,
       cf.inds.length ? { label: `지표 ${cf.inds.length}개 모두 삭제`, icon: 'trash', act: () => { [...cf.inds].forEach(x => this.removeInd(x.id)); } } : null,
       { sep: 1 },
-      { label: '자동 스케일', icon: 'refresh', act: () => this.resetScale() },
-      { label: (cf.inv ? '✓ ' : '') + '가격 축 반전', key: 'Alt+I', act: () => this.toggleInv() },
+      { label: '자동 스케일', icon: 'refresh', act: () => { this.pm = {}; this.resetScale(); } },
+      { label: (cf.inv ? '✓ ' : '') + '축 반전 (가격과 지표)', key: 'Alt+I', act: () => this.toggleInv() },
       { label: '차트 설정', icon: 'gear', act: () => UI.settings() },
       { label: '차트 데이터 내보내기 (CSV)', icon: 'download', act: () => UI.exportCsv(this) },
       { label: '단축키', icon: 'text', key: '?', act: () => UI.keysDlg() }
     ], { minWidth: 240 });
   },
-  toggleInv() { this.cfg.inv = !this.cfg.inv; save(); this.invalidate(2); toast(this.cfg.inv ? '가격 축을 뒤집었습니다' : '가격 축을 원래대로 돌렸습니다', '', 1400); },
+  toggleInv(back) { this.cfg.inv = !this.cfg.inv; save(); this.invalidate(2); toast(this.cfg.inv ? '가격과 지표의 축을 뒤집었습니다' : '축을 원래대로 돌렸습니다', '', 1400); if (!back) DrawStore.mark(this.key, () => { if (this.root.isConnected) this.toggleInv(true); }); },
   resetAll() { this.resetView(); this.resetScale(); this.clampView && this.clampView(); this.invalidate(2); this.viewChanged && this.viewChanged(); },
   /* ---- 리플레이 ---- */
   beginReplaySel() { this.rpSel = true; toast('리플레이를 시작할 봉을 선택하세요', '', 2500); this.invalidate(1); },
@@ -1941,9 +2024,11 @@ const DrawStore = {
   persist: debounce(function (k) { LS.set('dr:' + k, DrawStore.m[k].list.filter(x => !x.tmp)); }, 400),
   ver: 0, /* 드로잉을 바꿀 때마다 오름 (지표 되돌리기와 순서 비교용) */
   snap(k) { this.ver++; const s = this.get(k); s.undo.push(JSON.stringify(s.list.filter(x => !x.tmp))); if (s.undo.length > 60) s.undo.shift(); s.redo = []; },
+  /* 드로잉이 아닌 변경(축 반전 등)도 같은 순서로 되돌립니다. run()은 한 번 더 부르면 다시 원래가 되는 동작입니다 */
+  mark(k, run) { this.ver++; const s = this.get(k); s.undo.push({ run }); if (s.undo.length > 60) s.undo.shift(); s.redo = []; },
   changed(k) { this.persist(k); Bus.emit('draw', k); window.Sync && Sync.touch(); },
-  undo(k) { const s = this.get(k); if (!s.undo.length) return false; s.redo.push(JSON.stringify(s.list.filter(x => !x.tmp))); s.list = JSON.parse(s.undo.pop()); this.changed(k); return true; },
-  redo(k) { const s = this.get(k); if (!s.redo.length) return false; s.undo.push(JSON.stringify(s.list.filter(x => !x.tmp))); s.list = JSON.parse(s.redo.pop()); this.changed(k); return true; }
+  undo(k) { const s = this.get(k); if (!s.undo.length) return false; if (s.undo[s.undo.length - 1].run) { const m = s.undo.pop(); s.redo.push(m); m.run(); return true; } s.redo.push(JSON.stringify(s.list.filter(x => !x.tmp))); s.list = JSON.parse(s.undo.pop()); this.changed(k); return true; },
+  redo(k) { const s = this.get(k); if (!s.redo.length) return false; if (s.redo[s.redo.length - 1].run) { const m = s.redo.pop(); s.undo.push(m); m.run(); return true; } s.undo.push(JSON.stringify(s.list.filter(x => !x.tmp))); s.list = JSON.parse(s.redo.pop()); this.changed(k); return true; }
 };
 const DU = {
   seg(px, py, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy; let t = l ? ((px - x1) * dx + (py - y1) * dy) / l : 0; t = clamp(t, 0, 1); return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy)); },
@@ -2275,18 +2360,19 @@ DT.short = { ...DT.long, name: '숏 포지션', ico: 'short', dir: -1, st: ST('#
 DT.long.st = ST('#2fbf8a', 1.4);
 /* 선형 도형의 특정 시각 가격 (알림용) */
 function drawingPriceAt(d, t) {
+  if (d.pane) return null; /* 지표 위의 선은 가격이 아닙니다 */
   if (d.type === 'hline' || d.type === 'hray') return d.pts[0].p;
   if (['trend', 'ray', 'ext', 'info'].includes(d.type)) { const a = d.pts[0], b = d.pts[1]; if (a.t === b.t) return null; return a.p + (b.p - a.p) * (t - a.t) / (b.t - a.t); }
   return null;
 }
 /* 평행 채널의 그 시각 아래·위 가격 (채널 알림용) */
 function drawingBandAt(d, t) {
-  if (d.type !== 'channel' || d.pts.length < 3) return null; const a = d.pts[0], b = d.pts[1], c = d.pts[2]; if (a.t === b.t) return null;
+  if (d.pane || d.type !== 'channel' || d.pts.length < 3) return null; const a = d.pts[0], b = d.pts[1], c = d.pts[2]; if (a.t === b.t) return null;
   const at = tt => a.p + (b.p - a.p) * (tt - a.t) / (b.t - a.t), off = c.p - at(c.t), v1 = at(t), v2 = v1 + off; return [Math.min(v1, v2), Math.max(v1, v2)];
 }
 
 /* ===== 드로잉 레이어: 생성, 선택, 편집 ===== */
-const App = { tool: null, stay: false, charts: [], setTool(t) { if (t !== 'measure') this.tmpMeasure = false; this.tool = t; this.charts.forEach(c => { c.dl.cancel(); c.invalidate(1); }); Bus.emit('tool', t); }, get chart() { return this.charts[S.act] || this.charts[0]; } };
+const App = { tool: null, get stay() { return !!S.stay; }, set stay(v) { S.stay = !!v; save(); }, charts: [], setTool(t) { if (t !== 'measure') this.tmpMeasure = false; this.tool = t; this.charts.forEach(c => { c.dl.cancel(); c.invalidate(1); }); Bus.emit('tool', t); }, get chart() { return this.charts[S.act] || this.charts[0]; } };
 /* 드로잉 '표시 봉 단위' (트레이딩뷰 드로잉 설정의 보이기 탭): 단위별 끄기 또는 범위 */
 /* 도구별 기본 모양 (트레이딩뷰 '기본값으로 저장'). 색·두께·채우기·레벨 등 옵션을 저장하고, 글자 내용은 저장하지 않습니다 */
 const dDefSt = k => ({ ...deep(DT[k].st), ...deep(((S.dDef || {})[k] || {}).st || {}) });
@@ -2296,43 +2382,69 @@ const IVV = [['s', '초', 1, 59], ['m', '분', 1, 59], ['h', '시간', 1, 24], [
 const indOn = (c, i) => i.vis !== false && ivVisible(i, c.cfg.iv);
 function ivVisible(d, iv) { if (!d.ivv) return true; const p = ivP(iv); if (!p) return true; const r = d.ivv[p.u]; if (r === false) return false; if (Array.isArray(r)) return p.n >= r[0] && p.n <= r[1]; return true; }
 const lum = hex => { const c = (hex || '#888').replace('#', ''); if (c.length < 6) return 128; const n = parseInt(c.slice(0, 6), 16); return ((n >> 16) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000; };
+/* 가격 봉으로 계산하는 도구라 지표 패널에는 놓을 수 없습니다 */
+const PRICE_TOOLS = new Set(['long', 'short', 'forecast', 'avwap', 'vprof', 'avprof', 'barpat', 'regr']);
+const TEXTY = d => d && DT[d.type] && DT[d.type].box && d.x.text !== undefined;
 class DrawLayer {
-  constructor(c) { this.c = c; this.sel = null; this.cre = null; this.edit = null; this.hov = null; this.p0 = { x: 0, y: 0 }; this.off = [Bus.on('draw', k => { if (k === c.key) c.invalidate(2); }), Bus.on('drawui', () => c.invalidate(2))]; }
+  constructor(c) { this.c = c; this.sel = null; this.many = new Set(); this.cre = null; this.edit = null; this.hov = null; this.typing = null; this.p0 = { x: 0, y: 0 }; this.off = [Bus.on('draw', k => { if (k === c.key) c.invalidate(2); }), Bus.on('drawui', () => c.invalidate(2))]; }
   destroy() { this.off.forEach(f => f()); }
   get st() { return DrawStore.get(this.c.key); }
   get list() { return this.st.list; }
   cur() { return this.sel ? this.list.find(d => d.id === this.sel) : null; }
-  vis(d) { return !S.hideAll && d.vis !== false && DT[d.type] && ivVisible(d, this.c.cfg.iv); }
-  px(d) { const c = this.c; return d.pts.map(p => ({ x: c.xi(c.t2i(p.t)), y: c.py(p.p) })); }
-  select(id) { if (this.sel === id) return; this.sel = id; Bus.emit('sel', { chart: this.c, d: this.cur() }); this.c.invalidate(2); }
-  handles(d) { const T = DT[d.type]; if (T.free) return []; const P = this.px(d), o = P.map((p, k) => ({ x: p.x, y: p.y, k })); if (T.handles) o.push(...T.handles(d, this.c, P)); return o; }
+  /* 선택된 것 전부: 하나면 그것만, Ctrl로 여럿이면 모두 */
+  picked() { return this.many.size ? this.list.filter(d => this.many.has(d.id)) : [this.cur()].filter(Boolean); }
+  isSel(d) { return this.many.size ? this.many.has(d.id) : d.id === this.sel; }
+  pane(d) { const P = this.c.panes.length ? this.c.paneFor(d) : null; return P && !P.mini ? P : null; }
+  vis(d) { return !S.hideAll && d.vis !== false && DT[d.type] && ivVisible(d, this.c.cfg.iv) && !!this.pane(d); }
+  /* 그 드로잉의 패널 기준 좌표계(v)와 패널 위쪽 위치(top) */
+  at(d) { const P = this.pane(d) || this.c.main; return { P, top: P.main ? 0 : P.top, v: this.c.view(P) }; }
+  loc(p, d) { const { top, v } = this.at(d); return top || v !== this.c ? { ...p, y: p.y - top, p: v.yp(p.y - top) } : p; }
+  px(d) { const { v } = this.at(d); return d.pts.map(p => ({ x: v.xi(v.t2i(p.t)), y: v.py(p.p) })); }
+  select(id) { if (this.sel === id && !this.many.size) return; this.many.clear(); this.sel = id; Bus.emit('sel', { chart: this.c, d: this.cur() }); this.c.invalidate(2); }
+  selectMany(ids) { ids = [...new Set(ids)]; if (ids.length < 2) { this.many.clear(); this.sel = null; if (ids[0]) this.select(ids[0]); else { Bus.emit('sel', { chart: this.c, d: null }); this.c.invalidate(2); } return; } this.many = new Set(ids); this.sel = ids[ids.length - 1]; Bus.emit('sel', { chart: this.c, d: this.cur(), many: this.picked() }); this.c.invalidate(2); }
+  handles(d) { const T = DT[d.type]; if (T.free || !this.pane(d)) return []; const { top, v } = this.at(d), P = this.px(d), o = P.map((p, k) => ({ x: p.x, y: p.y + top, k })); if (T.handles) o.push(...T.handles(d, v, P).map(q => ({ ...q, y: q.y + top }))); const b = this.pane(d); return o.filter(q => q.y >= b.top - 6 && q.y <= b.top + b.h + 6); }
   hitD(d, x, y, tol) {
-    const c = this.c, T = DT[d.type], P = this.px(d), W = c.plotW, H = c.main.h;
+    const { P: pn, top, v } = this.at(d), T = DT[d.type], P = this.px(d), W = v.plotW, H = v.main.h; y -= top; if (y < -tol || y > pn.h + tol) return false;
     if (T.box && d._bb) { const b = d._bb; if (x >= b.x - 3 && x <= b.x + b.w + 3 && y >= b.y - 3 && y <= b.y + b.h + 3) return true; }
-    if (T.segs) for (const s of T.segs(d, c, P, W, H)) if (s && DU.seg(x, y, s[0], s[1], s[2], s[3]) <= tol) return true;
-    return !!(T.inside && T.inside(d, c, P, x, y));
+    if (T.segs) for (const s of T.segs(d, v, P, W, H)) if (s && DU.seg(x, y, s[0], s[1], s[2], s[3]) <= tol) return true;
+    return !!(T.inside && T.inside(d, v, P, x, y));
   }
-  topHit(x, y, tol) { if (this.c.panes && this.c.panes[0] && this.c.panes[0].mini) return null; const L = this.list; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; if (this.vis(q) && this.hitD(q, x, y, tol)) return q; } return null; }
-  snap(p) {
-    const c = this.c, N = c.ds.bars.length; let i = p.i, price = p.p;
-    if (S.magnet && N) { const ii = Math.round(p.i); if (ii >= 0 && ii < N) { i = ii; const b = c.ds.bars[ii]; let best = price, bd = Infinity; for (const v of [b.o, b.h, b.l, b.c]) { const dy = Math.abs(c.py(v) - p.y); if (dy < bd) { bd = dy; best = v; } } if (S.magnet === 2 || bd < 32) price = best; } }
+  topHit(x, y, tol) { const L = this.list; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; if (this.vis(q) && this.hitD(q, x, y, tol)) return q; } return null; }
+  /* 네모(r: 화면 좌표) 안에 걸치는 드로잉 */
+  inRect(r) {
+    const hit = d => {
+      const { top, v } = this.at(d), T = DT[d.type], P = this.px(d), y0 = r.y - top, inn = (x, y) => x >= r.x && x <= r.x + r.w && y >= y0 && y <= y0 + r.h; if (r.y > top + (this.pane(d) || {}).h || r.y + r.h < top) return false;
+      if (T.box && d._bb) { const b = d._bb; return b.x < r.x + r.w && b.x + b.w > r.x && b.y < y0 + r.h && b.y + b.h > y0; }
+      if (P.some(p => inn(p.x, p.y))) return true; if (T.segs) for (const s of T.segs(d, v, P, v.plotW, v.main.h)) if (s && DU.clip(s[0] - r.x, s[1] - y0, s[2] - r.x, s[3] - y0, false, false, r.w, r.h)) return true; return false; };
+    return this.list.filter(d => this.vis(d) && hit(d));
+  }
+  /* 자석: 가격 차트는 봉의 시가·고가·저가·종가에, 지표 패널은 지표 선의 값에 붙습니다 */
+  snap(p, d) {
+    const c = this.c, N = c.ds.bars.length, { P, v } = this.at(d); let i = p.i, price = p.p;
+    if (S.magnet && N) { const ii = Math.round(p.i); if (ii >= 0 && ii < N) {
+      const b = c.ds.bars[ii]; let V = [b.o, b.h, b.l, b.c]; if (!P.main) { V = []; try { const o = c.getInd(P.inst); for (const pl of IND[P.inst.key].plots) if (pl.k && o[pl.k] && o[pl.k][ii] === o[pl.k][ii]) V.push(o[pl.k][ii]); } catch (e) { } }
+      if (V.length) { i = ii; let best = price, bd = Infinity; for (const q of V) { const dy = Math.abs(v.py(q) - p.y); if (dy < bd) { bd = dy; best = q; } } if (S.magnet === 2 || bd < 32) price = best; } } }
     return { t: c.i2t(i), p: price };
   }
   down(p) {
-    const tool = App.tool; this.p0 = { x: p.x, y: p.y }; this.moved = false;
+    const tool = App.tool; this.p0 = { x: p.x, y: p.y }; this.moved = false; if (this.typing) this.typing.done();
     if (tool) return this.createDown(p, tool);
     if (S.lockAll) { const q = this.topHit(p.x, p.y, 8); if (q) { this.select(q.id); return true; } this.select(null); return false; }
     const d = this.cur();
-    if (d && !d.lock) for (const hd of this.handles(d)) if (Math.hypot(p.x - hd.x, p.y - hd.y) <= (p.touch ? 20 : 10)) { this.edit = { d, mode: 'h', h: hd, snapped: false }; return true; }
+    if (d && !d.lock && !this.many.size) for (const hd of this.handles(d)) if (Math.hypot(p.x - hd.x, p.y - hd.y) <= (p.touch ? 20 : 10)) { this.edit = { d, mode: 'h', h: hd, snapped: false, text: TEXTY(d) }; return true; }
     const q = this.topHit(p.x, p.y, p.touch ? 14 : 7);
-    if (q) { this.select(q.id); if (!q.lock) this.edit = { d: q, mode: 'move', start: { i: p.i, v: this.c.tf(p.p) }, orig: deep(q.pts), osl: q.x && q.x.sl, snapped: false }; return true; }
+    if (q) {
+      if (!(this.many.size && this.many.has(q.id))) this.select(q.id);
+      const all = this.picked().filter(x => !x.lock); if (!q.lock || all.length) this.edit = { d: q, mode: 'move', items: all.map(x => ({ d: x, orig: deep(x.pts), osl: x.x && x.x.sl })), i0: p.i, snapped: false, text: !this.many.size && !q.lock && TEXTY(q) }; return true;
+    }
     this.select(null); return false;
   }
   createDown(p, tool) {
-    const T = DT[tool], pt = this.snap(p);
+    const c = this.c, T = DT[tool], P = c.paneAt(p.y), d0 = !P.main ? { pane: { id: P.inst.id, k: P.inst.key } } : {};
     if (!this.cre) {
-      const d = { id: uid(), type: tool, pts: [pt], st: dDefSt(tool), x: dDefX(tool), lock: false, vis: true };
-      if (T.n === 1) { this.finish(d); return true; }
+      if (d0.pane && PRICE_TOOLS.has(tool)) { toast(T.name + ': 가격 차트에서만 쓸 수 있습니다', '', 2200); return true; }
+      const pt = this.snap(this.loc(p, d0), d0), d = { id: uid(), type: tool, pts: [pt], st: dDefSt(tool), x: dDefX(tool), lock: false, vis: true, ...d0 };
+      if (T.n === 1) { this.one = d; return true; }
       if (T.free) { this.cre = { d, free: true }; return true; }
       d.pts = T.n > 0 ? Array.from({ length: T.n }, () => ({ ...pt })) : [pt, { ...pt }]; this.cre = { d, fixed: 1, first: true };
     }
@@ -2340,33 +2452,38 @@ class DrawLayer {
   }
   move(p, e) {
     const c = this.c;
-    if (this.cre) { const cr = this.cre, d = cr.d; const pt = cr.free ? this.snap(p) : this.shiftLock(p, this.snap(p), d.pts[cr.fixed - 1]);
-      if (cr.free) { const last = d.pts[d.pts.length - 1]; if (Math.hypot(p.x - c.xi(c.t2i(last.t)), p.y - c.py(last.p)) > 3) d.pts.push(pt); } else this.prev(cr, pt);
+    if (this.one) return;
+    if (this.cre) { const cr = this.cre, d = cr.d, q = this.loc(p, d), { v } = this.at(d), pt = cr.free ? this.snap(q, d) : this.shiftLock(q, this.snap(q, d), d.pts[cr.fixed - 1], v);
+      if (cr.free) { const last = d.pts[d.pts.length - 1]; if (Math.hypot(q.x - c.xi(c.t2i(last.t)), q.y - v.py(last.p)) > 3) d.pts.push(pt); } else this.prev(cr, pt);
       c.invalidate(2); return; }
     const ed = this.edit; if (!ed) return;
     if (!this.moved && Math.hypot(p.x - this.p0.x, p.y - this.p0.y) < (p.touch ? 8 : 3)) return; this.moved = true;
     if (!ed.snapped) { DrawStore.snap(c.key); ed.snapped = true; }
-    const d = ed.d;
-    if (ed.mode === 'h') { if (ed.h.k != null) d.pts[ed.h.k] = this.shiftLock(p, this.snap(p), d.pts.length === 2 ? d.pts[1 - ed.h.k] : null); else ed.h.set(p); }
-    else { const di = p.i - ed.start.i, dv = c.tf(p.p) - ed.start.v; d.pts = ed.orig.map(q => ({ t: c.i2t(c.t2i(q.t) + di), p: c.itf(c.tf(q.p) + dv) })); if (ed.osl != null) d.x.sl = c.itf(c.tf(ed.osl) + dv); }
+    if (ed.mode === 'h') { const d = ed.d, q = this.loc(p, d), { v } = this.at(d); if (ed.h.k != null) d.pts[ed.h.k] = this.shiftLock(q, this.snap(q, d), d.pts.length === 2 ? d.pts[1 - ed.h.k] : null, v); else ed.h.set(q); }
+    else { const di = p.i - ed.i0; for (const it of ed.items) { const { top, v } = this.at(it.d), dv = v.tf(v.yp(p.y - top)) - v.tf(v.yp(this.p0.y - top)); it.d.pts = it.orig.map(q => ({ t: c.i2t(c.t2i(q.t) + di), p: v.itf(v.tf(q.p) + dv) })); if (it.osl != null) it.d.x.sl = v.itf(v.tf(it.osl) + dv); } }
     c.invalidate(2);
   }
   up(p, e) {
+    if (this.one) { const d = this.one; this.one = null; this.finish(d); return; }
     if (this.cre) {
-      const cr = this.cre, d = cr.d, T = DT[d.type], pt = cr.free ? this.snap(p) : this.shiftLock(p, this.snap(p), d.pts[cr.fixed - 1]);
+      const cr = this.cre, d = cr.d, T = DT[d.type], q = this.loc(p, d), { v } = this.at(d), pt = cr.free ? this.snap(q, d) : this.shiftLock(q, this.snap(q, d), d.pts[cr.fixed - 1], v);
       if (cr.free) { if (d.pts.length >= 2) this.finish(d); else this.cancel(); return; }
       const dragged = Math.hypot(p.x - this.p0.x, p.y - this.p0.y) > (p.touch ? 8 : 4);
       if (cr.first) { cr.first = false; if (!dragged) { this.c.invalidate(2); return; } }
-      if (T.n === 0) { const pv = d.pts[cr.fixed - 1], c = this.c; if (cr.fixed >= 2 && Math.hypot(p.x - c.xi(c.t2i(pv.t)), p.y - c.py(pv.p)) < 7) { d.pts.length = cr.fixed; this.finish(d); return; } }
+      if (T.n === 0) { const pv = d.pts[cr.fixed - 1], c = this.c; if (cr.fixed >= 2 && Math.hypot(q.x - c.xi(c.t2i(pv.t)), q.y - v.py(pv.p)) < 7) { d.pts.length = cr.fixed; this.finish(d); return; } }
       if (T.n > 0) { this.prev(cr, pt); cr.fixed++; if (cr.fixed >= T.n) { this.finish(d); return; } this.c.invalidate(2); return; }
       d.pts[d.pts.length - 1] = pt; cr.fixed++; d.pts.push({ ...pt }); this.c.invalidate(2); return;
     }
-    const ed = this.edit; this.edit = null; if (ed && ed.snapped) { DrawStore.changed(this.c.key); Bus.emit('sel', { chart: this.c, d: this.cur() }); }
+    const ed = this.edit; this.edit = null; if (ed && ed.snapped) { DrawStore.changed(this.c.key); this.tell(); }
+    else if (ed && !this.moved && this.many.size) this.select(ed.d.id); else if (ed && ed.text && !this.moved) UI.textEdit(ed.d, this.c); // 글자를 누르면 그 자리에서 바로 고칩니다
   }
+  tell() { Bus.emit('sel', { chart: this.c, d: this.cur(), many: this.many.size ? this.picked() : null }); }
   /* Shift를 누른 채 그리면 앞 점과 수평(같은 가격) 또는 수직(같은 시각)으로 맞춥니다 */
-  shiftLock(p, pt, a) { if (!a || !p.e || !p.e.shiftKey) return pt; const c = this.c, dx = Math.abs(p.x - c.xi(c.t2i(a.t))), dy = Math.abs(p.y - c.py(a.p)); return dy <= dx ? { ...pt, p: a.p } : { ...pt, t: a.t }; }
+  shiftLock(p, pt, a, v) { if (!a || !p.e || !p.e.shiftKey) return pt; const c = this.c, dx = Math.abs(p.x - c.xi(c.t2i(a.t))), dy = Math.abs(p.y - (v || c).py(a.p)); return dy <= dx ? { ...pt, p: a.p } : { ...pt, t: a.t }; }
   prev(cr, pt) { const d = cr.d, T = DT[d.type]; if (T.n > 0) { for (let i = cr.fixed; i < d.pts.length; i++) d.pts[i] = { ...pt }; } else d.pts[d.pts.length - 1] = { ...pt }; }
-  finishPath() { const cr = this.cre; if (cr && DT[cr.d.type].n === 0 && !cr.free) { cr.d.pts.length = cr.fixed; this.finish(cr.d); } }
+  finishPath() { const cr = this.cre; if (cr && DT[cr.d.type].n === 0 && !cr.free) { cr.d.pts.length = cr.fixed; this.finish(cr.d); return true; } return false; }
+  /* 우클릭: 그리던 것을 마치고(경로는 찍은 점까지 남김) 그리기를 끝냅니다. '계속 그리기' 설정은 그대로 둡니다 */
+  endDraw() { if (!App.tool && !this.cre) return false; const cr = this.cre; if (cr && DT[cr.d.type].n === 0 && !cr.free && cr.fixed >= 2) this.finishPath(); else this.cancel(); if (App.tool) App.setTool(null); this.select(null); return true; }
   finish(d) {
     const T = DT[d.type]; this.cre = null; this.edit = null;
     if (T.min && d.pts.length < T.min) { this.c.invalidate(2); return; }
@@ -2375,40 +2492,46 @@ class DrawLayer {
     if (T.onCreate && T.onCreate(this.c, d) === false) { this.c.invalidate(2); return; }
     DrawStore.snap(this.c.key); this.list.push(d); DrawStore.changed(this.c.key); this.select(d.id);
     if (!App.stay) App.setTool(null);
-    if (d.x.text !== undefined && d.x.text !== '' && T.box) setTimeout(() => UI.textDlg(d, this.c), 30);
+    if (TEXTY(d)) UI.textEdit(d, this.c, true);
     if (d.type === 'emoji') setTimeout(() => UI.textDlg(d, this.c), 30);
   }
-  cancel() { if (this.cre || this.edit) { this.cre = null; this.edit = null; this.c.invalidate(2); } if (App.tmpMeasure && App.tool === 'measure') { App.tmpMeasure = false; App.setTool(null); } }
+  cancel() { this.one = null; if (this.cre || this.edit) { this.cre = null; this.edit = null; this.c.invalidate(2); } if (App.tmpMeasure && App.tool === 'measure') { App.tmpMeasure = false; App.setTool(null); } }
   hover(p) {
     const c = this.c;
-    if (this.cre && !this.cre.free) { this.prev(this.cre, this.snap(p)); c.invalidate(2); return 'crosshair'; }
+    if (this.cre && !this.cre.free) { const d = this.cre.d, q = this.loc(p, d); this.prev(this.cre, this.shiftLock(q, this.snap(q, d), d.pts[this.cre.fixed - 1], this.at(d).v)); c.invalidate(2); return 'crosshair'; }
     if (App.tool) return 'crosshair';
-    const d = this.cur(); if (d && !d.lock && !S.lockAll) for (const hd of this.handles(d)) if (Math.hypot(p.x - hd.x, p.y - hd.y) <= 10) return 'grab';
+    const d = this.cur(); if (d && !d.lock && !S.lockAll && !this.many.size) for (const hd of this.handles(d)) if (Math.hypot(p.x - hd.x, p.y - hd.y) <= 10) return 'grab';
     const q = this.topHit(p.x, p.y, 7), id = q ? q.id : null; if (id !== this.hov) { this.hov = id; c.invalidate(2); }
-    return q ? (q.lock || S.lockAll ? 'not-allowed' : 'move') : null;
+    return q ? (q.lock || S.lockAll ? 'not-allowed' : TEXTY(q) ? 'text' : 'move') : null;
   }
-  draw(g) {
-    const c = this.c; if (!c.N) return; const W = c.plotW, H = c.main.h, all = this.list.slice(); if (this.cre) all.push(this.cre.d);
+  draw(g, P0) {
+    const c = this.c; if (!c.N) return; const v = c.view(P0), W = v.plotW, H = v.main.h, all = this.list.slice(); if (this.cre) all.push(this.cre.d);
     for (const d of all) {
-      if (!this.vis(d)) continue; const T = DT[d.type], P = this.px(d); if (!P.length) continue;
-      const emph = d.id === this.sel || d.id === this.hov, st = emph ? { ...d.st, w: (d.st.w || 1.5) + .7 } : d.st;
-      g.save(); try { T.draw(g, d, c, P, { W, H, st, sel: d.id === this.sel }); } catch (e) { console.error(d.type, e); } g.restore();
+      if (!this.vis(d) || this.pane(d) !== P0 || this.typing && this.typing.id === d.id) continue; const T = DT[d.type], P = this.px(d); if (!P.length) continue;
+      const on = this.isSel(d), emph = on || d.id === this.hov, st = emph ? { ...d.st, w: (d.st.w || 1.5) + .7 } : d.st;
+      g.save(); if (!P0.main) g.translate(0, P0.top); try { T.draw(g, d, v, P, { W, H, st, sel: on }); } catch (e) { console.error(d.type, e); } g.restore();
     }
   }
   drawTop(g) {
-    const c = this.c; if (!c.N) return; const M = c.main;
+    const c = this.c; if (!c.N) return;
     if (!S.hideAll) for (const d of this.list) {
-      const T = DT[d.type]; if (!T || !T.axis || !this.vis(d)) continue; const y = c.py(d.pts[0].p); if (y < M.top + 4 || y > M.top + M.h - 4) continue;
-      g.fillStyle = d.st.c; g.fillRect(c.plotW, y - 9, c.AW, 18); g.fillStyle = lum(d.st.c) > 150 ? '#111' : '#fff'; g.font = '600 ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(c.cfg.pct ? c.pctTxt((d.pts[0].p / c.pbase - 1) * 100) : fmtP(d.pts[0].p, c.dec), c.plotW + 6, y);
+      const T = DT[d.type]; if (!T || !T.axis || !this.vis(d)) continue; const { P, top, v } = this.at(d), y = v.py(d.pts[0].p) + top; if (y < P.top + 4 || y > P.top + P.h - 4) continue;
+      g.fillStyle = d.st.c; g.fillRect(c.plotW, y - 9, c.AW, 18); g.fillStyle = lum(d.st.c) > 150 ? '#111' : '#fff'; g.font = '600 ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(P.main && c.cfg.pct ? c.pctTxt((d.pts[0].p / c.pbase - 1) * 100) : fmtP(d.pts[0].p, v.dec), c.plotW + 6, y);
     }
-    const sels = [this.cur(), this.cre && this.cre.d].filter(Boolean);
-    for (const d of sels) { if (!this.vis(d)) continue; const r = d === this.cur() && !(this.cre) ? 1 : 1; for (const hd of (this.cre && d === this.cre.d ? this.px(d).map(p => ({ x: p.x, y: p.y })) : this.handles(d))) { g.beginPath(); g.arc(hd.x, hd.y, App.tool || d.lock ? 4 : 5.5, 0, 7); g.fillStyle = TH.bg; g.fill(); g.lineWidth = 2; g.strokeStyle = d.lock ? TH.mut : TH.acc; g.stroke(); } }
+    const sels = this.cre ? [this.cre.d] : this.picked();
+    for (const d of sels) { if (!this.vis(d) || this.typing && this.typing.id === d.id) continue; const top = this.at(d).top; for (const hd of (this.cre ? this.px(d).map(p => ({ x: p.x, y: p.y + top })) : this.handles(d))) { g.beginPath(); g.arc(hd.x, hd.y, App.tool || d.lock || this.many.size ? 4 : 5.5, 0, 7); g.fillStyle = TH.bg; g.fill(); g.lineWidth = 2; g.strokeStyle = d.lock ? TH.mut : TH.acc; g.stroke(); } }
+    const r = this.box; if (r) { g.fillStyle = hexA(TH.acc, .12); g.strokeStyle = TH.acc; g.lineWidth = 1; g.setLineDash([4, 3]); g.fillRect(r.x, r.y, r.w, r.h); g.strokeRect(r.x + .5, r.y + .5, r.w, r.h); g.setLineDash([]); }
   }
   /* ---- 작업 ---- */
-  addH(price) { const c = this.c; const T = DT.hline, d = { id: uid(), type: 'hline', pts: [{ t: c.i2t(c.N - 1), p: price }], st: dDefSt('hline'), x: dDefX('hline'), lock: false, vis: true }; DrawStore.snap(c.key); this.list.push(d); DrawStore.changed(c.key); this.select(d.id); }
-  del(d) { if (!d || d.lock) return; DrawStore.snap(this.c.key); const L = this.list, k = L.indexOf(d); if (k >= 0) L.splice(k, 1); if (this.sel === d.id) this.select(null); DrawStore.changed(this.c.key); }
-  delSel() { const d = this.cur(); if (d) { this.del(d); return true; } return false; }
-  clone(d) { const n = deep(d); n.id = uid(); const c = this.c, di = 6; n.pts = n.pts.map(p => ({ t: c.i2t(c.t2i(p.t) + di), p: p.p })); DrawStore.snap(c.key); this.list.push(n); DrawStore.changed(c.key); this.select(n.id); }
+  addH(price, P) { const c = this.c, d = { id: uid(), type: 'hline', pts: [{ t: c.i2t(c.N - 1), p: price }], st: dDefSt('hline'), x: dDefX('hline'), lock: false, vis: true, ...(P && !P.main ? { pane: { id: P.inst.id, k: P.inst.key } } : {}) }; DrawStore.snap(c.key); this.list.push(d); DrawStore.changed(c.key); this.select(d.id); }
+  del(d) { this.delAll([d]); }
+  delAll(ds) { ds = ds.filter(d => d && !d.lock); if (!ds.length) return false; DrawStore.snap(this.c.key); const L = this.list; ds.forEach(d => { const k = L.indexOf(d); if (k >= 0) L.splice(k, 1); }); if (ds.some(d => this.isSel(d))) this.select(null); DrawStore.changed(this.c.key); return true; }
+  delSel() { return this.delAll(this.picked()); }
+  copyOf(d, di) { const n = deep(d), c = this.c; for (const q in n) if (q[0] === '_') delete n[q]; n.id = uid(); n.lock = false; if (di) n.pts = n.pts.map(p => ({ t: c.i2t(c.t2i(p.t) + di), p: p.p })); return n; }
+  addAll(ds) { DrawStore.snap(this.c.key); this.list.push(...ds); DrawStore.changed(this.c.key); this.selectMany(ds.map(d => d.id)); }
+  clone(d) { this.addAll([this.copyOf(d, 6)]); }
+  /* 여러 개를 한 번에 바꾸고 한 번에 되돌립니다 */
+  editAll(fn) { const ds = this.picked(); if (!ds.length) return; DrawStore.snap(this.c.key); ds.forEach(fn); DrawStore.changed(this.c.key); this.tell(); }
   order(d, to) { const L = this.list, k = L.indexOf(d); if (k < 0) return; DrawStore.snap(this.c.key); L.splice(k, 1); to === 'front' ? L.push(d) : L.unshift(d); DrawStore.changed(this.c.key); }
   clearAll() { if (!this.list.length) return; DrawStore.snap(this.c.key); this.list.length = 0; this.select(null); DrawStore.changed(this.c.key); }
   undo() { const r = DrawStore.undo(this.c.key); if (r) this.select(null); return r; }
@@ -2442,24 +2565,26 @@ function techRating(C) {
 }
 const rateTxt = v => v > .5 ? ['적극 매수', 2] : v > .1 ? ['매수', 1] : v >= -.1 ? ['중립', 0] : v >= -.5 ? ['매도', -1] : ['적극 매도', -2];
 /* ===== 알림 엔진 ===== */
-const OPS = { anyd: '다이버전스 발생', bull: '상승 다이버전스 발생', bear: '하락 다이버전스 발생', up: '상향 돌파', down: '하향 돌파', cross: '교차', gt: '이상이 됨', lt: '이하가 됨', enter: '채널 진입', exit: '채널 이탈' };
+const OPS = { anyd: '다이버전스 발생', bull: '상승 다이버전스 발생', bear: '하락 다이버전스 발생', cross: '상·하향 돌파', up: '상향 돌파', down: '하향 돌파', gt: '이상이 됨', lt: '이하가 됨', enter: '채널 진입', exit: '채널 이탈' };
 const IALERT = {
-  rsi: { name: 'RSI', params: [P('len', '기간', 14), P('level', '기준값', 70, 0, 100)], ops: ['up', 'down'], ser: (C, p) => ({ src: IND.rsi.calc(C, { len: p.len }).rsi, tgt: p.level }) },
+  rsi: { name: 'RSI', params: [P('len', '기간', 14), P('level', '기준값', 70, 0, 100)], ops: ['cross', 'up', 'down'], ser: (C, p) => ({ src: IND.rsi.calc(C, { len: p.len }).rsi, tgt: p.level }) },
   /* RSI 다이버전스가 확정되는 봉(피봇 오른쪽 봉 수만큼 지난 뒤)에 한 번 울립니다 */
   rdiv: { name: 'RSI 다이버전스', params: IND.rsidiv.params.filter(q => q.k !== 'hid').concat([{ ...P('hid', '숨은 다이버전스 포함', 0), o: [[0, '아니요'], [1, '예']] }]), ops: ['anyd', 'bull', 'bear'], div: 1 },
-  macd: { name: 'MACD 시그널 교차', params: [P('f', '단기', 12), P('s', '장기', 26), P('g', '시그널', 9)], ops: ['up', 'down'], ser: (C, p) => { const o = IND.macd.calc(C, p); return { src: o.macd, tgt: o.sig }; } },
-  ma: { name: '이동평균 교차 (단기/장기 EMA)', params: [P('f', '단기', 20), P('s', '장기', 50)], ops: ['up', 'down'], ser: (C, p) => ({ src: ema(arr(C.c), p.f), tgt: ema(arr(C.c), p.s) }) },
-  pma: { name: '가격 / EMA 교차', params: [P('len', '기간', 200)], ops: ['up', 'down'], ser: (C, p) => ({ src: arr(C.c), tgt: ema(arr(C.c), p.len) }) },
+  macd: { name: 'MACD 시그널 교차', params: [P('f', '단기', 12), P('s', '장기', 26), P('g', '시그널', 9)], ops: ['cross', 'up', 'down'], ser: (C, p) => { const o = IND.macd.calc(C, p); return { src: o.macd, tgt: o.sig }; } },
+  ma: { name: '이동평균 교차 (단기/장기 EMA)', params: [P('f', '단기', 20), P('s', '장기', 50)], ops: ['cross', 'up', 'down'], ser: (C, p) => ({ src: ema(arr(C.c), p.f), tgt: ema(arr(C.c), p.s) }) },
+  pma: { name: '가격 / EMA 교차', params: [P('len', '기간', 200)], ops: ['cross', 'up', 'down'], ser: (C, p) => ({ src: arr(C.c), tgt: ema(arr(C.c), p.len) }) },
   bbu: { name: '볼린저 상단 돌파', params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], ops: ['up'], ser: (C, p) => ({ src: arr(C.c), tgt: IND.bb.calc(C, p).up }) },
-  gen: { name: '차트 지표 값 (아무 지표)', params: [], ops: ['up', 'down', 'cross', 'gt', 'lt'], ser: (C, p) => { const d = IND[p.key]; if (!d) return { src: [], tgt: NaN }; const ip = p.ip || {}, o = d.calc(srcX(C, ip), ip), n = C.c.length; return { src: o[p.pk] || [], tgt: p.tk === '__v' ? +p.v : p.tk === '__c' ? arr(C.c) : (o[p.tk] || []) }; } },
+  gen: { name: '차트 지표 값 (아무 지표)', params: [], ops: ['cross', 'up', 'down', 'gt', 'lt'], ser: (C, p) => { const d = IND[p.key]; if (!d) return { src: [], tgt: NaN }; const ip = p.ip || {}, o = d.calc(srcX(C, ip), ip), n = C.c.length; return { src: o[p.pk] || [], tgt: p.tk === '__v' ? +p.v : p.tk === '__c' ? arr(C.c) : (o[p.tk] || []) }; } },
   mup: { name: '가격이 % 이상 오름 (N봉 동안)', params: [P('pct', '%', 3, .01, 1000, .01), P('bars', '봉 수', 10, 1, 500, 1)], ops: ['up'], ser: (C, p) => { const c = C.c, L = c.length, r = nanA(L); for (let i = p.bars; i < L; i++) r[i] = (c[i] / c[i - p.bars] - 1) * 100; return { src: r, tgt: p.pct }; } },
   mdn: { name: '가격이 % 이상 내림 (N봉 동안)', params: [P('pct', '%', 3, .01, 1000, .01), P('bars', '봉 수', 10, 1, 500, 1)], ops: ['down'], ser: (C, p) => { const c = C.c, L = c.length, r = nanA(L); for (let i = p.bars; i < L; i++) r[i] = (c[i] / c[i - p.bars] - 1) * 100; return { src: r, tgt: -p.pct }; } },
   bbl: { name: '볼린저 하단 이탈', params: [P('len', '기간', 20), P('mult', '배수', 2, .1, 10, .1)], ops: ['down'], ser: (C, p) => ({ src: arr(C.c), tgt: IND.bb.calc(C, p).lo }) }
 };
 const AudioCtx = window.AudioContext || window.webkitAudioContext; let actx = null;
 function beep() { try { actx ||= new AudioCtx(); const t = actx.currentTime; [[880, 0], [1175, .16], [880, .32]].forEach(([f, d]) => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(.25, t + d + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d + .14); o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + .16); }); } catch (e) { } }
+/* 브라우저 알림 허용 요청: 알림을 저장하는 순간(누른 직후)에만 물을 수 있습니다 */
+function askNotify() { try { if (S.ntf.os !== false && window.Notification && Notification.permission === 'default') { const r = Notification.requestPermission(); r && r.catch && r.catch(() => { }); } } catch (e) { } }
 function notify(title, body, a) {
-  toast(h('div', null, h('b', null, title), h('div', { class: 'mut' }, body)), '', 9000);
+  toast(h('div', null, h('b', null, title), h('div', { class: 'mut' }, body)), 'alert', 30000);
   if (S.ntf.sound) beep();
   if (S.ntf.vib) { try { navigator.vibrate && navigator.vibrate([220, 100, 220]); } catch (e) { } }
   if (S.ntf.os && window.Notification && Notification.permission === 'granted') { try { new Notification(title, { body }); } catch (e) { } }
@@ -2471,7 +2596,7 @@ function notify(title, body, a) {
 const Alerts = {
   q: new Map(), ds: new Map(), tmr: null,
   get list() { return S.alerts; },
-  init() { this.sync(); setInterval(() => this.expire(), 20000); Bus.on('net', () => { this.unsubAll(); this.sync(); }); },
+  init() { const n = S.alerts.length; S.alerts = S.alerts.filter(a => a.on || a.freq !== 'once' || !a.hits); if (S.alerts.length !== n) save(); this.sync(); setInterval(() => this.expire(), 20000); Bus.on('net', () => { this.unsubAll(); this.sync(); }); },
   unsubAll() { this.q.forEach(o => o()); this.q.clear(); this.ds.forEach(o => { o.off(); DSM.rel(o.ds); }); this.ds.clear(); },
   sync() {
     const act = S.alerts.filter(a => a.on), need = new Set(act.map(a => keyOf(a.p, a.s)));
@@ -2483,7 +2608,7 @@ const Alerts = {
     Bus.emit('alerts');
   },
   onQuote(p, s, q) {
-    for (const a of S.alerts) {
+    for (const a of S.alerts.slice()) {
       if (!a.on || a.p !== p || a.s !== s) continue;
       if (a.kind === 'price' && (a.op === 'enter' || a.op === 'exit')) { const lo = Math.min(a.val, a.val2 || a.val), hi = Math.max(a.val, a.val2 || a.val); this.inOut(a, q.last >= lo && q.last <= hi, q.last); }
       else if (a.kind === 'price') this.check(a, q.last, a.val, q.last);
@@ -2519,7 +2644,7 @@ const Alerts = {
     const bt = this.bucket(a, now); if ((a.freq === 'bar' || a.freq === 'close') && st.bar === bt) return; st.bar = bt; st.last = now; a.hits = (a.hits || 0) + 1;
     const title = `${symTitle(a.p, a.s)} 알림`, body = (a.msg ? this.fill(a.msg, a, price, now) + ' · ' : '') + this.desc(a) + ` · 현재가 ${fmtP(price, price < 1 ? 6 : price < 100 ? 3 : 2)}`;
     S.alog.unshift({ t: now, id: a.id, k: keyOf(a.p, a.s), title, body }); if (S.alog.length > 120) S.alog.length = 120;
-    if (a.freq === 'once') { a.on = false; this.sync(); }
+    if (a.freq === 'once') { S.alerts = S.alerts.filter(x => x !== a); this.sync(); App.charts.forEach(c => c.invalidate(2)); } /* 울린 알림은 목록과 차트에서 지우고, 기록에만 남깁니다 */
     save(); notify(title, body, a); Bus.emit('alerts'); this.hook(a, price, now);
   },
   /* 웹훅 (트레이딩뷰 알림의 Webhook URL): 메모를 본문으로 POST. {{ticker}} {{exchange}} {{close}} {{interval}} {{time}} 자리 표시를 바꿔 넣습니다 */
@@ -2881,7 +3006,7 @@ const UI = {
   },
   keysDlg() {
     const K = [['차트', [['숫자 입력 후 Enter', '봉 단위 바꾸기 (5, 2h, 1D, 1W, 3M, 30S)'], ['영문자 입력', '종목 검색'], ['/', '종목 검색'], ['Ctrl+K', '빠른 검색 (지표·도구·명령)'], [',', '봉 단위 입력 상자'], ['Alt+R', '차트 보기 초기화'], ['Alt+I', '가격 축 반전'], ['Alt+L', '로그 스케일'], ['Alt+P', '퍼센트 스케일'], ['Alt+S', '스냅샷'], ['Alt+G', '날짜로 이동'], ['Alt+A', '알림 만들기'], ['Shift+클릭', '측정'], ['← →', '좌우 이동 (Shift: 크게)'], ['+ −', '확대·축소'], ['End', '최신 봉으로']]],
-      ['그리기', [['Alt+T', '추세선'], ['Alt+H', '수평선'], ['Alt+V', '수직선'], ['Alt+F', '피보나치 되돌림'], ['Alt+Shift+R', '사각형'], ['Alt+C', '평행 채널'], ['Alt+X', '텍스트'], ['Delete', '선택한 드로잉 삭제'], ['Ctrl+C / Ctrl+V', '드로잉 복사·붙여넣기 (다른 차트에도)'], ['Shift (그리는 중)', '수평·수직으로 고정'], ['Ctrl+Z / Ctrl+Y', '실행 취소 / 다시 실행'], ['Esc', '그리기 취소·선택 해제']]],
+      ['그리기', [['Alt+T', '추세선'], ['Alt+H', '수평선'], ['Alt+V', '수직선'], ['Alt+F', '피보나치 되돌림'], ['Alt+Shift+R', '사각형'], ['Alt+C', '평행 채널'], ['Alt+X', '텍스트'], ['Delete', '선택한 드로잉 삭제'], ['Ctrl+C / Ctrl+V', '드로잉 복사·붙여넣기 (다른 차트에도)'], ['Shift (그리는 중)', '수평·수직으로 고정'], ['Ctrl+Z / Ctrl+Y', '실행 취소 / 다시 실행'], ['Esc', '그리기 취소·선택 해제'], ['우클릭 (그리는 중)', '그리기 끝내기'], ['Ctrl+끌기', '네모 안의 드로잉 여러 개 선택'], ['Ctrl+클릭', '드로잉을 하나씩 더 선택'], ['글자 클릭', '글자를 그 자리에서 고치기']]],
       ['관심종목', [['↑ ↓', '위아래 종목으로 (목록을 누른 뒤)'], ['Delete', '선택한 종목 빼기'], ['우클릭', '플래그·섹션·복사 메뉴'], ['Ctrl+클릭 · Shift+클릭', '여러 종목 선택'], ['끌어 놓기', '순서 바꾸기'], ['Alt+W', '현재 종목 관심종목에 추가·빼기'], ['Alt+Enter', '현재 종목에 플래그'], ['Alt+Shift+W', '관심종목 열기']]]];
     dialog({ title: '단축키', body: h('div', null, ...K.map(([t, rows]) => h('div', null, h('div', { class: 'sech' }, t), ...rows.map(([a, b]) => h('div', { class: 'fr', style: { padding: '5px 0' } }, h('label', { style: { width: '190px', flex: '0 0 190px' } }, h('kbd', null, a)), h('span', { class: 'mut' }, b)))))) });
   },
@@ -2944,7 +3069,7 @@ const UI = {
     }
     T.append(h('div', { class: 'hs' }));
     this.magB = h('button', { class: 'b', title: '자석 (OHLC에 붙이기)', onclick: () => { S.magnet = (S.magnet + 1) % 3; save(); this.refreshTools(); toast(['자석 꺼짐', '약한 자석', '강한 자석'][S.magnet], '', 1200); }, html: icon('magnet') });
-    this.stayB = h('button', { class: 'b', title: '그리기 모드 유지', onclick: () => { App.stay = !App.stay; this.refreshTools(); }, html: icon('stay') });
+    this.stayB = h('button', { class: 'b', title: '계속 그리기 (한 번 켜면 끌 때까지 유지, 우클릭으로 그리기 끝내기)', onclick: () => { App.stay = !App.stay; this.refreshTools(); toast(App.stay ? '계속 그리기를 켰습니다. 우클릭하면 그리기를 끝냅니다' : '계속 그리기를 껐습니다', '', 2200); }, html: icon('stay') });
     this.lockB = h('button', { class: 'b', title: '모든 드로잉 잠금', onclick: () => { S.lockAll = !S.lockAll; save(); this.refreshTools(); }, html: icon('lock') });
     this.hideB = h('button', { class: 'b', title: '모든 드로잉 숨기기', onclick: () => { S.hideAll = !S.hideAll; save(); this.refreshTools(); App.charts.forEach(c => c.invalidate(2)); }, html: icon('eyeall') });
     this.clrB = h('button', { class: 'b dg', title: '이 종목의 드로잉 모두 삭제', onclick: () => { const c = App.chart; if (!c.dl.list.length) return toast('삭제할 드로잉이 없습니다'); dialog({ title: '드로잉 삭제', body: h('div', null, `${symTitle(c.cfg.p, c.cfg.s)}의 드로잉 ${c.dl.list.length}개를 모두 삭제할까요? 실행 취소로 되돌릴 수 있습니다.`), buttons: [{ label: '취소' }, { label: '모두 삭제', cls: 'pri', act: () => c.dl.clearAll() }] }); }, html: icon('trashall') });
@@ -2967,7 +3092,7 @@ const UI = {
   toolSheet() {
     const body = h('div'); let dlg;
     for (const [gn, keys] of DT_GROUPS) { body.append(h('div', { class: 'sech' }, gn)); body.append(h('div', { class: 'tgrid' }, keys.map(k => h('button', { class: 'b', onclick: () => { dlg.close(); this.lastTool[gn] = k; App.setTool(k); toast(DT[k].n === 1 ? '차트를 탭해 놓으세요' : '차트를 탭하거나 끌어서 그리세요', '', 2200); }, html: icon(DT[k].ico, 22) + '<span>' + DT[k].name + '</span>' })))); }
-    body.append(h('div', { class: 'sech' }, '설정'), h('div', { class: 'tgrid' }, [['자석', 'magnet', () => { S.magnet = (S.magnet + 1) % 3; save(); toast(['자석 꺼짐', '약한 자석', '강한 자석'][S.magnet], '', 1200); }], ['모드 유지', 'stay', () => { App.stay = !App.stay; toast(App.stay ? '그리기 모드 유지 켜짐' : '꺼짐', '', 1200); }], ['전체 숨기기', 'eyeall', () => { S.hideAll = !S.hideAll; save(); App.charts.forEach(c => c.invalidate(2)); }], ['전체 삭제', 'trashall', () => { App.chart.dl.clearAll(); }]].map(([l, ic, f]) => h('button', { class: 'b', onclick: () => { f(); dlg.close(); }, html: icon(ic, 22) + '<span>' + l + '</span>' }))));
+    body.append(h('div', { class: 'sech' }, '설정'), h('div', { class: 'tgrid' }, [['자석', 'magnet', () => { S.magnet = (S.magnet + 1) % 3; save(); toast(['자석 꺼짐', '약한 자석', '강한 자석'][S.magnet], '', 1200); }], [App.stay ? '계속 그리기 끄기' : '계속 그리기', 'stay', () => { App.stay = !App.stay; this.refreshTools(); toast(App.stay ? '계속 그리기를 켰습니다. 끌 때까지 유지됩니다' : '계속 그리기를 껐습니다', '', 1800); }], ['전체 숨기기', 'eyeall', () => { S.hideAll = !S.hideAll; save(); App.charts.forEach(c => c.invalidate(2)); }], ['전체 삭제', 'trashall', () => { App.chart.dl.clearAll(); }]].map(([l, ic, f]) => h('button', { class: 'b', onclick: () => { f(); dlg.close(); }, html: icon(ic, 22) + '<span>' + l + '</span>' }))));
     dlg = dialog({ title: '그리기 도구', body });
   },
   refreshTools() {
@@ -3075,7 +3200,6 @@ Object.assign(UI, {
 });
 
 /* ===== UI 대화상자: 지표, 드로잉 속성, 알림, 설정 ===== */
-const SWATCH = ['#f2b84b', '#ff9f43', '#f04452', '#ff7eb6', '#b388ff', '#3182f6', '#4cc9f0', '#2dd4bf', '#2fbf8a', '#a3e635', '#d9dfea', '#8592a6'];
 Object.assign(UI, {
   indDlg() {
     const c = App.chart, inp = h('input', { type: 'search', placeholder: '지표 검색', style: { width: '100%', marginBottom: '8px' } }), cur = h('div'), list = h('div', { class: 'list', style: { margin: '0 -14px' } });
@@ -3115,25 +3239,39 @@ Object.assign(UI, {
         const setR = () => { inst.ivv ||= {}; if (!on) inst.ivv[u] = false; else if (a <= mn && b >= mx) delete inst.ivv[u]; else inst.ivv[u] = [Math.min(a, b), Math.max(a, b)]; if (!Object.keys(inst.ivv).length) delete inst.ivv; upd(); };
         const na = num(a, v => { a = v; setR(); }, { min: mn, max: mx, step: 1 }), nb = num(b, v => { b = v; setR(); }, { min: mn, max: mx, step: 1 }); na.style.width = nb.style.width = '64px';
         return field(l, toggle(on, v => { on = v; setR(); }), na, h('span', { class: 'mut' }, '–'), nb); }));
-    dialog({ title: d.name + ' 설정', body, buttons: [{ label: '삭제', cls: 'dg bd', act: () => { c.removeInd(inst.id); } }, { label: '확인', cls: 'pri' }] });
+    dialog({ title: d.name + ' 설정', body, float: true, cls: 'fdlg', buttons: [{ label: '삭제', cls: 'dg bd', act: () => { c.removeInd(inst.id); } }, { label: '확인', cls: 'pri' }] });
   },
   /* ---- 드로잉 속성 막대 ---- */
   dEdit(c, d, fn) { DrawStore.snap(c.key); fn(); DrawStore.changed(c.key); this.propBar({ chart: c, d }); },
   propBar(e) {
-    const P = this.el.pbar, c = e.chart, d = e.d; P.innerHTML = ''; if (!d || c !== App.chart || !DT[d.type]) { P.classList.remove('show'); return; } P.classList.add('show'); const T = DT[d.type];
-    const sw = h('div', { class: 'sw', style: { background: d.st.c }, title: '색상', onclick: ev => this.colorPop(ev.currentTarget, v => this.dEdit(c, d, () => { d.st.c = v; if (T.fillable && d.st.fill) d.st.fill = v; })) });
+    const P = this.el.pbar, c = e.chart, d = e.d; P.innerHTML = ''; if (!d || c !== App.chart || !DT[d.type]) { P.classList.remove('show'); return; } P.classList.add('show'); const T = DT[d.type], grip = h('span', { class: 'grip', title: '끌어서 옮기기', html: icon('grip', 16) });
+    dragMove(P, grip, 'pbar').restore();
+    if (c.dl.many.size) { const L = c.dl, all = L.picked(), b = (ic, t, f, cls) => h('button', { class: 'b ' + (cls || ''), title: t, onclick: f, html: icon(ic, 17) });
+      P.append(grip, h('span', { style: { padding: '0 8px', fontWeight: 600 } }, all.length + '개 선택'), h('div', { class: 'sw', style: { background: d.st.c }, title: '색상', onclick: ev => this.colorPop(ev.currentTarget, v => L.editAll(x => { x.st.c = v; if (DT[x.type].fillable && x.st.fill) x.st.fill = v; }), d.st.c) }),
+        h('button', { class: 'b', title: '두께', onclick: () => { const w = ((Math.round(d.st.w) || 1) % 6) + 1; L.editAll(x => { x.st.w = w; }); } }, '두께 ' + Math.round(d.st.w)), h('button', { class: 'b', title: '선 모양', onclick: () => { const v = d.st.ls === 'dash' ? 'dot' : d.st.ls === 'dot' ? 'solid' : 'dash'; L.editAll(x => { x.st.ls = v; }); } }, { solid: '실선', dash: '점선', dot: '점' }[d.st.ls || 'solid']),
+        b(all.every(x => x.lock) ? 'lock' : 'unlock', '잠금', () => { const v = !all.every(x => x.lock); L.editAll(x => { x.lock = v; }); }), b('eyeoff', '숨기기', () => { L.editAll(x => { x.vis = false; }); L.select(null); }), b('copy', '복제', () => L.addAll(all.map(x => L.copyOf(x, 6)))), b('trash', '모두 삭제', () => L.delSel(), 'dg'), b('x', '선택 해제', () => L.select(null))); return; }
+    const sw = h('div', { class: 'sw', style: { background: d.st.c }, title: '색상', onclick: ev => this.colorPop(ev.currentTarget, v => this.dEdit(c, d, () => { d.st.c = v; if (T.fillable && d.st.fill) d.st.fill = v; }), d.st.c) });
     const btn = (ic, t, f, cls) => h('button', { class: 'b ' + (cls || ''), title: t, onclick: f, html: icon(ic, 17) });
-    const items = [h('span', { class: 'hide-m', style: { padding: '0 8px', fontWeight: 600 } }, T.name), sw];
+    const items = [grip, h('span', { class: 'hide-m', style: { padding: '0 8px 0 2px', fontWeight: 600 } }, T.name), sw];
     if (T.fillable || d.st.fa != null) items.push(h('button', { class: 'b', title: '채우기 투명도', onclick: () => this.dEdit(c, d, () => { const a = [0, .08, .16, .3, .5], k = a.findIndex(x => Math.abs(x - (d.st.fa != null ? d.st.fa : .14)) < .02); d.st.fa = a[(k + 1) % a.length]; }) }, '채움'));
     if (!T.box && d.type !== 'emoji') { items.push(h('button', { class: 'b', title: '두께', onclick: () => this.dEdit(c, d, () => { d.st.w = ((Math.round(d.st.w) || 1) % 6) + 1; }) }, '두께 ' + Math.round(d.st.w)), h('button', { class: 'b', title: '선 모양', onclick: () => this.dEdit(c, d, () => { d.st.ls = d.st.ls === 'solid' ? 'dash' : d.st.ls === 'dash' ? 'dot' : 'solid'; }) }, { solid: '실선', dash: '점선', dot: '점' }[d.st.ls || 'solid'])); }
-    if (d.x.text !== undefined || d.type === 'emoji') items.push(btn('text', '문구 수정', () => this.textDlg(d, c)));
+    if (d.x.text !== undefined || d.type === 'emoji') items.push(btn('text', '문구 수정', () => TEXTY(d) ? this.textEdit(d, c) : this.textDlg(d, c)));
     items.push(btn(d.lock ? 'lock' : 'unlock', '잠금', () => this.dEdit(c, d, () => { d.lock = !d.lock; }), d.lock ? 'on' : ''), btn('copy', '복제', () => c.dl.clone(d)), btn('gear', '상세 설정', () => this.drawSettings(c, d)), btn('trash', '삭제', () => c.dl.del(d), 'dg'), btn('x', '선택 해제', () => c.dl.select(null)));
     P.append(...items);
   },
-  colorPop(a, fn) {
-    const m = popMenu(a, []); m.innerHTML = ''; m.style.padding = '8px'; m.style.minWidth = '0'; const g = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(6,28px)', gap: '6px' } });
-    SWATCH.forEach(c0 => g.append(h('div', { class: 'sw', style: { background: c0, width: '28px', height: '28px', borderRadius: '6px', cursor: 'pointer', outline: '1px solid var(--line)' }, onclick: () => { closeMenu(); fn(c0); } })));
-    const ci = h('input', { type: 'color', style: { width: '100%', marginTop: '8px' } }); ci.onchange = () => { closeMenu(); fn(ci.value); }; m.append(g, ci);
+  colorPop(a, fn, cur) { popPanel(a, el => colorGrid(el, cur, x => { closeMenu(); fn(x); }), { cls: 'cpop' }); },
+  /* 차트 위에서 바로 글자 쓰기 (트레이딩뷰 방식). 다른 곳을 누르거나 Esc를 누르면 끝나고, 비우면 지워집니다 */
+  textEdit(d, c, fresh) {
+    if (c.dl.typing) c.dl.typing.done(); c.draw(); const { top } = c.dl.at(d), P = c.dl.px(d), b = d._bb || { x: P[P.length - 1].x, y: P[P.length - 1].y - 10, w: 80, h: 22 }, fs = Math.max(d.st.fs || 13, 12), fill = d.type !== 'text' && d.st.fill, was = d.x.text || '';
+    const ta = h('textarea', { class: 'tedit', rows: 1, spellcheck: false, placeholder: '글자 입력', style: { left: Math.max(2, b.x - 5) + (S.axSide === 'left' ? c.AW : 0) + 'px', top: Math.max(2, b.y + top - 4) + 'px', fontSize: fs + 'px', fontWeight: d.x.bold ? 600 : 400, fontStyle: d.x.ital ? 'italic' : '', color: d.st.c, background: fill || 'var(--bg)' } }); ta.value = was === DT[d.type].x.text ? '' : was;
+    const size = () => { ta.style.width = ta.style.height = '0'; ta.style.width = clamp(ta.scrollWidth + 14, 90, Math.max(120, c.plotW - b.x - 10)) + 'px'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
+    let over = false; const done = keep => { if (over) return; over = true; document.removeEventListener('pointerdown', out, true); offV(); c.dl.typing = null; const v = ta.value.replace(/\s+$/, ''); ta.remove(); c.invalidate(2);
+      if (keep === false && !fresh) return; const L = c.dl.list, now = L.find(x => x.id === d.id); if (!now) return;
+      if (!v) { if (fresh) { const s = c.dl.st; L.splice(L.indexOf(now), 1); s.undo.pop(); DrawStore.changed(c.key); c.dl.select(null); } else c.dl.del(now); return; }
+      if (v !== now.x.text) { if (!fresh) DrawStore.snap(c.key); now.x.text = v; DrawStore.changed(c.key); this.propBar({ chart: c, d: now }); } };
+    const out = e => { if (e.target !== ta && !e.target.closest('.pbar,.menu')) done(); }, offV = Bus.on('view', x => { if (x === c) done(); });
+    ta.oninput = size; ta.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') done(false); else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) done(); }; document.addEventListener('pointerdown', out, true);
+    c.dl.typing = { id: d.id, done }; c.root.append(ta); size(); ta.focus(); if (!fresh) ta.setSelectionRange(ta.value.length, ta.value.length); c.invalidate(2);
   },
   textDlg(d, c) {
     if (d.type === 'emoji') { const g = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: '6px' } }); let dlg; EMOJI.forEach(e => g.append(h('button', { class: 'b bd', style: { fontSize: '22px', height: '46px' }, onclick: () => { this.dEdit(c, d, () => { d.x.ch = e; }); dlg.close(); } }, e))); dlg = dialog({ title: '이모지 선택', body: g }); return; }
@@ -3170,22 +3308,22 @@ Object.assign(UI, {
         const na = num(a, v => { a = v; setR(); }, { min: mn, max: mx, step: 1 }), nb = num(b, v => { b = v; setR(); }, { min: mn, max: mx, step: 1 }); na.style.width = nb.style.width = '64px';
         return field(l, toggle(on, v => { on = v; setR(); }), na, h('span', { class: 'mut' }, '–'), nb); }));
     body.append(h('div', { class: 'sech' }, '관리'), field('잠금', toggle(d.lock, v => E(() => { d.lock = v; }))), field('표시', toggle(d.vis !== false, v => E(() => { d.vis = v; }))), field('순서', h('button', { class: 'b bd', onclick: () => c.dl.order(d, 'front') }, '맨 앞으로'), h('button', { class: 'b bd', onclick: () => c.dl.order(d, 'back') }, '맨 뒤로')));
-    const dlg = dialog({ title: T.name + ' 설정', body, buttons: [{ label: '삭제', cls: 'dg bd', act: () => { c.dl.del(d); } }, { label: '닫기', cls: 'pri' }] });
+    const off = Bus.on('sel', e => { if (!e.d || e.d.id !== d.id) dlg.close(); }), dlg = dialog({ title: T.name + ' 설정', body, float: true, cls: 'fdlg', onClose: () => off(), buttons: [{ label: '삭제', cls: 'dg bd', act: () => { c.dl.del(d); } }, { label: '닫기', cls: 'pri' }] });
   },
   /* ---- 알림 만들기/수정 ---- */
   alertDlg(a, opt = {}) {
     const c = opt.chart || App.chart, last = c.ds && c.ds.bars.length ? c.ds.bars[c.ds.bars.length - 1].c : 0;
-    const m = a ? deep({ ...a, st: undefined, _pv: undefined }) : { kind: 'price', op: 'up', val: +(opt.price || last).toPrecision(8), iv: c.cfg.iv, freq: 'once', exp: null, msg: '', p: c.cfg.p, s: c.cfg.s, did: null, ind: { t: 'rsi', p: { len: 14, level: 70 } } };
+    const m = a ? deep({ ...a, st: undefined, _pv: undefined }) : { kind: 'price', op: 'cross', val: +(opt.price || last).toPrecision(8), iv: c.cfg.iv, freq: 'once', exp: null, msg: '', p: c.cfg.p, s: c.cfg.s, did: null, ind: { t: 'rsi', p: { len: 14, level: 70 } } };
     if (!m.ind) m.ind = { t: 'rsi', p: { len: 14, level: 70 } };
-    if (!a && opt.ind) { m.kind = 'ind'; m.ind = deep(opt.ind); m.op = 'up'; if (opt.iv) m.iv = opt.iv; }
+    if (!a && opt.ind) { m.kind = 'ind'; m.ind = deep(opt.ind); m.op = 'cross'; if (opt.iv) m.iv = opt.iv; }
     if (!a && opt.did) { m.kind = 'draw'; m.did = opt.did; m.op = (DrawStore.get(keyOf(m.p, m.s)).list.find(d => d.id === opt.did) || {}).type === 'channel' ? 'exit' : 'cross'; }
     const body = h('div'), sec = h('div'); const symB = h('button', { class: 'b bd', onclick: () => { this.symbolDlg(x => { m.p = x.p; m.s = x.s; symB.textContent = symTitle(m.p, m.s); render(); }); } }, symTitle(m.p, m.s));
     const sel = (opts, cur, fn) => { const s = h('select', { onchange: () => fn(s.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(cur) }, l))); return s; };
     const render = () => {
       sec.innerHTML = '';
-      if (m.kind === 'price') { if (!['up', 'down', 'cross', 'gt', 'lt', 'enter', 'exit'].includes(m.op)) m.op = 'up'; const ch = m.op === 'enter' || m.op === 'exit'; if (ch && !(m.val2 > 0)) m.val2 = +(m.val * 1.02).toPrecision(8); sec.append(field('조건', sel([['up', '가격이 위로 돌파'], ['down', '가격이 아래로 돌파'], ['cross', '가격이 교차'], ['gt', '가격이 이상이 됨'], ['lt', '가격이 이하가 됨'], ['enter', '채널 안으로 들어옴'], ['exit', '채널 밖으로 나감']], m.op, v => { m.op = v; render(); })), field(ch ? '아래 가격' : '가격', num(m.val, v => { m.val = v; }), h('button', { class: 'b bd', onclick: () => { m.val = last; render(); } }, '현재가')), ch ? field('위 가격', num(m.val2, v => { m.val2 = v; })) : null); }
-      else if (m.kind === 'draw') { const L = DrawStore.get(keyOf(m.p, m.s)).list.filter(d => ['hline', 'hray', 'trend', 'ray', 'ext', 'info', 'channel'].includes(d.type)); if (!L.length) sec.append(h('div', { class: 'empty' }, '이 종목에 추세선·수평선 같은 선 드로잉이 없습니다. 먼저 선을 그려 주세요.')); else { if (!L.find(d => d.id === m.did)) m.did = L[0].id; const isCh = (L.find(d => d.id === m.did) || {}).type === 'channel', ops = isCh ? [['enter', '채널 안으로 진입'], ['exit', '채널 밖으로 이탈'], ['up', '위쪽 선을 위로 돌파'], ['down', '아래쪽 선을 아래로 돌파']] : [['up', '가격이 위로 돌파'], ['down', '가격이 아래로 돌파'], ['cross', '가격이 교차']]; if (!ops.some(o => o[0] === m.op)) m.op = ops[0][0]; sec.append(field('드로잉', sel(L.map((d, k) => [d.id, `${DT[d.type].name} #${k + 1}`]), m.did, v => { m.did = v; render(); })), field('조건', sel(ops, m.op, v => { m.op = v; })), isCh || ['trend', 'info'].includes((L.find(d => d.id === m.did) || {}).type) ? h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 6px' } }, '알림은 선을 오른쪽으로 이어서 지금 시각의 값과 비교합니다 (연장하지 않은 선도 같음).') : null); } }
-      else if (m.ind.t === 'gen') { const g = m.ind.p ||= {}; if (!IND[g.key]) g.key = 'rsi'; const d = IND[g.key]; g.ip ||= {}; d.params.forEach(q => { if (g.ip[q.k] == null) g.ip[q.k] = q.d; }); const pls = d.plots.filter(x => x.k && x.t !== 'fill' && x.t !== 'cloud'); if (!pls.find(x => x.k === g.pk)) g.pk = pls[0] && pls[0].k; g.tk ||= '__v'; if (g.v == null) g.v = d.levels ? d.levels[d.levels.length - 1] : 0; if (!IALERT.gen.ops.includes(m.op)) m.op = 'up';
+      if (m.kind === 'price') { if (!['up', 'down', 'cross', 'gt', 'lt', 'enter', 'exit'].includes(m.op)) m.op = 'cross'; const ch = m.op === 'enter' || m.op === 'exit'; if (ch && !(m.val2 > 0)) m.val2 = +(m.val * 1.02).toPrecision(8); sec.append(field('조건', sel([['cross', '상·하향 돌파'], ['up', '상향 돌파'], ['down', '하향 돌파'], ['gt', '가격이 이상이 됨'], ['lt', '가격이 이하가 됨'], ['enter', '채널 안으로 들어옴'], ['exit', '채널 밖으로 나감']], m.op, v => { m.op = v; render(); })), field(ch ? '아래 가격' : '가격', num(m.val, v => { m.val = v; }), h('button', { class: 'b bd', onclick: () => { m.val = last; render(); } }, '현재가')), ch ? field('위 가격', num(m.val2, v => { m.val2 = v; })) : ''); }
+      else if (m.kind === 'draw') { const L = DrawStore.get(keyOf(m.p, m.s)).list.filter(d => ['hline', 'hray', 'trend', 'ray', 'ext', 'info', 'channel'].includes(d.type) && !d.pane); if (!L.length) sec.append(h('div', { class: 'empty' }, '이 종목에 추세선·수평선 같은 선 드로잉이 없습니다. 먼저 선을 그려 주세요.')); else { if (!L.find(d => d.id === m.did)) m.did = L[0].id; const isCh = (L.find(d => d.id === m.did) || {}).type === 'channel', ops = isCh ? [['enter', '채널 안으로 진입'], ['exit', '채널 밖으로 이탈'], ['up', '위쪽 선을 위로 돌파'], ['down', '아래쪽 선을 아래로 돌파']] : [['cross', '상·하향 돌파'], ['up', '상향 돌파'], ['down', '하향 돌파']]; if (!ops.some(o => o[0] === m.op)) m.op = ops[0][0]; sec.append(field('드로잉', sel(L.map((d, k) => [d.id, `${DT[d.type].name} #${k + 1}`]), m.did, v => { m.did = v; render(); })), field('조건', sel(ops, m.op, v => { m.op = v; })), isCh || ['trend', 'info'].includes((L.find(d => d.id === m.did) || {}).type) ? h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 6px' } }, '알림은 선을 오른쪽으로 이어서 지금 시각의 값과 비교합니다 (연장하지 않은 선도 같음).') : ''); } }
+      else if (m.ind.t === 'gen') { const g = m.ind.p ||= {}; if (!IND[g.key]) g.key = 'rsi'; const d = IND[g.key]; g.ip ||= {}; d.params.forEach(q => { if (g.ip[q.k] == null) g.ip[q.k] = q.d; }); const pls = d.plots.filter(x => x.k && x.t !== 'fill' && x.t !== 'cloud'); if (!pls.find(x => x.k === g.pk)) g.pk = pls[0] && pls[0].k; g.tk ||= '__v'; if (g.v == null) g.v = d.levels ? d.levels[d.levels.length - 1] : 0; if (!IALERT.gen.ops.includes(m.op)) m.op = 'cross';
         const vf = field('값', num(g.v, v => { g.v = v; }, { step: 'any' })); vf.style.display = g.tk === '__v' ? '' : 'none';
         sec.append(field('알림 종류', sel(Object.entries(IALERT).map(([k, v]) => [k, v.name]), m.ind.t, v => { m.ind.t = v; m.ind.p = {}; (IALERT[v].params || []).forEach(q => m.ind.p[q.k] = q.d); render(); })),
           field('지표', sel(IND_ORDER.map(k => [k, IND[k].name + ' (' + IND[k].s + ')']), g.key, v => { g.key = v; g.ip = {}; g.pk = null; g.tk = '__v'; g.v = null; render(); })),
@@ -3201,7 +3339,7 @@ Object.assign(UI, {
       field('만료', sel([['0', '없음'], ['1', '1일'], ['7', '7일'], ['30', '30일']], m.exp ? '0' : '0', v => { m.exp = +v ? Date.now() + +v * 864e5 : null; })), field('메모', (() => { const i = h('input', { type: 'text', value: m.msg || '', placeholder: '알림에 함께 표시할 문구', style: { width: '100%' } }); i.oninput = () => { m.msg = i.value; }; return i; })()), field('웹훅 URL', (() => { const i = h('input', { type: 'url', value: m.wh || '', placeholder: 'https://… (선택)', style: { width: '100%' } }); i.oninput = () => { m.wh = i.value.trim(); }; return i; })()), h('div', { class: 'mut', style: { fontSize: '11.5px', margin: '-2px 0 4px' } }, '웹훅을 넣으면 알림이 울릴 때 메모를 본문으로 보냅니다 (https 주소만). 메모에 {{ticker}} {{exchange}} {{close}} {{interval}} {{time}} {{desc}} 를 쓸 수 있습니다.'),
       h('div', { class: 'mut', style: { marginTop: '10px', lineHeight: 1.6 } }, '알림은 이 화면(탭)이 열려 있는 동안 동작합니다. 모바일은 화면을 켜 둔 상태에서만 확실히 울립니다. 설정에서 소리, 진동, 텔레그램을 켤 수 있습니다.'));
     render();
-    dialog({ title: a ? '알림 수정' : '알림 만들기', body, buttons: [a ? { label: '삭제', cls: 'dg bd', act: () => { Alerts.remove(a.id); } } : { label: '취소' }, { label: '저장', cls: 'pri', act: () => { if (m.wh && !/^https:\/\/[^\s]+$/i.test(m.wh)) { toast('웹훅 주소는 https:// 로 시작해야 합니다', 'bad'); return false; } if (m.kind === 'price' && !(m.val > 0)) { toast('가격을 입력하세요', 'bad'); return false; } if (m.kind === 'price' && (m.op === 'enter' || m.op === 'exit') && !(m.val2 > 0 && m.val2 !== m.val)) { toast('채널의 위 가격을 아래 가격과 다르게 입력하세요', 'bad'); return false; } if (m.kind === 'draw' && !m.did) { toast('드로잉을 선택하세요', 'bad'); return false; } if (a) { Object.assign(a, m); a.st = {}; a.on = true; save(); Alerts.sync(); App.charts.forEach(x => x.invalidate(2)); } else Alerts.add(m); toast('알림을 저장했습니다', 'ok', 1800); } }] });
+    dialog({ title: a ? '알림 수정' : '알림 만들기', body, float: true, cls: 'fdlg', buttons: [a ? { label: '삭제', cls: 'dg bd', act: () => { Alerts.remove(a.id); } } : { label: '취소' }, { label: '저장', cls: 'pri', act: () => { if (m.wh && !/^https:\/\/[^\s]+$/i.test(m.wh)) { toast('웹훅 주소는 https:// 로 시작해야 합니다', 'bad'); return false; } if (m.kind === 'price' && !(m.val > 0)) { toast('가격을 입력하세요', 'bad'); return false; } if (m.kind === 'price' && (m.op === 'enter' || m.op === 'exit') && !(m.val2 > 0 && m.val2 !== m.val)) { toast('채널의 위 가격을 아래 가격과 다르게 입력하세요', 'bad'); return false; } if (m.kind === 'draw' && !m.did) { toast('드로잉을 선택하세요', 'bad'); return false; } askNotify(); if (a) { Object.assign(a, m); a.st = {}; a.on = true; a.hits = 0; save(); Alerts.sync(); App.charts.forEach(x => x.invalidate(2)); } else Alerts.add(m); toast('알림을 저장했습니다', 'ok', 1800); } }] });
   },
   /* ---- 설정 ---- */
   settings(tab) {
@@ -3240,7 +3378,7 @@ Object.assign(UI, {
     const root = h('div', { class: 'stabs' }), nav = h('div', { class: 'snav' }), view = h('div', { class: 'sview' });
     const show = k => { [...nav.children].forEach(b => b.classList.toggle('on', b.dataset.k === k)); view.innerHTML = ''; view.append(panes[k]); };
     order.forEach(([k, l]) => nav.append(h('button', { class: 'b', 'data-k': k, onclick: () => show(k) }, l)));
-    root.append(nav, view); const d = dialog({ title: '설정', body: root, cls: 'sdlg' }); show(panes[tab] ? tab : 'sym');
+    root.append(nav, view); const d = dialog({ title: '설정', body: root, cls: 'sdlg', float: true }); show(panes[tab] ? tab : 'sym');
   },
   netChanged() { Q.subs.forEach(e => e.off && e.off()); Q.subs.clear(); Q.m.clear(); DSM.reset(); Alerts.unsubAll(); this.buildCharts(); Alerts.sync(); Bus.emit('netui'); this.refreshTop(); },
   exportAll() { const dr = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('candela:dr:')) dr[k.slice(11)] = JSON.parse(localStorage.getItem(k)); } } catch (e) { } Object.keys(DrawStore.m).forEach(k => dr[k] = DrawStore.m[k].list); return JSON.stringify({ app: 'candela', v: 1, state: { ...S, integ: { ...S.integ, token: '' }, ntf: { ...S.ntf, tgTok: '' }, alerts: S.alerts.map(x => { const r = { ...x }; delete r.wh; return r; }) }, drawings: dr }); },
@@ -3607,14 +3745,14 @@ Object.assign(UI, {
 
 /* ===== 키보드와 시작 ===== */
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { const od = document.querySelectorAll('.ovl'); if (od.length && od[od.length - 1]._close) { od[od.length - 1]._close(); return; } }
+  if (e.key === 'Escape') { if ($('.menu')) { closeMenu(); return; } const od = document.querySelectorAll('.ovl'); if (od.length && od[od.length - 1]._close) { od[od.length - 1]._close(); return; } }
   const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
   const c = App.chart; if (!c) return; const k = e.key, mod = e.ctrlKey || e.metaKey;
-  if (k === 'Escape') { closeMenu(); if (c.rpSel) c.stopRp(); else if (c.dl.cre) c.dl.cancel(); else if (App.tool) App.setTool(null); else c.dl.select(null); return; }
+  if (k === 'Escape') { closeMenu(); if (c.rpSel) c.stopRp(); else if (c.dl.cre || c.dl.one) c.dl.cancel(); else if (App.tool) App.setTool(null); else c.dl.select(null); return; }
   if (k === 'Delete' || k === 'Backspace') { if (c.dl.delSel()) e.preventDefault(); return; }
   /* 드로잉 복사·붙여넣기 (트레이딩뷰처럼 다른 차트·종목에도): 같은 시각·가격에 붙입니다. 같은 차트면 몇 봉 옆에 */
-  if (mod && k.toLowerCase() === 'c' && !String(window.getSelection && window.getSelection() || '')) { const d = c.dl.cur(); if (d) { App.dclip = { d: deep(d), cid: c.id }; toast('드로잉을 복사했습니다 (Ctrl+V로 붙여넣기)', 'ok', 1400); e.preventDefault(); } return; }
-  if (mod && k.toLowerCase() === 'v' && App.dclip) { e.preventDefault(); const n = deep(App.dclip.d); n.id = uid(); n.lock = false; for (const q in n) if (q[0] === '_') delete n[q]; if (App.dclip.cid === c.id) n.pts = n.pts.map(p => ({ t: c.i2t(c.t2i(p.t) + 6), p: p.p })); DrawStore.snap(c.key); c.dl.list.push(n); DrawStore.changed(c.key); c.dl.select(n.id); c.invalidate(2); return; }
+  if (mod && k.toLowerCase() === 'c' && !String(window.getSelection && window.getSelection() || '')) { const ds = c.dl.picked(); if (ds.length) { App.dclip = { ds: deep(ds), cid: c.id }; toast(`드로잉${ds.length > 1 ? ' ' + ds.length + '개' : ''}를 복사했습니다 (Ctrl+V로 붙여넣기)`.replace('드로잉를', '드로잉을'), 'ok', 1400); e.preventDefault(); } return; }
+  if (mod && k.toLowerCase() === 'v' && App.dclip) { e.preventDefault(); c.dl.addAll(App.dclip.ds.map(d => c.dl.copyOf(d, App.dclip.cid === c.id ? 6 : 0))); return; }
   if (mod && k.toLowerCase() === 'z') { e.preventDefault(); if (!e.shiftKey && c.indTrash && DrawStore.ver === c.indTrash.dv && Date.now() - c.indTrash.t < 120000) { c.undoInd(); return; } e.shiftKey ? c.dl.redo() : c.dl.undo(); return; }
   if (mod && k.toLowerCase() === 'y') { e.preventDefault(); c.dl.redo(); return; }
   if (k === 'Enter' && !e.altKey) { c.dl.finishPath(); return; }
