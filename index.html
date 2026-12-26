@@ -1042,13 +1042,13 @@ Object.assign(IND, {
 let IND_ORDER = ['sma', 'ema', 'wma', 'hma', 'vwma', 'dema', 'bb', 'kc', 'env', 'vwap', 'ichi', 'st', 'psar', 'dc', 'rsi', 'srsi', 'macd', 'stoch', 'atr', 'cci', 'mom', 'ao', 'obv', 'mfi', 'cmf', 'adx', 'aroon', 'wr', 'roc', 'trix'];
 
 /* ===== 트레이딩뷰 내장 지표 추가 (2차) ===== */
-const PLN = { hist: '히스토그램', macd: 'MACD', sig: '시그널', up: '위', lo: '아래', dn: '아래', ba: '기준', ma: '평균', mid: '중간', k: '%K', d: '%D', rsi: 'RSI', cv: '전환선', bs: '기준선', lag: '후행스팬', a: '선행스팬 A', b: '선행스팬 B', t: '값', g: '시그널', p: '+', m: '−' };
+const PLN = { vw: 'VWAP', u1: '밴드 1 위', l1: '밴드 1 아래', u2: '밴드 2 위', l2: '밴드 2 아래', u3: '밴드 3 위', l3: '밴드 3 아래', hist: '히스토그램', macd: 'MACD', sig: '시그널', up: '위', lo: '아래', dn: '아래', ba: '기준', ma: '평균', mid: '중간', k: '%K', d: '%D', rsi: 'RSI', cv: '전환선', bs: '기준선', lag: '후행스팬', a: '선행스팬 A', b: '선행스팬 B', t: '값', g: '시그널', p: '+', m: '−' };
 /* 지표를 차트 위/별도 패널 어디에 그릴지 (트레이딩뷰 '옮기기'). 가격 계열 지표만 새 패널로 뺄 수 있습니다 */
 const isOv = i => i.pane ? false : !!IND[i.key].ov;
 /* 다른 지표 패널에 합쳐진 지표면 그 패널 주인 (트레이딩뷰 '위 패널로 합치기') */
 const pgOf = (inds, i) => i.pg && !isOv(i) ? inds.find(x => x.id === i.pg && x !== i && !isOv(x) && !x.pg) || null : null;
 /* 지표 분류 (트레이딩뷰 지표 창의 분류처럼) */
-const IND_CAT = [['ma', '이동평균', 'sma ema wma smma kama hma vwma dema tema alma lsma alli marib macross mcg'], ['trend', '추세·채널', 'bb kc env dc ichi st psar piv pivhl zz afib frac vwap cks median hl52'], ['osc', '오실레이터', 'rsi rsidiv crsi rci bop klinger srsi macd stoch cci mom ao wr roc trix tsi uo cmo fisher copp dpo bbp ppo rvgi kst smi bbpow'], ['vol', '변동성·추세 강도', 'atr adr ulcer bbw chop hv vortex adx aroon sd mass rvi'], ['volu', '거래량', 'obv mfi cmf ad chosc pvt efi volosc netvol eom']];
+const IND_CAT = [['cus', '커스텀 지표', 'vwapsig'], ['ma', '이동평균', 'sma ema wma smma kama hma vwma dema tema alma lsma alli marib macross mcg'], ['trend', '추세·채널', 'bb kc env dc ichi st psar piv pivhl zz afib frac vwap cks median hl52'], ['osc', '오실레이터', 'rsi rsidiv crsi rci bop klinger srsi macd stoch cci mom ao wr roc trix tsi uo cmo fisher copp dpo bbp ppo rvgi kst smi bbpow'], ['vol', '변동성·추세 강도', 'atr adr ulcer bbw chop hv vortex adx aroon sd mass rvi'], ['volu', '거래량', 'obv mfi cmf ad chosc pvt efi volosc netvol eom']];
 const indCat = k => { for (const [c, , ks] of IND_CAT) if (ks.split(' ').includes(k)) return c; return 'etc'; };
 const plName = x => x.tag || (x.t === 'segs' ? '다이버전스 선 (상승)' : PLN[x.k] || x.k);
 const shiftA = (a, d) => { const r = nanA(a.length + d); for (let i = 0; i < a.length; i++) r[i + d] = a[i]; return r; };
@@ -1156,6 +1156,62 @@ Object.assign(IND, {
     /* 봉 단위와 상관없이 지난 364일(시간 기준) 안의 최고가·최저가 */
     calc: X => { const T = X.t, L = X.c.length, h = nanA(L), l = nanA(L), W = 364 * 864e5, qh = [], ql = []; let s0 = 0;
       for (let i = 0; i < L; i++) { while (T[i] - T[s0] > W) s0++; while (qh.length && X.h[qh[qh.length - 1]] <= X.h[i]) qh.pop(); qh.push(i); while (ql.length && X.l[ql[ql.length - 1]] >= X.l[i]) ql.pop(); ql.push(i); while (qh[0] < s0) qh.shift(); while (ql[0] < s0) ql.shift(); h[i] = X.h[qh[0]]; l[i] = X.l[ql[0]]; } return { h, l }; } },
+  /* ---- 커스텀 지표: 사용자가 트레이딩뷰에서 만든 'VWAP Signal System 5M'을 옮기고 다듬은 것 ----
+     파동 = 하루 안에서 MACD 히스토그램이 음수로 이어진 구간. 파동마다 최저가, 가장 낮은 RSI, 가장 낮은 MACD를 봅니다.
+     P1: 최저가가 그 봉의 -1σ 아래인 파동. P2·P3: 그 뒤에 저가는 더 낮고 RSI·MACD는 더 높은 파동 (상승 다이버전스).
+     마감된 봉으로만 판정하므로 나온 시그널은 사라지지 않습니다. */
+  vwapsig: { name: 'VWAP 시그널 5M', s: 'VWAP 시그널', ov: 1, brief: 1, only: 3e5,
+    params: [P('m1', '밴드 1 배수', 1, .1, 10, .1), P('m2', '밴드 2 배수', 2, .1, 10, .1), P('m3', '밴드 3 배수', 3, .1, 10, .1), P('f', 'MACD 단기', 12), P('sl', 'MACD 장기', 26), P('g', 'MACD 시그널', 9, 1, 50), P('rl', 'RSI 기간', 14), P('bn', '시그널: 연속 양봉 수', 2, 1, 10), P('hp', '과열 기준 (MACD ÷ 가격, %)', .07, .01, 5, .01), P('hn', '과열로 볼 봉 수', 3, 1, 50),
+      ...[['bd', '밴드'], ['pv', '피봇 라벨 (P1·P2·P3)'], ['sg', '시그널 라벨'], ['dl', '상다 선'], ['vc', 'VWAP Check 라벨']].map(([k, l]) => ({ ...P(k, l, 1), o: [[1, '켜기'], [0, '끄기']] }))],
+    plots: [{ k: 'vw', t: 'line', c: '#5b8cff', w: 2 }, { t: 'fill', a: 'vw', b: 'u1', c: '#0a9d10' }, { t: 'fill', a: 'vw', b: 'l1', c: '#0a9d10' }, { t: 'fill', a: 'u1', b: 'u2', c: '#c07402' }, { t: 'fill', a: 'l1', b: 'l2', c: '#c07402' }, { t: 'fill', a: 'u2', b: 'u3', c: '#c62828' }, { t: 'fill', a: 'l2', b: 'l3', c: '#c62828' },
+      ...[['1', '#0a9d10'], ['2', '#c07402'], ['3', '#c62828']].flatMap(([n, c]) => [{ k: 'u' + n, t: 'line', c, w: 1, mute: 1 }, { k: 'l' + n, t: 'line', c, w: 1, mute: 1 }]), { t: 'marks' }],
+    calc: (X, p) => {
+      const L = X.c.length, vw = nanA(L), band = [1, 2, 3].map(() => [nanA(L), nanA(L)]), marks = [], lines = [], ms = 3e5;
+      const out = { vw, u1: band[0][0], l1: band[0][1], u2: band[1][0], l2: band[1][1], u3: band[2][0], l3: band[2][1], marks, lines };
+      if (barMs(X.t) !== ms) return out;
+      const M = IND.macd.calc({ c: X.c }, { f: p.f, s: p.sl, g: p.g }), macd = M.macd, sig = M.sig, h = M.hist, rsi = IND.rsi.calc({ c: X.c }, { len: p.rl }).rsi, low1 = nanA(L);
+      const GO = '#4caf50', BAD = '#f23645', OFF = '#787b86';
+      /* 하루의 시작: 24시간 시장은 UTC 0시(한국 9시), 밤에 쉬는 시장은 쉰 뒤 첫 봉 */
+      let rest = 0, days = 1; for (let i = 1; i < L; i++) { if (X.t[i] - X.t[i - 1] >= 108e5) rest++; if (Math.floor(X.t[i] / 864e5) !== Math.floor(X.t[i - 1] / 864e5)) days++; }
+      const nightly = rest >= 1 && rest >= (days - 1) * .5, opens = i => nightly ? X.t[i] - X.t[i - 1] >= 108e5 : Math.floor(X.t[i] / 864e5) !== Math.floor(X.t[i - 1] / 864e5);
+      let W = 0, mean = 0, S2 = 0, w = null, P1 = null, P2 = null, m1 = null, m2 = null, ln = null, hot = 0, bull = 0, fired = false, seen = false;
+      const mark = (on, i, v, lab, c, up, at, x) => { const m = { i, v, lab, c, fg: '#fff', up, at, ...x }; if (on) marks.push(m); return m; };
+      const drop = () => { P1 = P2 = m1 = m2 = ln = null; bull = 0; fired = seen = false; };
+      const broken = why => { if (ln) ln.c = BAD; m1.lab = 'P1 ✕ ' + why; m1.c = BAD; drop(); };       // 상다가 깨짐
+      const over = why => { if (ln) ln.c = OFF; else { m1.lab = 'P1 ' + why; m1.c = OFF; } drop(); };  // 깨지지 않고 끝남
+      for (let i = 0; i < L; i++) {
+        const first = i > 0 && opens(i); if (first) { W = mean = S2 = 0; }
+        const x = (X.h[i] + X.l[i] + X.c[i]) / 3, q = X.v[i]; if (q > 0) { W += q; const d = x - mean; mean += d * q / W; S2 += q * d * (x - mean); }
+        if (!W) vw[i] = x; else { vw[i] = mean; }
+        const sd = W ? Math.sqrt(Math.max(S2 / W, 0)) : 0; low1[i] = vw[i] - sd * p.m1; if (p.bd) [p.m1, p.m2, p.m3].forEach((k, j) => { band[j][0][i] = vw[i] + sd * k; band[j][1][i] = vw[i] - sd * k; });
+        if (i === L - 1 && Date.now() < X.t[i] + ms) break; // 진행 중인 봉은 판정하지 않습니다
+        if (first) { if (P1) over('세션 종료'); w = null; hot = 0; }
+        const neg = h[i] < 0, pos = h[i] >= 0; let ended = null;
+        if (neg) {
+          if (!w) w = { low: Infinity, rsi: Infinity, macd: Infinity, i: -1, out: false };
+          if (X.l[i] < w.low) { w.low = X.l[i]; w.i = i; w.out = X.l[i] < low1[i]; } if (rsi[i] < w.rsi) w.rsi = rsi[i]; if (macd[i] < w.macd) w.macd = macd[i]; hot = 0;
+        } else if (pos) { ended = w; w = null; if (h[i] > 0 && macd[i] / X.c[i] * 100 >= p.hp) hot++; }
+        /* 새 저점: 상다가 이어지는지, 깨졌는지 */
+        if (P1 && w) {
+          const same = P2 && P2.w === w, ref = P2 ? P2.low : P1.low, lower = w.low < ref && w.out;
+          if ((lower || same) && w.rsi < P1.rsi) broken('RSI 이탈');
+          else if ((lower || same) && w.macd < P1.macd) broken('MACD 이탈');
+          else if (lower) {
+            if (same) { m2.i = w.i; m2.v = w.low; m2.at = i; ln.i1 = w.i; ln.v1 = w.low; } // 같은 파동에서 저점을 더 낮춤: 표시를 옮깁니다
+            else { if (ln) ln.c = OFF; m2 = mark(p.pv, w.i, w.low, P2 ? 'P3✓' : 'P2✓', P2 ? '#ff9800' : '#8fa31a', 1, i); ln = { i0: P1.i, v0: P1.low, i1: w.i, v1: w.low, c: GO }; if (p.dl) lines.push(ln); }
+            P2 = { low: w.low, w }; bull = 0; fired = seen = false;
+          }
+        }
+        if (P1 && hot >= p.hn) over('MACD 과열');
+        if (!P1 && ended && ended.out && hot < p.hn) { P1 = { ...ended }; m1 = mark(p.pv, P1.i, P1.low, 'P1✓', GO, 1, i); seen = false; }
+        if (P1 && !seen && X.h[i] >= vw[i]) { seen = true; mark(p.vc, i, X.h[i], 'VWAP\nCheck✓', '#2962ff', 0, i); }
+        if (P2 && !fired) {
+          bull = X.c[i] > X.o[i] ? bull + 1 : 0; const gc = macd[i - 1] <= sig[i - 1] && macd[i] > sig[i];
+          if (bull >= p.bn || gc) { fired = true; mark(p.sg, i, X.h[i], `🚀 SIGNAL\n(${bull >= p.bn ? p.bn + '양봉' : '5분골크'})`, '#00e676', 0, i, { fg: '#111', sig: 1 }); }
+        }
+      }
+      return out;
+    } },
   /* RSI 다이버전스 (트레이딩뷰 내장 'RSI Divergence Indicator'와 같은 규칙: 좌우 봉 수로 RSI 피봇을 찾고, 이웃한 두 피봇 사이 가격과 RSI 방향을 비교) */
   rsidiv: { name: 'RSI 다이버전스', s: 'RSI Div', params: [P('len', 'RSI 기간', 14), P('lbL', '피봇 왼쪽 봉', 5, 1, 50, 1), P('lbR', '피봇 오른쪽 봉', 5, 1, 50, 1), P('rmin', '피봇 간격 최소', 5, 1, 500, 1), P('rmax', '피봇 간격 최대', 60, 2, 1000, 1), { ...P('hid', '숨은 다이버전스', 0), o: [[0, '끄기'], [1, '켜기']] }],
     levels: [30, 70], bands: 1, range: [0, 100], plots: [{ k: 'r', t: 'line', c: '#b388ff' }, { t: 'segs', s: 'dv', c: '#2fbf8a', c2: '#f04452' }],
@@ -1204,7 +1260,7 @@ IND_ORDER.splice(IND_ORDER.indexOf('dc') + 1, 0, 'piv', 'zz', 'afib');
 IND_ORDER.push('bbp', 'bbw', 'chop', 'vortex', 'dpo', 'hv', 'tsi', 'uo', 'efi', 'ad', 'chosc', 'pvt', 'cmo', 'fisher', 'copp');
 IND_ORDER.splice(IND_ORDER.indexOf('alli') + 1, 0, 'marib', 'macross', 'mcg', 'frac');
 IND_ORDER.push('sd', 'ppo', 'volosc', 'netvol', 'eom', 'mass', 'rvgi', 'rvi', 'kst', 'bbpow', 'smi');
-IND_ORDER.splice(IND_ORDER.indexOf('rsi') + 1, 0, 'rsidiv');
+IND_ORDER.splice(IND_ORDER.indexOf('rsi') + 1, 0, 'rsidiv'); IND_ORDER.splice(IND_ORDER.indexOf('vwap') + 1, 0, 'vwapsig');
 IND_ORDER.splice(IND_ORDER.indexOf('wma') + 1, 0, 'smma', 'kama'); IND_ORDER.splice(IND_ORDER.indexOf('rsidiv') + 1, 0, 'crsi', 'rci'); IND_ORDER.push('bop', 'klinger', 'ulcer', 'adr', 'cks', 'median', 'pivhl', 'hl52');
 function newInd(key) {
   const d = IND[key], inst = { id: uid(), key, params: {}, colors: {}, vis: true };
@@ -1214,8 +1270,8 @@ function newInd(key) {
 }
 /* 다른 지표를 소스로 쓰기 (트레이딩뷰 '지표 위의 지표'): src = 'i:<지표 id>:<선 키>' */
 const findInst = id => { try { for (const c of App.charts) { const x = c.cfg.inds.find(q => q.id === id); if (x) return x; } } catch (e) { } return null; };
-const indLabel = (i, ms) => { const d = IND[i.key]; const ps = d.params.map(q => q.o ? (q.o.find(o => o[0] == i.params[q.k]) || [0, i.params[q.k]])[1] : i.params[q.k]).join(','); const sk = i.params.src, si = sk && sk.startsWith('i:') ? findInst(sk.split(':')[1]) : null; return d.s + (ps ? ' ' + ps : '') + (si ? ' · ' + IND[si.key].s + ((q => q && q !== IND[si.key].s ? ' ' + q : '')(PLN[sk.split(':')[2]] || sk.split(':')[2])) : sk && sk !== 'close' && !sk.startsWith('i:') ? ' ' + sk : '') + (i.tf && indMtfOk(i.key) && !String(i.params.src || '').startsWith('i:') && (ms == null || ivMsOf(i.tf) > ms) ? ' · ' + IVTV[i.tf] : ''); };
-const indMtfOk = k => !IND[k].ext && !IND[k].plots.some(p => p.off) && k !== 'vwap' && !IND[k].plots.some(p => p.t === 'segs');
+const indLabel = (i, ms) => { const d = IND[i.key]; if (d.brief) return d.s + (d.only && ms && ms !== d.only ? ' · ' + d.only / 6e4 + '분봉에서만 표시됩니다' : ''); const ps = d.params.map(q => q.o ? (q.o.find(o => o[0] == i.params[q.k]) || [0, i.params[q.k]])[1] : i.params[q.k]).join(','); const sk = i.params.src, si = sk && sk.startsWith('i:') ? findInst(sk.split(':')[1]) : null; return d.s + (ps ? ' ' + ps : '') + (si ? ' · ' + IND[si.key].s + ((q => q && q !== IND[si.key].s ? ' ' + q : '')(PLN[sk.split(':')[2]] || sk.split(':')[2])) : sk && sk !== 'close' && !sk.startsWith('i:') ? ' ' + sk : '') + (i.tf && indMtfOk(i.key) && !String(i.params.src || '').startsWith('i:') && (ms == null || ivMsOf(i.tf) > ms) ? ' · ' + IVTV[i.tf] : ''); };
+const indMtfOk = k => !IND[k].ext && !IND[k].plots.some(p => p.off) && k !== 'vwap' && k !== 'vwapsig' && !IND[k].plots.some(p => p.t === 'segs');
 /* 지표 '소스' (트레이딩뷰: close, open, high, low, hl2, hlc3, ohlc4). 종가로 계산하는 지표에만 붙습니다 */
 const SRCS = [['close', '종가'], ['open', '시가'], ['high', '고가'], ['low', '저가'], ['hl2', 'hl2'], ['hlc3', 'hlc3'], ['ohlc4', 'ohlc4']];
 const SRC_OK = new Set(['sma', 'ema', 'wma', 'hma', 'vwma', 'dema', 'bb', 'env', 'rsi', 'macd', 'roc', 'mom', 'trix', 'srsi', 'tema', 'alma', 'lsma', 'bbp', 'bbw', 'dpo', 'tsi', 'cmo', 'copp', 'marib', 'macross', 'mcg', 'sd', 'ppo', 'kst', 'smi', 'smma', 'kama', 'crsi', 'rci', 'ulcer']);
@@ -1738,7 +1794,8 @@ Object.assign(Chart.prototype, {
           g.strokeStyle = col; g.setLineDash(sg.hid ? [4, 3] : []); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]);
           if (bs > 2.5) { const t = sg.lab, w = g.measureText(t).width + 8, ty = sg.bull ? y1 + 12 : y1 - 12; g.fillStyle = col; g.fillRect(x1 - w / 2, ty - 7, w, 14); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(t, x1, ty); } }
         g.restore();
-      } else if (pl.t === 'dots') {
+      } else if (pl.t === 'marks') this.drawMarks(g, inst, Y, a, b);
+      else if (pl.t === 'dots') {
         const arr = out[pl.k], lim = Math.min(b, N - 1); g.fillStyle = pl.c; for (let i = a; i <= lim; i++) { const v = arr[i]; if (v !== v) continue; g.beginPath(); g.arc(this.xi(i), Y(v), Math.max(1.2, Math.min(2.4, bs * .22)), 0, 7); g.fill(); }
       } else {
         const arr = out[pl.k]; if (!arr) continue; const lim = Math.min(b + (off > 0 ? 0 : 0), N - 1 + off, arr.length - 1);
@@ -1750,6 +1807,18 @@ Object.assign(Chart.prototype, {
         if (tags) { g.save(); g.font = '10px ' + FONT.split('px ')[1]; g.fillStyle = pl.c; g.textAlign = 'left'; g.textBaseline = 'bottom'; tags.forEach(([x, y, v]) => g.fillText(pl.tag + (bs > 2 ? ' (' + fmtP(v, this.dec) + ')' : ''), x + 2, y - 1));  g.restore(); }
       }
     }
+  },
+  /* 커스텀 지표의 말풍선과 선. 리플레이에서는 그때까지의 봉으로만 다시 계산해 뒤의 결과가 미리 보이지 않게 합니다 */
+  drawMarks(g, inst, Y, a, b) {
+    let out = this.getInd(inst); const C = this.ds.C, N = this.N;
+    if (N < C.c.length) { const k = N + '|' + this.ds.ver + '|' + JSON.stringify(inst.params), R = this._mk ||= {}; if (!R[inst.id] || R[inst.id].k !== k) { const X = {}; for (const q in C) X[q] = C[q].slice(0, N); R[inst.id] = { k, out: IND[inst.key].calc(X, inst.params) }; } out = R[inst.id].out; }
+    g.save(); g.lineWidth = 2.5; for (const q of out.lines) { if (q.i1 < a - 1 || q.i0 > b + 1) continue; g.strokeStyle = q.c; g.beginPath(); g.moveTo(this.xi(q.i0), Y(q.v0)); g.lineTo(this.xi(q.i1), Y(q.v1)); g.stroke(); }
+    const small = this.bs < 2.5; g.font = '600 10px ' + FONT.split('px ')[1]; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const m of out.marks) { if (Math.max(m.i, m.at) < a - 2 || m.i > b + 2) continue; const x = this.xi(m.i), y = Y(m.v), d = m.up ? 1 : -1;
+      if (m.at > m.i) { const x1 = this.xi(m.at); g.strokeStyle = g.fillStyle = m.c; g.lineWidth = 1; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, y); g.lineTo(x1, y); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(x1, y, 2.2, 0, 7); g.fill(); } // 점: 확정된 봉
+      g.fillStyle = m.c; g.beginPath(); g.moveTo(x, y + 2 * d); g.lineTo(x - 5, y + 9 * d); g.lineTo(x + 5, y + 9 * d); g.closePath(); g.fill(); if (small && !m.sig) continue; // 많이 줄인 화면에서는 시그널만 글자로
+      const T = m.lab.split('\n'), w = Math.max(...T.map(s => g.measureText(s).width)) + 10, hh = T.length * 13 + 5, y0 = m.up ? y + 8 : y - 8 - hh; g.beginPath(); g.roundRect ? g.roundRect(x - w / 2, y0, w, hh, 4) : g.rect(x - w / 2, y0, w, hh); g.fill(); g.fillStyle = m.fg; T.forEach((s, k) => g.fillText(s, x, y0 + 9 + k * 13)); }
+    g.restore();
   },
   /* ---- 가격 축 라벨: 모두 모아서 한 번에 놓습니다. 현재가는 제자리, 나머지는 위아래로 밀려납니다 (트레이딩뷰 '라벨 겹치지 않기') ---- */
   axTag(P, y, t, col, o = {}) { (this.axt ||= []).push({ P, y: y - (o.h1 || 18) / 2, t, col, fg: lum(col) > 160 ? '#111' : '#fff', h1: 18, h: o.h || o.h1 || 18, ...o }); },
@@ -1783,7 +1852,7 @@ Object.assign(Chart.prototype, {
       for (const inst of list) {
         let out; try { out = this.getInd(inst); } catch (e) { continue; }
         for (const pl of indPlots(inst)) { if (pl.hid) continue;
-          if (!pl.k || pl.t === 'fill' || pl.t === 'cloud' || pl.off || IND[inst.key].nolab) continue; const A = out[pl.k]; if (!A) continue;
+          if (!pl.k || pl.t === 'fill' || pl.t === 'cloud' || pl.off || pl.mute || IND[inst.key].nolab) continue; const A = out[pl.k]; if (!A) continue;
           let k = Math.min(N - 1, A.length - 1); while (k > 0 && A[k] !== A[k]) k--; const v = A[k]; if (v !== v) continue;
           const PP = !P.main && P.gs && P.gs[inst.id] ? { ...P, ...P.gs[inst.id] } : P, y = P.main ? this.py(v) : this.py(v, PP); if (y < P.top + 2 || y > P.top + P.h - 2) continue;
           const col = pl.t === 'hist' ? (v >= 0 ? pl.c : (pl.c2 || pl.c)) : pl.c;
@@ -1889,7 +1958,7 @@ Object.assign(Chart.prototype, {
     for (const r of this.cmpRt || []) { const el = L.cmp && L.cmp[r.it.id]; if (!el) continue; const j = this.cmpIdx(r, this.ds.bars[i].t); set(el, j >= 0 ? fmtP(r.ds.C.c[j], r.ds.dec) : '', r.it.c); }
     for (const inst of c.inds) {
       const el = L.ind[inst.id]; if (!el) continue; const out = this.getInd(inst); let s = '', cols = [];
-      for (const pl of indPlots(inst)) { if (!pl.k || pl.hid) continue; const v = out[pl.k][i]; if (v === v && v != null) { s += (s ? '  ' : '') + (isOv(inst) ? fmtP(v, this.dec) : Math.abs(v) >= 1e6 ? fmtV(v) : v.toFixed(Math.abs(v) < 1 ? 4 : 2)); cols.push(pl.c); } }
+      for (const pl of indPlots(inst)) { if (!pl.k || pl.hid || pl.mute) continue; const v = out[pl.k][i]; if (v === v && v != null) { s += (s ? '  ' : '') + (isOv(inst) ? fmtP(v, this.dec) : Math.abs(v) >= 1e6 ? fmtV(v) : v.toFixed(Math.abs(v) < 1 ? 4 : 2)); cols.push(pl.c); } }
       if (el._s !== s) { el._s = s; el.innerHTML = ''; s.split('  ').forEach((x, k) => el.append(h('span', { style: { color: cols[k] || '', marginRight: '6px' } }, x))); }
     }
     if (this === App.chart && UI.sideTab === 'dw' && UI.dwUpdate) UI.dwUpdate();
@@ -3494,7 +3563,7 @@ Object.assign(UI, {
     const render = () => {
       cur.innerHTML = ''; if (c.cfg.inds.length) { cur.append(h('div', { class: 'sech' }, '적용 중')); c.cfg.inds.forEach(i => cur.append(h('div', { class: 'it' }, h('span', { style: { color: indPlots(i)[0].c } }, '●'), h('div', { class: 'nm' }, indLabel(i)), h('div', { class: 'r' }, h('button', { class: 'b', onclick: () => { dlg.close(); this.indSettings(c, i); }, html: icon('gear', 16) }), h('button', { class: 'b dg', onclick: () => { c.removeInd(i.id); render(); }, html: icon('trash', 16) }))))); }
       list.innerHTML = ''; const q = inp.value.trim().toLowerCase(); let last = null; const fav = S.indFav ||= [];
-      const row = k => { const d = IND[k], on = fav.includes(k); return h('div', { class: 'it', onclick: () => { c.addInd(k); dlg.close(); toast(d.name + ' 추가됨 — 범례의 톱니바퀴에서 설정하세요', 'ok', 2500); } }, h('div', { class: 'nm' }, d.name), h('div', { class: 'r mut' }, d.s), h('button', { class: 'b', title: on ? '즐겨찾기에서 빼기' : '즐겨찾기', style: { color: on ? '#f2b84b' : '' }, onclick: e => { e.stopPropagation(); const j = fav.indexOf(k); if (j >= 0) fav.splice(j, 1); else fav.push(k); save(); render(); }, html: icon('star', 16) })); };
+      const row = k => { const d = IND[k], on = fav.includes(k); return h('div', { class: 'it', onclick: () => { c.addInd(k); dlg.close(); toast(d.name + ' 추가됨 — 범례의 톱니바퀴에서 설정하세요', 'ok', 2500); } }, h('div', { class: 'nm' }, d.name), h('div', { class: 'r mut' }, d.brief ? d.only / 6e4 + '분봉 전용' : d.s), h('button', { class: 'b', title: on ? '즐겨찾기에서 빼기' : '즐겨찾기', style: { color: on ? '#f2b84b' : '' }, onclick: e => { e.stopPropagation(); const j = fav.indexOf(k); if (j >= 0) fav.splice(j, 1); else fav.push(k); save(); render(); }, html: icon('star', 16) })); };
       const hit = k => !q || (IND[k].name + IND[k].s).toLowerCase().includes(q);
       const fv = fav.filter(k => IND[k] && hit(k)); if (fv.length) { list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, '즐겨찾기')); fv.forEach(k => list.append(row(k))); }
       for (const [ck, cl] of IND_CAT.concat([['etc', '기타']])) { if (this.indCatF && this.indCatF !== ck) continue; const ks = IND_ORDER.filter(k => indCat(k) === ck && hit(k)); if (!ks.length) continue; list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, cl)); ks.forEach(k => list.append(row(k))); }
