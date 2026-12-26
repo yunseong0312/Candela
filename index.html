@@ -1907,11 +1907,27 @@ Object.assign(Chart.prototype, {
     if (horiz) { const bx = clamp(x - w / 2, 0, this.W - w); g.fillRect(bx, this.plotH + 1, w, this.TH - 2); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(txt, bx + 6, y); }
     else { g.fillRect(this.plotW, y - 9, this.AW, 18); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(txt, this.plotW + 6, y); }
   },
+  /* 자석이 붙을 자리 { i: 봉, v: 값, lab }. 커서와 드로잉이 같은 계산을 씁니다. y는 그 패널 안의 좌표.
+     Ctrl을 누르고 있으면 자석 설정과 상관없이 강한 자석입니다. 약한 자석은 32px 안에서만 값에 붙습니다 (v 없음 = 봉에만 맞춤) */
+  magnetAt(P, v, x, y) {
+    const hard = S.magnet === 2 || App.ctrl; if (!S.magnet && !hard || !P) return null;
+    const i = Math.round(this.ix(x)); if (!(i >= 0 && i < this.N)) return null;
+    let V = []; if (P.main) { const b = this.bar(i); if (b) V = [[b.h, '고가'], [b.l, '저가'], [b.o, '시가'], [b.c, '종가']]; }
+    else try { const o = this.getInd(P.inst); for (const pl of IND[P.inst.key].plots) if (pl.k && o[pl.k] && o[pl.k][i] === o[pl.k][i] && o[pl.k][i] != null) V.push([o[pl.k][i], '']); } catch (e) { }
+    let best = null, bd = Infinity; for (const [q, lab] of V) { const dy = Math.abs(v.py(q) - y); if (dy < bd - 1e-6) { bd = dy; best = { i, v: q, lab, y: v.py(q) }; } }
+    return !best ? null : hard || bd < 32 ? best : { i, v: null };
+  },
   drawXH(g, hv) {
-    const pw = this.plotW, i = Math.round(this.ix(hv.x)), cx = Math.round(this.xi(i)) + .5, P = this.paneAt(hv.y), st = S.xhair;
+    let mg = null; { const P = this.paneAt(hv.y); if (P && !this.rpSel && (App.tool || hv.x < this.plotW - 26) && !(this.drag && this.drag.owner === 'dl' && this.dl.edit && this.dl.edit.mode === 'move')) { const { top, v } = this.dl.at(P.main ? {} : { pane: { id: P.inst.id, k: P.inst.key } }); mg = this.magnetAt(P, v, hv.x, hv.y - top); if (mg && mg.v != null) { const y = mg.y + top; if (y >= P.top && y <= P.top + P.h) hv = { x: hv.x, y }; else mg = null; } } }
+    if (mg && mg.v != null) { /* 붙은 자리: 어느 봉의 어느 값인지 보이게 */
+      const x = this.xi(mg.i), col = TH.acc; g.save(); g.fillStyle = hexA(col, .14); const w = Math.max(this.bs, 6); g.fillRect(x - w / 2, 0, w, this.plotH);
+      g.beginPath(); g.arc(x, hv.y, 5, 0, 7); g.fillStyle = TH.bg; g.fill(); g.lineWidth = 2; g.strokeStyle = col; g.stroke(); g.beginPath(); g.arc(x, hv.y, 1.8, 0, 7); g.fillStyle = col; g.fill();
+      if (mg.lab) { g.font = FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; const tw = g.measureText(mg.lab).width + 10, left = x + 12 + tw > this.plotW - 24, bx = left ? x - 12 - tw : x + 12, by = clamp(hv.y - 21, 2, this.plotH - 18); g.fillStyle = col; rr(g, bx, by, tw, 17, 4); g.fill(); g.fillStyle = '#fff'; g.fillText(mg.lab, bx + 5, by + 9); }
+      g.restore(); }
+    const pw = this.plotW, i = mg ? mg.i : Math.round(this.ix(hv.x)), cx = Math.round(this.xi(i)) + .5, P = this.paneAt(hv.y), st = S.xhair;
     if (st === 'cross') { g.strokeStyle = TH.xh; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, this.plotH); g.moveTo(0, Math.round(hv.y) + .5); g.lineTo(pw, Math.round(hv.y) + .5); g.stroke(); g.setLineDash([]); }
     else if (st === 'dot') { g.fillStyle = TH.xh; g.beginPath(); g.arc(cx, hv.y, 3, 0, 7); g.fill(); }
-    const v = this.yp(hv.y, P); let txt;
+    const v = mg && mg.v != null ? mg.v : this.yp(hv.y, P); let txt; this.xhV = P.main ? v : null;
     if (P.main) txt = this.cfg.pct ? this.pctTxt(this.tf(v)) : fmtP(v, this.dec); else txt = this.fmtAxis(P, v, (P.vmax - P.vmin) / 50);
     this.axisLabel(g, txt, 0, hv.y, false);
     /* 가격 축 옆 '+' 단추 (트레이딩뷰처럼 이 가격에 알림·수평선) */
@@ -2595,11 +2611,8 @@ class DrawLayer {
   }
   /* 자석: 가격 차트는 봉의 시가·고가·저가·종가에, 지표 패널은 지표 선의 값에 붙습니다 */
   snap(p, d) {
-    const c = this.c, N = c.ds.bars.length, { P, v } = this.at(d); let i = p.i, price = p.p;
-    if (S.magnet && N) { const ii = Math.round(p.i); if (ii >= 0 && ii < N) {
-      const b = c.ds.bars[ii]; let V = [b.o, b.h, b.l, b.c]; if (!P.main) { V = []; try { const o = c.getInd(P.inst); for (const pl of IND[P.inst.key].plots) if (pl.k && o[pl.k] && o[pl.k][ii] === o[pl.k][ii]) V.push(o[pl.k][ii]); } catch (e) { } }
-      if (V.length) { i = ii; let best = price, bd = Infinity; for (const q of V) { const dy = Math.abs(v.py(q) - p.y); if (dy < bd) { bd = dy; best = q; } } if (S.magnet === 2 || bd < 32) price = best; } } }
-    return { t: c.i2t(i), p: price };
+    const c = this.c, { P, v } = this.at(d), m = c.magnetAt(P, v, p.x, p.y);
+    return m ? { t: c.i2t(m.i), p: m.v == null ? p.p : m.v } : { t: c.i2t(p.i), p: p.p };
   }
   down(p) {
     const tool = App.tool; this.p0 = { x: p.x, y: p.y }; this.moved = false; if (this.typing) this.typing.done();
@@ -2614,10 +2627,13 @@ class DrawLayer {
     }
     this.select(null); return false;
   }
+  /* 숨긴 채로 새로 그리면 방금 그린 것도 안 보이므로 숨기기를 풉니다 */
+  reveal() { if (!S.hideAll) return; S.hideAll = false; save(); UI.refreshTools(); App.charts.forEach(c => c.invalidate(2)); toast('숨긴 드로잉을 다시 표시합니다', '', 1800); }
   createDown(p, tool) {
     const c = this.c, T = DT[tool], P = c.paneAt(p.y), d0 = !P.main ? { pane: { id: P.inst.id, k: P.inst.key } } : {};
     if (!this.cre) {
       if (d0.pane && PRICE_TOOLS.has(tool)) { toast(T.name + ': 가격 차트에서만 쓸 수 있습니다', '', 2200); return true; }
+      if (!T.onDone) this.reveal();
       const pt = this.snap(this.loc(p, d0), d0), d = { id: uid(), type: tool, pts: [pt], st: dDefSt(tool), x: dDefX(tool), lock: false, vis: true, ...d0 };
       if (T.n === 1) { this.one = d; return true; }
       if (T.free) { this.cre = { d, free: true }; return true; }
@@ -2698,12 +2714,12 @@ class DrawLayer {
     const r = this.box; if (r) { g.fillStyle = hexA(TH.acc, .12); g.strokeStyle = TH.acc; g.lineWidth = 1; g.setLineDash([4, 3]); g.fillRect(r.x, r.y, r.w, r.h); g.strokeRect(r.x + .5, r.y + .5, r.w, r.h); g.setLineDash([]); }
   }
   /* ---- 작업 ---- */
-  addH(price, P) { const c = this.c, d = { id: uid(), type: 'hline', pts: [{ t: c.i2t(c.N - 1), p: price }], st: dDefSt('hline'), x: dDefX('hline'), lock: false, vis: true, ...(P && !P.main ? { pane: { id: P.inst.id, k: P.inst.key } } : {}) }; DrawStore.snap(c.key); this.list.push(d); DrawStore.changed(c.key); this.select(d.id); }
+  addH(price, P) { this.reveal(); const c = this.c, d = { id: uid(), type: 'hline', pts: [{ t: c.i2t(c.N - 1), p: price }], st: dDefSt('hline'), x: dDefX('hline'), lock: false, vis: true, ...(P && !P.main ? { pane: { id: P.inst.id, k: P.inst.key } } : {}) }; DrawStore.snap(c.key); this.list.push(d); DrawStore.changed(c.key); this.select(d.id); }
   del(d) { this.delAll([d]); }
   delAll(ds) { ds = ds.filter(d => d && !d.lock); if (!ds.length) return false; DrawStore.snap(this.c.key); const L = this.list; ds.forEach(d => { const k = L.indexOf(d); if (k >= 0) L.splice(k, 1); }); if (ds.some(d => this.isSel(d))) this.select(null); DrawStore.changed(this.c.key); return true; }
   delSel() { return this.delAll(this.picked()); }
   copyOf(d, di) { const n = deep(d), c = this.c; for (const q in n) if (q[0] === '_') delete n[q]; n.id = uid(); n.lock = false; delete n.g; if (di) n.pts = n.pts.map(p => ({ t: c.i2t(c.t2i(p.t) + di), p: p.p })); return n; }
-  addAll(ds) { DrawStore.snap(this.c.key); this.list.push(...ds); DrawStore.changed(this.c.key); this.selectMany(ds.map(d => d.id)); }
+  addAll(ds) { this.reveal(); DrawStore.snap(this.c.key); this.list.push(...ds); DrawStore.changed(this.c.key); this.selectMany(ds.map(d => d.id)); }
   clone(d) { this.addAll([this.copyOf(d, 6)]); }
   /* 여러 개를 한 번에 바꾸고 한 번에 되돌립니다 */
   editAll(fn) { const ds = this.picked(); if (!ds.length) return; DrawStore.snap(this.c.key); ds.forEach(fn); DrawStore.changed(this.c.key); this.tell(); }
@@ -3281,7 +3297,7 @@ const UI = {
   },
   keysDlg() {
     const K = [['차트', [['숫자 입력 후 Enter', '봉 단위 바꾸기 (5, 2h, 1D, 1W, 3M, 30S)'], ['영문자 입력', '종목 검색'], ['/', '종목 검색'], ['Ctrl+K', '빠른 검색 (지표·도구·명령)'], [',', '봉 단위 입력 상자'], ['Alt+R', '차트 보기 초기화'], ['Alt+I', '가격 축 반전'], ['Alt+L', '로그 스케일'], ['Alt+P', '퍼센트 스케일'], ['Alt+S', '스냅샷'], ['Alt+G', '날짜로 이동'], ['Alt+A', '알림 만들기'], ['Shift+클릭', '측정'], ['← →', '좌우 이동 (Shift: 크게)'], ['+ −', '확대·축소'], ['End', '최신 봉으로']]],
-      ['그리기', [['Alt+T', '추세선'], ['Alt+H', '수평선'], ['Alt+V', '수직선'], ['Alt+F', '피보나치 되돌림'], ['Alt+Shift+R', '사각형'], ['Alt+C', '평행 채널'], ['Alt+X', '텍스트'], ['Delete', '선택한 드로잉 삭제'], ['Ctrl+C / Ctrl+V', '드로잉 복사·붙여넣기 (다른 차트에도)'], ['Ctrl+X', '선택한 드로잉 잘라내기 (지우기)'], ['Shift (그리는 중)', '수평·수직으로 고정'], ['Ctrl+Z / Ctrl+Y', '실행 취소 / 다시 실행'], ['Esc', '그리기 취소·선택 해제'], ['우클릭 (그리는 중)', '그리기 끝내기'], ['Ctrl+끌기', '네모 안의 드로잉 여러 개 선택'], ['Ctrl+클릭', '드로잉을 하나씩 더 선택'], ['Ctrl+G', '선택한 드로잉을 그룹으로 묶기'], ['글자 클릭', '글자를 그 자리에서 고치기']]],
+      ['그리기', [['Alt+T', '추세선'], ['Alt+H', '수평선'], ['Alt+V', '수직선'], ['Alt+F', '피보나치 되돌림'], ['Alt+Shift+R', '사각형'], ['Alt+C', '평행 채널'], ['Alt+X', '텍스트'], ['Delete', '선택한 드로잉 삭제'], ['Ctrl+C / Ctrl+V', '드로잉 복사·붙여넣기 (다른 차트에도)'], ['Ctrl+X', '선택한 드로잉 잘라내기 (지우기)'], ['Shift (그리는 중)', '수평·수직으로 고정'], ['Ctrl (누르고 있는 동안)', '자석: 커서가 봉의 시가·고가·저가·종가에 붙음'], ['Ctrl+Z / Ctrl+Y', '실행 취소 / 다시 실행'], ['Esc', '그리기 취소·선택 해제'], ['우클릭 (그리는 중)', '그리기 끝내기'], ['Ctrl+끌기', '네모 안의 드로잉 여러 개 선택'], ['Ctrl+클릭', '드로잉을 하나씩 더 선택'], ['Ctrl+G', '선택한 드로잉을 그룹으로 묶기'], ['글자 클릭', '글자를 그 자리에서 고치기']]],
       ['관심종목', [['↑ ↓', '위아래 종목으로 (관심종목·전체 종목 목록을 누른 뒤)'], ['Enter / Space', '전체 종목 목록에서 관심종목에 넣고 빼기'], ['Delete', '선택한 종목 빼기'], ['우클릭', '플래그·섹션·복사 메뉴'], ['Ctrl+클릭 · Shift+클릭', '여러 종목 선택'], ['끌어 놓기', '순서 바꾸기'], ['Alt+W', '현재 종목 관심종목에 추가·빼기'], ['Alt+Enter', '현재 종목에 플래그'], ['Alt+Shift+W', '관심종목 열기']]]];
     dialog({ title: '단축키', body: h('div', null, ...K.map(([t, rows]) => h('div', null, h('div', { class: 'sech' }, t), ...rows.map(([a, b]) => h('div', { class: 'fr', style: { padding: '5px 0' } }, h('label', { style: { width: '190px', flex: '0 0 190px' } }, h('kbd', null, a)), h('span', { class: 'mut' }, b)))))) });
   },
@@ -4296,7 +4312,7 @@ document.addEventListener('keydown', e => {
   if (e.altKey && !mod) {
     const m = e.code === 'KeyR' && !e.shiftKey ? null : { KeyT: 'trend', KeyH: 'hline', KeyV: 'vline', KeyF: 'fib', KeyR: 'rect', KeyC: 'channel', KeyX: 'text' }[e.code];
     if (m) { e.preventDefault(); App.setTool(m); return; }
-    if (e.code === 'KeyA') { e.preventDefault(); Alerts.openNew(c, c.hv ? c.yp(c.hv.y) : (c.ds.bars.length ? c.ds.bars[c.N - 1].c : 0)); return; }
+    if (e.code === 'KeyA') { e.preventDefault(); Alerts.openNew(c, c.hv ? (c.xhV != null ? c.xhV : c.yp(c.hv.y)) : (c.ds.bars.length ? c.ds.bars[c.N - 1].c : 0)); return; }
     if (e.code === 'KeyR') { e.preventDefault(); c.resetAll(); return; }
     if (e.code === 'KeyG') { e.preventDefault(); UI.gotoDlg(); return; }
     if (e.code === 'KeyI') { e.preventDefault(); c.toggleInv(); return; }
@@ -4319,6 +4335,11 @@ document.addEventListener('keydown', e => {
   else if (k === 'End') { c.ro = rMargin(); c.clampView(); c.invalidate(2); c.viewChanged(); }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) App.charts.forEach(c => c.invalidate(2)); });
+/* Ctrl(맥은 Cmd)을 누르고 있는 동안은 강한 자석 */
+App.hold = on => { on = !!on; if (App.ctrl === on) return; App.ctrl = on; for (const c of App.charts) if (c.hv) { const q = c.mkp(c.hv.x, c.hv.y); if (c.dl.cre) c.drag && c.drag.owner === 'dl' ? c.dl.move(q) : c.dl.hover(q); c.invalidate(1); } };
+for (const ev of ['keydown', 'keyup']) addEventListener(ev, e => { if (e.key === 'Control' || e.key === 'Meta') App.hold(ev === 'keydown'); }, true);
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse') App.hold(e.ctrlKey || e.metaKey); }, true); addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') App.hold(e.ctrlKey || e.metaKey); }, true);
+addEventListener('blur', () => App.hold(false));
 (async function boot() {
   Net.forceDemo = !!S.demoOnly;
   UI.init();
