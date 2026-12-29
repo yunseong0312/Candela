@@ -3167,7 +3167,7 @@ const UI = {
     E.lay = h('button', { class: 'b hide-m hide-n', title: '레이아웃', onclick: e => this.layoutMenu(e.currentTarget) }, h('span', { html: icon('layout') }));
     E.undo = h('button', { class: 'b hide-m hide-n', title: '실행 취소 (Ctrl+Z)', onclick: () => this.undo(), html: icon('undo') });
     E.redo = h('button', { class: 'b hide-m hide-n', title: '다시 실행 (Ctrl+Y)', onclick: () => this.redo(), html: icon('redo') });
-    E.snap = h('button', { class: 'b hide-m hide-n', title: '스냅샷', onclick: () => this.snapshot(), html: icon('camera') });
+    E.snap = h('button', { class: 'b hide-m hide-n', title: '스냅샷: 찍는 즉시 복사 (Ctrl+Shift+S)', onclick: () => this.snapshot(), html: icon('camera') });
     E.theme = h('button', { class: 'b hide-m', title: '테마', onclick: () => { S.theme = S.theme === 'light' ? 'dark' : 'light'; applyTheme(); save(); App.charts.forEach(c => c.invalidate(2)); }, html: icon('eye') });
     E.full = h('button', { class: 'b hide-m hide-n', title: '전체 화면', onclick: () => { try { const pr = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (pr && pr.catch) pr.catch(() => toast('이 환경에서는 전체 화면을 쓸 수 없습니다')); } catch (e) { toast('이 환경에서는 전체 화면을 쓸 수 없습니다'); } }, html: icon('full') });
     E.set = h('button', { class: 'b hide-m', title: '설정', onclick: () => this.settings(), html: icon('gear') });
@@ -3320,7 +3320,7 @@ const UI = {
     render(); setTimeout(() => inp.focus(), 50);
   },
   keysDlg() {
-    const K = [['차트', [['숫자 입력 후 Enter', '봉 단위 바꾸기 (5, 2h, 1D, 1W, 3M, 30S)'], ['영문자 입력', '종목 검색'], ['/', '종목 검색'], ['Ctrl+K', '빠른 검색 (지표·도구·명령)'], [',', '봉 단위 입력 상자'], ['Alt+R', '차트 보기 초기화'], ['Alt+I', '가격 축 반전'], ['Alt+L', '로그 스케일'], ['Alt+P', '퍼센트 스케일'], ['Alt+S', '스냅샷'], ['Alt+G', '날짜로 이동'], ['Alt+A', '알림 만들기'], ['Shift+클릭', '측정'], ['← →', '좌우 이동 (Shift: 크게)'], ['+ −', '확대·축소'], ['End', '최신 봉으로']]],
+    const K = [['차트', [['숫자 입력 후 Enter', '봉 단위 바꾸기 (5, 2h, 1D, 1W, 3M, 30S)'], ['영문자 입력', '종목 검색'], ['/', '종목 검색'], ['Ctrl+K', '빠른 검색 (지표·도구·명령)'], [',', '봉 단위 입력 상자'], ['Alt+R', '차트 보기 초기화'], ['Alt+I', '가격 축 반전'], ['Alt+L', '로그 스케일'], ['Alt+P', '퍼센트 스케일'], ['Ctrl+Shift+S / Alt+S', '스냅샷 (찍는 즉시 이미지 복사)'], ['Alt+G', '날짜로 이동'], ['Alt+A', '알림 만들기'], ['Shift+클릭', '측정'], ['← →', '좌우 이동 (Shift: 크게)'], ['+ −', '확대·축소'], ['End', '최신 봉으로']]],
       ['그리기', [['Alt+T', '추세선'], ['Alt+H', '수평선'], ['Alt+V', '수직선'], ['Alt+F', '피보나치 되돌림'], ['Alt+Shift+R', '사각형'], ['Alt+C', '평행 채널'], ['Alt+X', '텍스트'], ['Delete', '선택한 드로잉 삭제'], ['Ctrl+C / Ctrl+V', '드로잉 복사·붙여넣기 (다른 차트에도)'], ['Ctrl+X', '선택한 드로잉 잘라내기 (지우기)'], ['Shift (그리는 중)', '수평·수직으로 고정'], ['Ctrl (누르고 있는 동안)', '자석: 커서가 봉의 시가·고가·저가·종가에 붙음'], ['Ctrl+Z / Ctrl+Y', '실행 취소 / 다시 실행'], ['Esc', '그리기 취소·선택 해제'], ['우클릭 (그리는 중)', '그리기 끝내기'], ['Ctrl+끌기', '네모 안의 드로잉 여러 개 선택'], ['Ctrl+클릭', '드로잉을 하나씩 더 선택'], ['Ctrl+G', '선택한 드로잉을 그룹으로 묶기'], ['글자 클릭', '글자를 그 자리에서 고치기']]],
       ['관심종목', [['↑ ↓', '위아래 종목으로 (관심종목·전체 종목 목록을 누른 뒤)'], ['Enter / Space', '전체 종목 목록에서 관심종목에 넣고 빼기'], ['Delete', '선택한 종목 빼기'], ['우클릭', '플래그·섹션·복사 메뉴'], ['Ctrl+클릭 · Shift+클릭', '여러 종목 선택'], ['끌어 놓기', '순서 바꾸기'], ['Alt+W', '현재 종목 관심종목에 추가·빼기'], ['Alt+Enter', '현재 종목에 플래그'], ['Alt+Shift+W', '관심종목 열기']]]];
     dialog({ title: '단축키', body: h('div', null, ...K.map(([t, rows]) => h('div', null, h('div', { class: 'sech' }, t), ...rows.map(([a, b]) => h('div', { class: 'fr', style: { padding: '5px 0' } }, h('label', { style: { width: '190px', flex: '0 0 190px' } }, h('kbd', null, a)), h('span', { class: 'mut' }, b)))))) });
@@ -3463,12 +3463,16 @@ const UI = {
     const url = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv' })), a = h('a', { href: url, download: `candela-${c.cfg.s}-${c.cfg.iv}.csv` });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); toast(`봉 ${B.length}개를 내보냈습니다`, 'ok', 2200);
   },
+  /* 찍는 즉시 클립보드에 복사합니다. 복사할 수 없는 환경에서만 이미지를 창으로 띄웁니다 */
   snapshot() {
     const c = App.chart, cv = document.createElement('canvas'); cv.width = c.cv.width; cv.height = c.cv.height; const g = cv.getContext('2d'); g.drawImage(c.cv, 0, 0); g.drawImage(c.tc, 0, 0); g.setTransform(c.dpr, 0, 0, c.dpr, 0, 0);
     g.font = '600 13px ' + FONT.split('px ')[1]; g.fillStyle = TH.txs; g.textBaseline = 'top'; g.fillText(`${symTitle(c.cfg.p, c.cfg.s)} · ${IVLAB[c.cfg.iv]}${isDemo(c.cfg.p) ? ' · 데모 데이터' : ''}`, 10, 8); g.fillStyle = TH.mut; g.font = FONT; g.fillText(new Date().toLocaleString('ko-KR') + ' · Candela', 10, 26);
-    const url = cv.toDataURL('image/png'), img = h('img', { src: url, class: 'snap' });
-    const file = `candela-${c.cfg.s}-${c.cfg.iv}.png`;
-    dialog({ title: '스냅샷', body: h('div', null, img, h('div', { class: 'mut', style: { marginTop: '8px' } }, '모바일에서는 이미지를 길게 눌러 저장하세요.')), buttons: [{ label: '이미지 복사', act: () => { cv.toBlob(async b => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); toast('복사했습니다', 'ok', 1800); } catch (e) { toast('복사하지 못했습니다. 이미지를 길게 눌러 저장하세요', 'bad'); } }); return false; } }, { label: '다운로드', cls: 'pri', act: () => { try { const a = h('a', { href: url, download: file }); document.body.append(a); a.click(); a.remove(); } catch (e) { } return false; } }] });
+    const file = `candela-${c.cfg.s}-${c.cfg.iv}.png`, blob = new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('empty')), 'image/png'));
+    const copy = () => { try { return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); } catch (e) { return Promise.reject(e); } }; // 그림을 약속으로 넘겨야 아이폰에서도 누른 순간의 복사로 인정됩니다
+    const down = () => { try { const a = h('a', { href: cv.toDataURL('image/png'), download: file }); document.body.append(a); a.click(); a.remove(); } catch (e) { } return false; };
+    const show = () => dialog({ title: '스냅샷', body: h('div', null, h('img', { src: cv.toDataURL('image/png'), class: 'snap' }), h('div', { class: 'mut', style: { marginTop: '8px' } }, '모바일에서는 이미지를 길게 눌러 저장하세요.')), buttons: [{ label: '이미지 복사', act: () => { copy().then(() => toast('복사했습니다', 'ok', 1800), () => toast('복사하지 못했습니다. 이미지를 길게 눌러 저장하세요', 'bad')); return false; } }, { label: '다운로드', cls: 'pri', act: down }] });
+    copy().then(() => { const n = toast('차트 이미지를 복사했습니다', 'ok', 5000), m = isMob(); n.querySelector('.tb').after(h('button', { class: 'b bd', style: { margin: '-4px 0' }, onclick: () => { n.remove(); m ? show() : down(); } }, m ? '보기' : '파일로 저장')); },
+      () => { show(); toast('자동으로 복사하지 못했습니다. 이 창에서 복사하거나 저장하세요', 'bad'); });
   },
   /* ---- 종목 검색 ---- */
   async symbolDlg(onPick, q0) {
@@ -4321,6 +4325,7 @@ Object.assign(UI, {
 /* ===== 키보드와 시작 ===== */
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if ($('.menu')) { closeMenu(); return; } const od = document.querySelectorAll('.ovl'); if (od.length && od[od.length - 1]._close) { od[od.length - 1]._close(); return; } }
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === 'KeyS') { e.preventDefault(); if (App.chart && !e.repeat) UI.snapshot(); return; } /* 글자를 입력하는 중에도 찍습니다 */
   const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
   const c = App.chart; if (!c) return; const k = e.key, mod = e.ctrlKey || e.metaKey;
   if (k === 'Escape') { closeMenu(); if (c.rpSel) c.stopRp(); else if (c.dl.cre || c.dl.one) c.dl.cancel(); else if (App.tool) App.setTool(null); else c.dl.select(null); return; }
