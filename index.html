@@ -1360,7 +1360,7 @@ function safeDash(g) {
 /* ===== 차트 엔진: 구조, 좌표, 스케일 ===== */
 class Chart {
   constructor(root, idx) {
-    this.idx = idx; this.root = root; this.cfg = S.charts[idx]; this.id = uid();
+    this.idx = idx; this.root = root; this.cfg = S.charts[idx]; this.id = uid(); this.past = []; this.next = []; /* 지나온 종목, 되돌아오기 전의 종목 */
     root.classList.add('chart');
     this.cv = h('canvas'); this.tc = h('canvas'); this.g = this.cv.getContext('2d'); this.gt = this.tc.getContext('2d'); safeDash(this.g); safeDash(this.gt);
     this.legs = h('div'); this.badge = h('div', { class: 'badge' });
@@ -1391,7 +1391,7 @@ class Chart {
   get main() { return this.panes[0]; }
   syncBtns() { this.bPct.classList.toggle('on', !!this.cfg.pct); this.bLog.classList.toggle('on', !!this.cfg.log); this.bAuto.classList.toggle('on', !this.mr && !Object.keys(this.pm).length); }
   attach() {
-    this.holdView();
+    this.trail(); this.holdView();
     this.offDS && this.offDS(); DSM.rel(this.bds || this.ds); this.ds && this.ds.brick && this.ds.destroy(); this.res.clear(); this.clearMtf && this.clearMtf();
     const c = this.cfg; this.bds = DSM.get(c.p, c.s, c.iv); this.ds = isBrick(c.type) ? new BrickDS(this.bds, c.type, (S.brk || {})[c.type]) : this.bds; this.stopRp();
     this.offDS = this.ds.on((t, x) => this.onData(t, x));
@@ -1427,12 +1427,30 @@ class Chart {
   }
   /* 종목이나 봉을 바꿔도 보이는 봉의 개수와 자리를 이어 갑니다 (트레이딩뷰·거래소 차트와 같음).
      최신 봉을 보고 있었으면 오른쪽 여백까지 그대로, 과거를 보고 있었으면 화면 오른쪽 끝의 시각을 맞춥니다 */
-  holdView() {
-    const ds = this.ds, n = this.N; if (this.keep || !this.seen || !ds || ds.status !== 'ok' || !n) return; // 아직 못 옮긴 자리가 있으면 그것을 계속 씁니다
-    if (!this.rp && this.ro >= -0.5) { this.keep = { ro: this.ro }; return; }
+  holdView() { if (this.keep) return; const v = this.viewNow(); if (v) this.keep = v.t != null ? { t: v.t } : { ro: v.ro }; } // 아직 못 옮긴 자리가 있으면 그것을 계속 씁니다
+  viewNow() {
+    if (this.keep) return { ...this.keep, bs: this.bs }; const ds = this.ds, n = this.N; if (!this.seen || !ds || ds.status !== 'ok' || !n) return null;
+    if (!this.rp && this.ro >= -0.5) return { ro: this.ro, bs: this.bs };
     const i = clamp(Math.round(n - 1 + Math.min(this.ro, 0)), 0, n - 1);
-    this.keep = { t: this.anc && this.anc.ro === this.ro ? this.anc.t : ds.bars[i].t + (ds.brick ? 0 : ds.ms || 0) - 1 }; // 손대지 않았으면 처음 시각을 써서 봉을 오가도 밀리지 않습니다
+    return { t: this.anc && this.anc.ro === this.ro ? this.anc.t : ds.bars[i].t + (ds.brick ? 0 : ds.ms || 0) - 1, bs: this.bs }; // 손대지 않았으면 처음 시각을 써서 봉을 오가도 밀리지 않습니다
   }
+  /* 종목이 바뀔 때마다 떠난 종목을 적어 둡니다. 목록, 검색, 알림, 매매 기록 등 어디서 옮겨도 attach()를 지납니다.
+     봉 단위만 바꾼 것은 적지 않습니다. 이동하면서 봉도 함께 바뀌었으면(알림을 누른 경우) 돌아갈 때 봉도 돌려놓습니다 */
+  trail() {
+    const c = this.cfg, A = this.at, v = this.from || (A ? this.viewNow() : null); this.from = null; this.at = { p: c.p, s: c.s, iv: c.iv, nav: c.nav, ty: c.type };
+    if (!A || this.going || A.p === c.p && A.s === c.s) return; this.next = [];
+    const H = this.past, L = H[H.length - 1], t = Date.now(), ivc = A.iv !== c.iv, tyc = isBrick(A.ty) && !isBrick(c.type);
+    if (L && t - L.t < 1000 && L.n >= DrawStore.ver - (DrawStore.same ? 1 : 0)) { L.t = t; L.ivc ||= ivc; L.tyc ||= tyc; if (L.p === c.p && L.s === c.s) H.pop(); return; } // 1초도 머물지 않은 종목은 건너뜁니다 (방향키로 훑을 때)
+    H.push({ ...A, view: v, ivc, tyc, n: DrawStore.leap(), t }); if (H.length > 60) H.shift();
+  }
+  step(from, to) {
+    const e = this[from].pop(), c = this.cfg; this[to].push({ p: c.p, s: c.s, iv: c.iv, nav: c.nav, ty: c.type, view: this.viewNow(), ivc: e.ivc, tyc: e.tyc, n: DrawStore.leap(), t: 0 }); this.acts = DrawStore.acts;
+    if (this.dl.cre || this.dl.one) this.dl.cancel(); this.dl.select(null); this.stopRp(true); this.pendingFit = this.pendingTrade = this.keep = null;
+    c.p = e.p; c.s = e.s; c.nav = e.nav; if (e.ivc) c.iv = e.iv; if (e.tyc) c.type = e.ty;
+    if (e.view && c.iv === e.iv) { this.keep = e.view.t != null ? { t: e.view.t } : { ro: e.view.ro }; this.bs = e.view.bs; } // 떠날 때 보던 자리
+    this.going = true; try { this.attach(); } finally { this.going = false; } this.buildLegends();
+  }
+  get ahead() { return this.acts === DrawStore.acts ? this.next : []; }
   takeView() {
     const k = this.keep; this.keep = null; this.anc = null; this.pm = {}; this.resetScale(true);
     if (!this.seen) { this.seen = true; this.bs = isMob() ? 6.5 : 8; this.ro = rMargin(); return; }
@@ -2039,7 +2057,7 @@ Object.assign(Chart.prototype, {
     T.deps.forEach(dp => { const x = A.find(q => q.id === dp.id); if (x && x.params.src === 'close') { x.params.src = dp.src; x.pane = dp.pane; this.res.delete(x.id); } if (x && dp.pg && !x.pg) x.pg = dp.pg; });
     save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); return true; },
   removeInd(id) { if (!this.cfg.inds.some(i => i.id === id)) return; const now = Date.now(); const idx = this.cfg.inds.findIndex(i => i.id === id), item = { inst: deep(this.cfg.inds[idx]), idx }, deps = this.cfg.inds.filter(i => i.id !== id && (String(i.params.src || '').startsWith('i:' + id + ':') || i.pg === id)).map(i => ({ id: i.id, src: i.params.src, pane: i.pane, pg: i.pg }));
-    if (this.indTrash && now - this.indTrash.t <= 400) { this.indTrash.items.push(item); this.indTrash.deps.push(...deps); this.indTrash.t = now; } else { this.indTrash = { items: [item], deps, dv: DrawStore.ver, t: now, orig: this.cfg.inds.map(i => i.id) }; const tt = toast(h('span', null, '지표를 삭제했습니다 ', h('button', { class: 'b bd', style: { height: '24px', marginLeft: '6px' }, onclick: () => { this.undoInd(); tt.remove(); } }, '되돌리기')), '', 5000); this.indTrash.tt = tt; }
+    if (this.indTrash && now - this.indTrash.t <= 400) { this.indTrash.items.push(item); this.indTrash.deps.push(...deps); this.indTrash.t = now; } else { this.indTrash = { items: [item], deps, dv: DrawStore.tick(), t: now, orig: this.cfg.inds.map(i => i.id) }; const tt = toast(h('span', null, '지표를 삭제했습니다 ', h('button', { class: 'b bd', style: { height: '24px', marginLeft: '6px' }, onclick: () => { this.undoInd(); tt.remove(); } }, '되돌리기')), '', 5000); this.indTrash.tt = tt; }
     this.cfg.inds = this.cfg.inds.filter(i => i.id !== id); this.cfg.inds.forEach(i => { if (i.pg === id) delete i.pg; }); this.cfg.inds.forEach(i => { if (String(i.params.src || '').startsWith('i:' + id + ':')) { i.params.src = 'close'; i.pane = false; this.res.delete(i.id); } }); /* 소스로 쓰던 지표를 지우면 그 지표는 종가로 돌아갑니다 */ this.res.delete(id); this.clearMtf(id); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); },
   addInd(key) { this.indTrash = null; const inst = newInd(key); this.cfg.inds.push(inst); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); return inst; }
 });
@@ -2264,13 +2282,25 @@ const DrawStore = {
   m: {},
   get(k) { return this.m[k] ||= { list: LS.get('dr:' + k, []), undo: [], redo: [] }; },
   persist: debounce(function (k) { LS.set('dr:' + k, DrawStore.m[k].list.filter(x => !x.tmp)); }, 400),
-  ver: 0, /* 드로잉을 바꿀 때마다 오름 (지표 되돌리기와 순서 비교용) */
-  snap(k) { this.ver++; const s = this.get(k); s.undo.push(JSON.stringify(s.list.filter(x => !x.tmp))); if (s.undo.length > 60) s.undo.shift(); s.redo = []; },
+  /* 되돌리기 순서: 한 일마다 번호(n)를 붙입니다. 드로잉은 종목마다, 종목 이동은 차트마다 따로 쌓이므로 번호가 큰 것이 나중에 한 일입니다.
+     되돌린 것(redo)도 되돌린 순서대로 번호를 받습니다. acts는 새로 한 일의 수: 새로 그리면 앞으로 돌릴 종목 이동은 없어집니다 */
+  ver: 0, acts: 0, now: -1,
+  tick() { return ++this.ver; },
+  get same() { return this.now === this.ver; }, /* 바로 앞의 일이 같은 순간의 종목 이동 */
+  leap() { if (!this.same) { const n = this.now = ++this.ver; setTimeout(() => { if (this.now === n) this.now = -1; }); } return this.now; }, /* 함께 바뀐 여러 차트는 한 가지 일입니다 */
+  add(k, e) { this.acts++; const s = this.get(k); e.n = this.tick(); s.undo.push(e); if (s.undo.length > 60) s.undo.shift(); s.redo = []; },
+  snap(k) { this.add(k, { l: this.pack(k) }); },
   /* 드로잉이 아닌 변경(축 반전 등)도 같은 순서로 되돌립니다. run()은 한 번 더 부르면 다시 원래가 되는 동작입니다 */
-  mark(k, run) { this.ver++; const s = this.get(k); s.undo.push({ run }); if (s.undo.length > 60) s.undo.shift(); s.redo = []; },
+  mark(k, run) { this.add(k, { run }); },
+  pack(k) { return JSON.stringify(this.get(k).list.filter(x => !x.tmp)); },
   changed(k) { this.persist(k); Bus.emit('draw', k); window.Sync && Sync.touch(); },
-  undo(k) { const s = this.get(k); if (!s.undo.length) return false; if (s.undo[s.undo.length - 1].run) { const m = s.undo.pop(); s.redo.push(m); m.run(); return true; } s.redo.push(JSON.stringify(s.list.filter(x => !x.tmp))); s.list = JSON.parse(s.undo.pop()); this.changed(k); return true; },
-  redo(k) { const s = this.get(k); if (!s.redo.length) return false; if (s.redo[s.redo.length - 1].run) { const m = s.redo.pop(); s.undo.push(m); m.run(); return true; } s.undo.push(JSON.stringify(s.list.filter(x => !x.tmp))); s.list = JSON.parse(s.redo.pop()); this.changed(k); return true; }
+  move(k, from, to) {
+    const s = this.get(k), e = s[from].pop(); if (!e) return false; const n = this.tick();
+    if (e.run) { s[to].push({ run: e.run, n }); e.run(); return true; }
+    s[to].push({ l: this.pack(k), n }); s.list = JSON.parse(e.l); this.changed(k); return true;
+  },
+  undo(k) { return this.move(k, 'undo', 'redo'); },
+  redo(k) { return this.move(k, 'redo', 'undo'); }
 };
 const DU = {
   seg(px, py, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy; let t = l ? ((px - x1) * dx + (py - y1) * dy) / l : 0; t = clamp(t, 0, 1); return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy)); },
@@ -3334,7 +3364,7 @@ const UI = {
   },
   refreshGlass() {
     const c = App.chart, E = this.el; if (!c || !this.gB) return; const st = DrawStore.get(c.key), B = this.gB, on = this.favOn(); E.glass.style.display = S.glass === false ? 'none' : '';
-    B.u.classList.toggle('dim', !st.undo.length && !this.trash(c)); B.r.classList.toggle('dim', !st.redo.length); B.f.classList.toggle('on', !!c.cfg.inv); B.f.title = c.cfg.inv ? '차트를 원래 방향으로 (Alt+I)' : '차트 뒤집기 (Alt+I)';
+    B.u.classList.toggle('dim', !st.undo.length && !c.past.length && !this.trash(c)); B.r.classList.toggle('dim', !st.redo.length && !c.ahead.length); B.f.classList.toggle('on', !!c.cfg.inv); B.f.title = c.cfg.inv ? '차트를 원래 방향으로 (Alt+I)' : '차트 뒤집기 (Alt+I)';
     [B.s, this.favB].forEach(x => { if (x) { x.classList.toggle('on', on); x.title = on ? '즐겨찾기 도구 숨기기' : '즐겨찾기 도구 보이기'; } }); E.charts.style.setProperty('--axl', S.axSide === 'left' ? c.AW + 'px' : '0px');
   },
   hideDraws() { S.hideAll = !S.hideAll; save(); this.refreshTools(); App.charts.forEach(c => c.invalidate(2)); },
@@ -3343,9 +3373,22 @@ const UI = {
     const on = !!S.hideAll, t = on ? '숨긴 드로잉 다시 보이기' : '모든 드로잉 숨기기';
     [this.hideB, this.gB && this.gB.h].forEach(x => { if (!x) return; x.classList.toggle('on', on); x.innerHTML = icon(on ? 'eyeoff' : 'eyeall', x === this.hideB ? undefined : 17); x.title = t; x.setAttribute('aria-label', t); x.setAttribute('aria-pressed', on); });
   },
-  trash(c) { return !!(c.indTrash && DrawStore.ver === c.indTrash.dv && Date.now() - c.indTrash.t < 120000); },
-  undo() { const c = App.chart; if (this.trash(c)) c.undoInd(); else if (!c.dl.undo()) toast('되돌릴 것이 없습니다', '', 1200); this.refreshGlass(); },
-  redo() { if (!App.chart.dl.redo()) toast('앞으로 돌릴 것이 없습니다', '', 1200); this.refreshGlass(); },
+  /* 지금 되돌릴 것 가운데 가장 나중에 한 일 */
+  lastOf(L) { return L.length ? L[L.length - 1].n : -1; },
+  trash(c) { const T = c.indTrash; return !!(T && Date.now() - T.t < 120000 && this.lastOf(DrawStore.get(c.key).undo) <= T.dv && this.lastOf(c.past) <= T.dv); },
+  undo() {
+    const c = App.chart; if (this.trash(c)) c.undoInd(); else if (this.lastOf(c.past) > this.lastOf(DrawStore.get(c.key).undo)) this.leap('past', 'next');
+    else if (!c.dl.undo()) toast('되돌릴 것이 없습니다', '', 1200); this.refreshGlass();
+  },
+  redo() {
+    const c = App.chart; if (this.lastOf(c.ahead) > this.lastOf(DrawStore.get(c.key).redo)) this.leap('next', 'past');
+    else if (!c.dl.redo()) toast('앞으로 돌릴 것이 없습니다', '', 1200); this.refreshGlass();
+  },
+  /* 이전 종목으로, 또는 다시 앞으로. 종목을 함께 바꾸는 여러 차트는 함께 돌아갑니다 */
+  leap(from, to) {
+    const c = App.chart, n = this.lastOf(c[from]), G = App.charts.filter(x => x === c || S.sync.sym && this.lastOf(x[from]) === n); G.forEach(x => x.step(from, to));
+    save(); this.refreshTop(); this.refreshReplay(); Bus.emit('objs'); Bus.emit('actchart'); toast(symTitle(c.cfg.p, c.cfg.s) + (to === 'next' ? ' 차트로 돌아왔습니다' : ' 차트로 다시 갔습니다'), '', 1400);
+  },
   /* 위쪽 막대가 화면보다 길면 먼저 글자와 덜 쓰는 단추를 … 메뉴로 접고, 그래도 길면 봉 단위도 접습니다 */
   fitTop(m) {
     const E = this.el, R = document.documentElement.classList, key = [m, innerWidth, E.sym.textContent, E.ivs.textContent, E.exb.textContent, E.exb.style.display, E.demo.style.display, S.glass].join('|'); if (key === this.topKey) return; this.topKey = key;
