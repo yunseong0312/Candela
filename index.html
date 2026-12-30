@@ -946,8 +946,10 @@ const TF = {
 /* 종목이 속한 시장: TSLAUSDT는 Bybit 선물에서 거래되지만 목록에서는 주식입니다 */
 const marketOf = (p, s) => { const k = (TF.d[p] || {})[s]; return k && Object.keys(TFM).find(m => TFM[m][0] === p && TFM[m][1].includes(k)) || p; };
 
+/* USDC로 정산하는 같은 종목(STRKPERP.P 등)은 목록에 넣지 않습니다. USDT 종목만 봅니다. 이미 관심종목에 있거나 열어 둔 것의 시세는 계속 받습니다 */
+const isUsdcPerp = s => /PERP$/.test(s);
 function makeBybit(id, cat) {
-  const ws = new ByWS(cat); let listCache = null, listAt = 0; Link.ws(cat === 'spot' ? 'Bybit 현물' : 'Bybit 선물', ws);
+  const ws = new ByWS(cat); let listCache = null, allCache = null, listAt = 0; Link.ws(cat === 'spot' ? 'Bybit 현물' : 'Bybit 선물', ws);
   const conv = x => {
     const [base, quote] = splitPair(x.symbol), last = +x.lastPrice, open = +x.prevPrice24h;
     const pct = x.price24hPcnt !== '' && x.price24hPcnt != null ? +x.price24hPcnt * 100 : (open ? (last - open) / open * 100 : 0);
@@ -964,12 +966,12 @@ function makeBybit(id, cat) {
     async list(force) {
       if (!force && listCache && Date.now() - listAt < 15000) return listCache;
       const r = await byGet(`/v5/market/tickers?category=${cat}`);
-      listCache = (r.list || []).filter(x => !isDated(x.symbol)).map(conv).filter(x => x.vol > 0 || x.last > 0); listAt = Date.now(); return listCache;
+      allCache = (r.list || []).filter(x => !isDated(x.symbol)).map(conv).filter(x => x.vol > 0 || x.last > 0); listCache = cat === 'spot' ? allCache : allCache.filter(x => !isUsdcPerp(x.s)); listAt = Date.now(); return listCache;
     },
     async tickers(syms) {
       const out = {};
       if (syms.length === 1) { const r = await byGet(`/v5/market/tickers?category=${cat}&symbol=${encodeURIComponent(syms[0])}`); (r.list || []).forEach(x => { const q = conv(x); out[q.s] = q; }); return out; }
-      for (const x of await this.list()) if (syms.includes(x.s)) out[x.s] = x; return out;
+      await this.list(); for (const x of allCache || []) if (syms.includes(x.s)) out[x.s] = x; return out;
     },
     subKline(sym, iv, cb) { return ws.sub(`kline.${BYIV[iv]}.${sym}`, d => { const k = Array.isArray(d) ? d[d.length - 1] : d; if (k) cb({ t: +k.start, o: +k.open, h: +k.high, l: +k.low, c: +k.close, v: +k.volume, x: !!k.confirm }); }); },
     subTicker(sym, cb) { return ws.sub('tickers.' + sym, d => { const x = conv({ symbol: sym, lastPrice: d.lastPrice, prevPrice24h: d.prevPrice24h, highPrice24h: d.highPrice24h, lowPrice24h: d.lowPrice24h, turnover24h: d.turnover24h, price24hPcnt: d.price24hPcnt }); if (x.last) cb({ last: x.last, open: x.open, high: x.high, low: x.low, vol: x.vol, pct: x.pct }); }); },
@@ -3572,7 +3574,7 @@ const UI = {
       catSeg.style.display = prov === 'demo' ? '' : 'none'; const q = inp.value.trim().toUpperCase().replace(/[\/\s]/g, '').replace(/\.P$/, ''); let r = prov === 'demo' && cat !== 'all' ? arr.filter(x => x.cat === cat || (cat === 'f' && x.cat === 'm')) : arr; if (q) r = arr.filter(x => x.s.toUpperCase().includes(q) || (x.name || '').toUpperCase().replace('/', '').includes(q));
       /* 이 분류에 없으면 Bybit의 다른 분류에서도 찾습니다 (코인 탭에서 TSLA를 찾을 때) */ let from = ''; if (q && !r.length && /^by/.test(prov)) for (const m of ['byF', 'byX', 'byS', 'byT', 'byC']) { if (m === prov || !tabs.some(x => x[0] === m)) continue; let more = []; try { more = (await symbolList(m)).filter(x => x.s.includes(q) || (x.name || '').toUpperCase().replace(/[\/\s]/g, '').includes(q)); } catch (e) { } if (inp.value.trim().toUpperCase().replace(/[\/\s]/g, '').replace(/\.P$/, '') !== q || !list.isConnected) return; if (more.length) { r = more; from = tabs.find(x => x[0] === m)[1]; break; } }
       r = r.slice().sort((a, b) => (b.vol || 0) - (a.vol || 0)).slice(0, 80); list.innerHTML = ''; if (from) list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, from + '에서 찾았습니다'));
-      /* 검색어가 없으면 최근 본 종목 (트레이딩뷰 종목 검색의 최근 항목) */ const RC = !q && (cat === 'all' || prov !== 'demo') ? (S.recent || []).filter(x => !(x.p === App.chart.cfg.p && x.s === App.chart.cfg.s)).slice(0, 6) : []; if (RC.length) { list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, '최근 본 종목')); RC.forEach(x => list.append(h('div', { class: 'it', onclick: () => pick(x) }, h('div', null, h('div', { class: 'nm' }, symTitle(x.p, x.s)))))); list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, '전체')); }
+      /* 검색어가 없으면 최근 본 종목 (트레이딩뷰 종목 검색의 최근 항목) */ const RC = !q && (cat === 'all' || prov !== 'demo') ? (S.recent || []).filter(x => !(x.p === App.chart.cfg.p && x.s === App.chart.cfg.s) && !(x.p === 'byF' && isUsdcPerp(x.s))).slice(0, 6) : []; if (RC.length) { list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, '최근 본 종목')); RC.forEach(x => list.append(h('div', { class: 'it', onclick: () => pick(x) }, h('div', null, h('div', { class: 'nm' }, symTitle(x.p, x.s)))))); list.append(h('div', { class: 'sech', style: { padding: '0 14px' } }, '전체')); }
       r.forEach(x => { const star = h('button', { class: 'b', title: '관심종목', onclick: e => { e.stopPropagation(); Panels.wlToggle({ p: x.p || prov, s: x.s }); star.style.color = Panels.wlHas({ p: x.p || prov, s: x.s }) ? 'var(--acc)' : ''; }, html: icon('star', 16) }); star.style.color = Panels.wlHas({ p: x.p || prov, s: x.s }) ? 'var(--acc)' : '';
         list.append(h('div', { class: 'it', onclick: () => pick({ p: x.p || prov, s: x.s }) }, h('div', null, h('div', { class: 'nm' }, x.title || symTitle(x.p || prov, x.s)), h('div', { class: 'sub' }, x.name || '')), h('div', { class: 'r' }, x.last ? h('div', null, fmtP(x.last, x.last < 1 ? 6 : x.last < 100 ? 3 : 2)) : null, x.pct != null ? h('div', { class: x.pct >= 0 ? 'up' : 'dn' }, fmtPct(x.pct)) : null), star)); });
       if (q && !r.length) list.append(h('div', { class: 'it', onclick: () => pick({ p: realP(prov), s: inp.value.trim().toUpperCase().replace(/^([A-Z0-9]+(?:USDT|USDC))\.P$/, '$1') }) }, h('div', null, h('div', { class: 'nm' }, `‘${inp.value.trim().toUpperCase()}’ 직접 열기`), h('div', { class: 'sub' }, '목록에 없는 종목 코드를 그대로 불러옵니다'))));
