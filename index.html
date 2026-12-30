@@ -83,6 +83,10 @@ kbd{font:600 11px/1 ui-monospace,Menlo,monospace;background:var(--panel2);border
 .ovl{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:60;padding:12px}
 .dlg{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(560px,100%);max-height:88vh;display:flex;flex-direction:column;box-shadow:var(--shadow)}
 .dlg.wide{width:min(980px,100%);height:82vh}
+/* 검색창: 결과가 몇 개든 크기가 같습니다. --kb는 휴대폰 키보드가 가린 높이(keyRoom) */
+.dlg.srch{height:min(640px,88vh)}.srch .db{overscroll-behavior:contain;scroll-padding:56px 0 var(--kb,0px)}.srch .db>*{padding-bottom:var(--kb,0px)}.srch .sq{position:sticky;top:-4px;z-index:2;box-shadow:0 0 0 8px var(--panel)}
+@media(pointer:coarse){.srch .db>*{min-height:calc(100% + 1px)}.srch .isl{min-height:60vh}}
+@media(max-height:480px){.ovl:has(>.srch){padding:0}.dlg.srch{height:100%;max-height:none;border-radius:0}}
 .dh{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px}
 .dh.grab,.grip.grab{cursor:move;touch-action:none}.dh .x{margin-left:auto}.ovl.float{background:none;pointer-events:none}.ovl.float .dlg{pointer-events:auto;box-shadow:0 14px 44px rgba(0,0,0,.6)}.dlg.fdlg{width:min(420px,100%);max-height:76vh}.m .dlg.fdlg{width:100%;max-height:58vh}
 .grip{display:inline-flex;color:var(--mut);padding:0 2px;height:30px;align-items:center;flex:none}
@@ -155,7 +159,7 @@ input[type=range]{accent-color:var(--acc)}
 .m #tools,.m #side{display:none}.m #bnav{display:flex}.m #top{padding:0 4px}.m .symb svg{display:none}.m .symb{padding:0 4px}.m .symb span{max-width:112px;overflow:hidden;text-overflow:ellipsis}.n1 .hide-n,.n .ivs,.n .ivc{display:none!important}@media(max-width:379px){.m .ctype{display:none}.m #top{gap:0}}
 .m .hide-m{display:none!important}
 .m .b{min-width:38px;height:38px}
-.m .dlg{width:100%;max-height:90vh;border-radius:16px 16px 0 0}.m .ovl{align-items:flex-end;padding:0}.m .dlg.wide{height:92vh}
+.m .dlg{width:100%;max-height:90vh;border-radius:16px 16px 0 0}.m .ovl{align-items:flex-end;padding:0}.m .dlg.wide{height:92vh}.m .dlg.srch{height:calc(92% - env(safe-area-inset-top,0px));max-height:none}
 .m .toasts{top:52px;right:8px;left:8px;max-width:none}
 .m .fr{flex-wrap:wrap;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.m .fr>label{width:100%;font-size:12px}.m .db .fr:last-child{border-bottom:0}
 .m .menu{max-width:calc(100vw - 16px)}
@@ -443,6 +447,18 @@ function dragMove(el, hd, key, o = {}) {
   });
   return { restore() { if (cur.x || cur.y) { cur = fit(cur.x, cur.y); put(cur.x, cur.y); } } };
 }
+/* 휴대폰 키보드는 화면 크기를 바꾸지 않고 아래쪽을 덮습니다. 덮인 만큼 목록 끝에 자리를 둬서 마지막 결과까지 밀어 올릴 수 있게 하고, 아이폰이 화면을 밀어 올리면 창도 따라갑니다 */
+function keyRoom(box, ovl) {
+  const v = window.visualViewport; if (!v) return;
+  const fit = () => {
+    if (!box.isConnected) { v.removeEventListener('resize', fit); v.removeEventListener('scroll', fit); return; }
+    if (ovl) ovl.style.translate = v.offsetTop > 1 ? `0 ${Math.round(v.offsetTop)}px` : '';
+    box.style.setProperty('--kb', Math.max(0, Math.round(box.getBoundingClientRect().bottom - v.offsetTop - v.height)) + 'px');
+  };
+  v.addEventListener('resize', fit); v.addEventListener('scroll', fit); requestAnimationFrame(fit);
+}
+/* 첫 결과가 키보드 밑에 있으면(가로로 눕힌 휴대폰) 결과를 찾는 칸 바로 아래까지 올립니다 */
+function peek(sc, head, list) { const v = window.visualViewport, f = v && $('.it', list); if (f && f.getBoundingClientRect().bottom > v.offsetTop + v.height) sc.scrollTop += f.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 10; }
 /* float: 어두운 배경 없이 뜨는 창. 창을 열어 둔 채 차트를 보고 움직일 수 있습니다 (지표·드로잉·알림 설정) */
 function dialog({ title, body, buttons = [], wide, onClose, cls, float }) {
   if (float) $$('.ovl.float').forEach(o => o._close());
@@ -455,7 +471,7 @@ function dialog({ title, body, buttons = [], wide, onClose, cls, float }) {
   if (buttons.length) dlg.append(h('div', { class: 'df' }, buttons.map(b => h('button', { class: 'b ' + (b.cls || 'bd'), onclick: () => { const r = b.act && b.act(); if (r !== false) close(); } }, b.label))));
   ovl.append(dlg);
   if (!float) ovl.addEventListener('pointerdown', e => { if (e.target === ovl) close(); });
-  document.body.append(ovl); dragMove(dlg, dh, float ? 'f:' + cls : null).restore(); return { el: dlg, close, body: db };
+  document.body.append(ovl); dragMove(dlg, dh, float ? 'f:' + cls : null).restore(); if (cls === 'srch') keyRoom(db, ovl); return { el: dlg, close, body: db };
 }
 function field(label, ...ctrl) { return h('div', { class: 'fr' }, h('label', null, label), h('div', { class: 'v' }, ctrl)); }
 function toggle(on, fn) { const b = h('button', { class: 'sw2' + (on ? ' on' : ''), role: 'switch', 'aria-checked': !!on }); b.onclick = () => { on = !on; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); fn(on); }; return b; }
@@ -3368,8 +3384,8 @@ const UI = {
     ivList().filter(ivOk).forEach(iv => cmd('봉 단위', IVLAB[iv], () => this.setInterval(iv), IVSHORT[iv]));
     Object.entries(LAYOUTS).sort((x, y) => x[1].n - y[1].n).forEach(([k, v]) => cmd('레이아웃', v.l, () => this.setLayout(k)));
     TZS.forEach(([z, l]) => cmd('시간대', l, () => { S.tz = z; save(); this.buildBot(); App.charts.forEach(x => x.invalidate(2)); }));
-    const inp = h('input', { type: 'search', placeholder: '무엇이든 찾기 (예: RSI, 피보나치, 4시간, 기준선, 설정)', style: { width: '100%', marginBottom: '8px' }, autocomplete: 'off' }), list = h('div', { class: 'list', style: { margin: '0 -14px', maxHeight: '56vh', overflow: 'auto' } });
-    const dlg = dialog({ title: '빠른 검색', body: h('div', null, inp, list) }); let cur = [], sel = 0;
+    const inp = h('input', { type: 'search', placeholder: '무엇이든 찾기 (예: RSI, 피보나치, 4시간, 기준선, 설정)', class: 'sq', style: { width: '100%', marginBottom: '8px' }, autocomplete: 'off' }), list = h('div', { class: 'list', style: { margin: '0 -14px' } });
+    const dlg = dialog({ title: '빠른 검색', cls: 'srch', body: h('div', null, inp, list) }); let cur = [], sel = 0;
     const norm = t => t.toLowerCase().replace(/\s+/g, '');
     const render = () => {
       const q = norm(inp.value); const iv = ivNorm(inp.value);
@@ -3381,7 +3397,7 @@ const UI = {
       if (!cur.length) list.append(h('div', { class: 'empty' }, '찾는 항목이 없습니다'));
     };
     const run = i => { const x = cur[i]; if (!x) return; dlg.close(); setTimeout(() => x.f(), 30); };
-    inp.oninput = render; inp.onkeydown = e => { const its = $$('.it', list); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (its[sel]) its[sel].classList.remove('kf'); sel = clamp(sel + (e.key === 'ArrowDown' ? 1 : -1), 0, its.length - 1); if (its[sel]) { its[sel].classList.add('kf'); its[sel].scrollIntoView({ block: 'nearest' }); } } else if (e.key === 'Enter') { e.preventDefault(); run(+(its[sel] && its[sel].dataset.i)); } };
+    inp.oninput = () => { dlg.body.scrollTop = 0; render(); }; inp.onkeydown = e => { const its = $$('.it', list); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (its[sel]) its[sel].classList.remove('kf'); sel = clamp(sel + (e.key === 'ArrowDown' ? 1 : -1), 0, its.length - 1); if (its[sel]) { its[sel].classList.add('kf'); its[sel].scrollIntoView({ block: 'nearest' }); } } else if (e.key === 'Enter') { e.preventDefault(); run(+(its[sel] && its[sel].dataset.i)); } };
     render(); setTimeout(() => inp.focus(), 50);
   },
   keysDlg() {
@@ -3541,10 +3557,10 @@ const UI = {
   /* ---- 종목 검색 ---- */
   async symbolDlg(onPick, q0) {
     const tabs = provTabs();
-    let prov = (tabs.find(t => t[0] === marketOf(App.chart.cfg.p, App.chart.cfg.s)) || tabs[0])[0], cat = 'all'; const inp = h('input', { type: 'search', placeholder: '종목 검색 (예: BTC, ETHUSDT, 삼성)', style: { width: '100%', marginBottom: '8px' }, autocomplete: 'off', value: q0 || '' });
+    let prov = (tabs.find(t => t[0] === marketOf(App.chart.cfg.p, App.chart.cfg.s)) || tabs[0])[0], cat = 'all'; const inp = h('input', { type: 'search', placeholder: '종목 검색 (예: BTC, ETHUSDT, 삼성)', class: 'sq', style: { width: '100%', marginBottom: '8px' }, autocomplete: 'off', value: q0 || '' });
     const list = h('div', { class: 'list', style: { margin: '0 -14px' } }); const catSeg = seg([['all', '전체'], ['c', '코인'], ['s', '미국주식'], ['k', '국내주식'], ['i', '지수'], ['f', '외환·원자재']], cat, v => { cat = v; render(); }); catSeg.style.cssText = 'margin-top:8px;overflow-x:auto;flex-wrap:nowrap';
     const body = h('div', null, inp, tabs.length > 1 ? seg(tabs, prov, v => { prov = v; render(); }) : null, catSeg, h('div', { style: { height: '8px' } }), list);
-    const dlg = dialog({ title: '종목 검색', body }); const pick = it => { dlg.close(); (onPick || (x => this.setSymbol(x.p, x.s)))(it); };
+    const dlg = dialog({ title: '종목 검색', cls: 'srch', body }); const pick = it => { dlg.close(); (onPick || (x => this.setSymbol(x.p, x.s)))(it); };
     const render = async () => {
       list.innerHTML = '<div class="empty">불러오는 중…</div>'; let arr; try { arr = await symbolList(prov === 'demo' ? 'demo' : prov); } catch (e) { list.innerHTML = '<div class="empty">종목 목록을 불러오지 못했습니다.<br>네트워크 연결을 확인하세요.</div>'; return; }
       catSeg.style.display = prov === 'demo' ? '' : 'none'; const q = inp.value.trim().toUpperCase().replace(/[\/\s]/g, '').replace(/\.P$/, ''); let r = prov === 'demo' && cat !== 'all' ? arr.filter(x => x.cat === cat || (cat === 'f' && x.cat === 'm')) : arr; if (q) r = arr.filter(x => x.s.toUpperCase().includes(q) || (x.name || '').toUpperCase().replace('/', '').includes(q));
@@ -3554,9 +3570,9 @@ const UI = {
       r.forEach(x => { const star = h('button', { class: 'b', title: '관심종목', onclick: e => { e.stopPropagation(); Panels.wlToggle({ p: x.p || prov, s: x.s }); star.style.color = Panels.wlHas({ p: x.p || prov, s: x.s }) ? 'var(--acc)' : ''; }, html: icon('star', 16) }); star.style.color = Panels.wlHas({ p: x.p || prov, s: x.s }) ? 'var(--acc)' : '';
         list.append(h('div', { class: 'it', onclick: () => pick({ p: x.p || prov, s: x.s }) }, h('div', null, h('div', { class: 'nm' }, x.title || symTitle(x.p || prov, x.s)), h('div', { class: 'sub' }, x.name || '')), h('div', { class: 'r' }, x.last ? h('div', null, fmtP(x.last, x.last < 1 ? 6 : x.last < 100 ? 3 : 2)) : null, x.pct != null ? h('div', { class: x.pct >= 0 ? 'up' : 'dn' }, fmtPct(x.pct)) : null), star)); });
       if (q && !r.length) list.append(h('div', { class: 'it', onclick: () => pick({ p: realP(prov), s: inp.value.trim().toUpperCase().replace(/^([A-Z0-9]+(?:USDT|USDC))\.P$/, '$1') }) }, h('div', null, h('div', { class: 'nm' }, `‘${inp.value.trim().toUpperCase()}’ 직접 열기`), h('div', { class: 'sub' }, '목록에 없는 종목 코드를 그대로 불러옵니다'))));
-      else if (!r.length) list.append(h('div', { class: 'empty' }, '결과가 없습니다'));
+      else if (!r.length) list.append(h('div', { class: 'empty' }, '결과가 없습니다')); if (q) peek(dlg.body, inp, list);
     };
-    inp.oninput = debounce(render, 120); inp.onkeydown = e => { const its = $$('.it', list); let k = its.findIndex(x => x.classList.contains('kf')); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (its[k]) its[k].classList.remove('kf'); k = clamp(k + (e.key === 'ArrowDown' ? 1 : -1), 0, its.length - 1); if (its[k]) { its[k].classList.add('kf'); its[k].scrollIntoView({ block: 'nearest' }); } } else if (e.key === 'Enter') { const f = its[k] || its[0]; if (f) f.click(); } }; render(); setTimeout(() => inp.focus(), 50);
+    const find = debounce(render, 120); inp.oninput = () => { dlg.body.scrollTop = 0; find(); }; inp.onkeydown = e => { const its = $$('.it', list); let k = its.findIndex(x => x.classList.contains('kf')); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (its[k]) its[k].classList.remove('kf'); k = clamp(k + (e.key === 'ArrowDown' ? 1 : -1), 0, its.length - 1); if (its[k]) { its[k].classList.add('kf'); its[k].scrollIntoView({ block: 'nearest' }); } } else if (e.key === 'Enter') { const f = its[k] || its[0]; if (f) f.click(); } }; render(); setTimeout(() => inp.focus(), 50);
   }
 };
 
@@ -3659,9 +3675,9 @@ Object.assign(UI, {
 /* ===== UI 대화상자: 지표, 드로잉 속성, 알림, 설정 ===== */
 Object.assign(UI, {
   indDlg() {
-    const c = App.chart, inp = h('input', { type: 'search', placeholder: '지표 검색', style: { width: '100%', marginBottom: '8px' } }), cur = h('div'), list = h('div', { class: 'list', style: { margin: '0 -14px' } });
+    const c = App.chart, inp = h('input', { type: 'search', placeholder: '지표 검색', class: 'sq', style: { width: '100%', marginBottom: '8px' } }), cur = h('div'), list = h('div', { class: 'list isl', style: { margin: '0 -14px' } });
     const tpl = h('div');
-    const body = h('div', null, field('거래량 표시', toggle(S.vol, v => { S.vol = v; save(); App.charts.forEach(x => x.invalidate(2)); })), field('보이는 범위 거래량 프로파일', toggle(!!c.cfg.vpvr, v => { c.cfg.vpvr = v; save(); c.invalidate(2); })), field('세션(하루) 거래량 프로파일', toggle(!!c.cfg.svp, v => { c.cfg.svp = v; save(); c.invalidate(2); }), h('span', { class: 'mut' }, '하루보다 짧은 봉에서')), field('프로파일 줄 수·폭 %·가치 영역 %', ...[['rows', 24, 6, 200], ['w', 28, 5, 90], ['va', 70, 10, 100]].map(([k, d0, mn, mx]) => { const n = num((S.vp || {})[k] || d0, v => { (S.vp ||= {})[k] = clamp(v, mn, mx); save(); App.charts.forEach(x => x.invalidate(2)); }, { min: mn, max: mx, step: 1 }); n.style.width = '64px'; return n; })), field('거래량 이동평균', num(S.volMa || 0, v => { S.volMa = Math.max(0, Math.round(v)); save(); App.charts.forEach(x => x.invalidate(2)); }, { min: 0, max: 400, step: 1 }), h('span', { class: 'mut' }, '봉 (0 = 끔)')), tpl, inp, cur, list); const dlg = dialog({ title: '지표', body });
+    const body = h('div', null, field('거래량 표시', toggle(S.vol, v => { S.vol = v; save(); App.charts.forEach(x => x.invalidate(2)); })), field('보이는 범위 거래량 프로파일', toggle(!!c.cfg.vpvr, v => { c.cfg.vpvr = v; save(); c.invalidate(2); })), field('세션(하루) 거래량 프로파일', toggle(!!c.cfg.svp, v => { c.cfg.svp = v; save(); c.invalidate(2); }), h('span', { class: 'mut' }, '하루보다 짧은 봉에서')), field('프로파일 줄 수·폭 %·가치 영역 %', ...[['rows', 24, 6, 200], ['w', 28, 5, 90], ['va', 70, 10, 100]].map(([k, d0, mn, mx]) => { const n = num((S.vp || {})[k] || d0, v => { (S.vp ||= {})[k] = clamp(v, mn, mx); save(); App.charts.forEach(x => x.invalidate(2)); }, { min: mn, max: mx, step: 1 }); n.style.width = '64px'; return n; })), field('거래량 이동평균', num(S.volMa || 0, v => { S.volMa = Math.max(0, Math.round(v)); save(); App.charts.forEach(x => x.invalidate(2)); }, { min: 0, max: 400, step: 1 }), h('span', { class: 'mut' }, '봉 (0 = 끔)')), tpl, inp, cur, list); const dlg = dialog({ title: '지표', cls: 'srch', body }); const touch = matchMedia('(pointer:coarse)').matches, top = () => { const y = tpl.getBoundingClientRect().bottom - dlg.body.getBoundingClientRect().top; if (touch || y < 0) dlg.body.scrollTop += y; }; if (touch) inp.onfocus = () => { top(); setTimeout(top, 350); }; /* 휴대폰에서는 찾는 칸을 맨 위로 올립니다 */
     /* 지표 템플릿 (트레이딩뷰처럼 지금 지표 묶음을 저장해 두고 한 번에 적용) */
     const drawTpl = () => { const T = S.indTpl ||= []; tpl.innerHTML = '';
       tpl.append(h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', margin: '4px 0 10px', flexWrap: 'wrap' } }, h('span', { class: 'mut' }, '템플릿'),
@@ -3679,7 +3695,7 @@ Object.assign(UI, {
     };
     const cats = h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', margin: '0 0 8px' } }); const paintCats = () => { cats.innerHTML = ''; [[null, '전체'], ...IND_CAT.map(([k, l]) => [k, l])].forEach(([k, l]) => cats.append(h('button', { class: 'b bd' + ((this.indCatF || null) === k ? ' on' : ''), style: { height: '28px' }, onclick: () => { this.indCatF = k; paintCats(); render(); } }, l))); };
     paintCats(); inp.after(cats);
-    inp.oninput = render; render();
+    inp.oninput = () => { render(); top(); if (inp.value) peek(dlg.body, inp, list); }; render();
   },
   indSettings(c, inst) {
     const d = IND[inst.key], body = h('div'), upd = () => { c.res.delete(inst.id); c.buildLegends(); c.invalidate(2); save(); };
