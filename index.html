@@ -166,7 +166,7 @@ input[type=range]{accent-color:var(--acc)}
 .m #side.sheet{display:flex;position:absolute;inset:0;width:auto;z-index:20;border:0}
 .gbar{position:absolute;left:8px;right:8px;top:8px;max-width:420px;margin:0 auto;z-index:7;display:none;align-items:center;gap:8px;height:40px;padding:0 4px 0 12px;border-radius:12px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);box-shadow:var(--shadow);font-size:13.5px;pointer-events:none}.gbar.show{display:flex}.gbar .gi{display:inline-flex;color:var(--acc)}.gbar b{font-variant-numeric:tabular-nums}.gbar .gt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gbar .b{pointer-events:auto;min-width:34px;height:34px;padding:0}.gbar.nudge{border-color:var(--warn)}.gbar.nudge .gt{color:var(--warn)}
 .hop{display:none!important}.m .hop:not(.off){display:flex!important;left:calc(10px + var(--axl,0px));bottom:84px;align-items:center}.m .hop .b{height:38px;min-width:40px}.hop span{padding:0 10px 0 4px;font-size:12.5px;font-weight:600;white-space:nowrap}.hop span:empty{display:none}.m #charts.drawing .hop{display:none!important}.m #charts:has(.dfav[style*="flex"]) .hop{bottom:132px}.m #charts:has(.dfav.v[style*="flex"]) .hop{left:calc(64px + var(--axl,0px));bottom:84px}
-.m #charts.pinned .glass,.m #charts.pinned .dfav{opacity:.2;pointer-events:none}.pbar.show~.gbar{top:56px}.dbar{display:none}.m .rbar.show~.dbar{bottom:82px}.m #charts.drawing .glass{display:none}.m #charts.drawing .glass.dbar{display:flex;opacity:1}.m #charts.drawing.busy .glass.dbar{opacity:.3}.dbar .b.on{color:var(--acc)}.dbar .b.on.weak{opacity:.75}.fab[style*="flex"]~.dbar{left:calc(102px + var(--axl,0px))}
+.m #charts.pinned .glass,.m #charts.pinned .dfav{opacity:.2;pointer-events:none}#charts.pinned .glass,#charts.drawing .glass,#charts.busy .glass{-webkit-backdrop-filter:none;backdrop-filter:none}.pbar.show~.gbar{top:56px}.dbar{display:none}.m .rbar.show~.dbar{bottom:82px}.m #charts.drawing .glass{display:none}.m #charts.drawing .glass.dbar{display:flex;opacity:1}.m #charts.drawing.busy .glass.dbar{opacity:.3}.dbar .b.on{color:var(--acc)}.dbar .b.on.weak{opacity:.75}.fab[style*="flex"]~.dbar{left:calc(102px + var(--axl,0px))}
 .fab{position:absolute;left:calc(10px + var(--axl,0px));bottom:36px;z-index:8;width:40px;height:40px;border-radius:50%;background:var(--acc);color:var(--accfg);border:0;box-shadow:var(--shadow);display:none;align-items:center;justify-content:center;cursor:pointer}
 .m .fab{display:flex}.fab.cancel{background:var(--bad);color:#fff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -1977,14 +1977,15 @@ Object.assign(Chart.prototype, {
         this.axTag(M, y, this.cfg.pct ? this.pctTxt((lb.c / this.pbase - 1) * 100) : fmtP(lb.c, this.dec), col, { fg: '#fff', h: cd ? 34 : 18, cd, fix: 1, nm: S.symName ? this.cfg.s : '' }); /* 종목 이름 라벨 */
       }
     }
-    if (!mm) { this.dl.drawTop(g);
+    if (this.pin) this.pinSync(); const h0 = this.hv, spot = h0 && h0.x >= 0 && h0.x < pw && h0.y >= 0 && h0.y < this.plotH && (S.xhair !== 'off' || this.pin) ? this.xhSpot(h0) : this.xg = null;
+    if (!mm) { this.dl.drawTop(g, spot);
     if (window.Alerts) Alerts.drawTop(this, g); if (window.TR) TR.drawTop(this, g); }
     this.flushTags(g); g.font = FONT;
     // 리플레이 시작점 선택선
     if (this.rpSel && this.hv) { const x = Math.round(this.xi(Math.round(this.ix(this.hv.x)))) + .5; g.strokeStyle = TH.acc; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, this.plotH); g.stroke(); g.setLineDash([]); g.fillStyle = TH.acc; g.textAlign = 'left'; g.fillText('✂ 여기서 시작', x + 6, 14); }
     // 십자선
-    if (this.pin) this.pinSync(); const hv = this.hv, ex = this.extX;
-    if (hv && hv.x >= 0 && hv.x < pw && hv.y >= 0 && hv.y < this.plotH && (S.xhair !== 'off' || this.pin)) this.drawXH(g, hv);
+    const hv = this.hv, ex = this.extX;
+    if (spot) this.drawXH(g, spot);
     else if (ex != null) { const i = this.t2i(ex), x = Math.round(this.xi(i)) + .5; if (x > 0 && x < pw) { g.strokeStyle = TH.xh; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, this.plotH); g.stroke(); g.setLineDash([]); this.axisLabel(g, fmtDT(ex, this.cfg.iv), x, this.plotH + this.TH / 2 + 1, true); } }
   },
   axisLabel(g, txt, x, y, horiz) {
@@ -2002,19 +2003,27 @@ Object.assign(Chart.prototype, {
     let best = null, bd = Infinity; for (const [q, lab] of V) { const dy = Math.abs(v.py(q) - y); if (dy < bd - 1e-6) { bd = dy; best = { i, v: q, lab, y: v.py(q) }; } }
     return !best ? null : hard || bd < 32 ? best : { i, v: null };
   },
-  drawXH(g, hv) {
-    let mg = null; { const P = this.paneAt(hv.y); if (P && !this.rpSel && (App.tool || this.pin || hv.x < this.plotW - 26) && !(this.drag && this.drag.owner === 'dl' && this.dl.edit && this.dl.edit.mode === 'move')) { const { top, v } = this.dl.at(P.main ? {} : { pane: { id: P.inst.id, k: P.inst.key } }); mg = this.magnetAt(P, v, hv.x, hv.y - top); if (mg && mg.v != null) { const y = mg.y + top; if (y >= P.top && y <= P.top + P.h) hv = { x: hv.x, y }; else mg = null; } } }
+  /* 십자선의 자리(x, y)는 봉 위, 자석이면 그 값입니다. 화면에 그리는 자리(gx, gy)는 봉에서 봉으로 툭툭 뛰지 않습니다: 손가락으로 끄는 동안은 끈 만큼 그대로 움직이고, 멈추면 봉까지 짧게 미끄러집니다. 마우스와 자석도 뛰는 대신 미끄러집니다 */
+  xhSpot(hv) {
+    let mg = null, y = hv.y; { const P = this.paneAt(hv.y); if (P && !this.rpSel && (App.tool || this.pin || hv.x < this.plotW - 26) && !(this.drag && this.drag.owner === 'dl' && this.dl.edit && this.dl.edit.mode === 'move')) { const { top, v } = this.dl.at(P.main ? {} : { pane: { id: P.inst.id, k: P.inst.key } }); mg = this.magnetAt(P, v, hv.x, hv.y - top); if (mg && mg.v != null) { y = mg.y + top; if (y < P.top || y > P.top + P.h) { mg = null; y = hv.y; } } } }
+    const i = mg ? mg.i : Math.round(this.ix(hv.x)), x = this.xi(i), stuck = !!(mg && mg.v != null), D = this.drag, at = performance.now(), free = !!D && D.owner === 'cur' && at - (D.mt || 0) < 90, tx = free ? hv.x : x;
+    const q = this.xg, key = [this.bs, this.ro, this.N, this.plotW].join(); let ox = 0, oy = 0; /* ox, oy: 아직 덜 미끄러진 거리 */
+    if (q && q.key === key) { const k = Math.exp(-Math.min(at - q.at, 34) / 30); ox = (q.ox + (free && q.free ? 0 : q.tx - tx)) * k; oy = (q.oy + (stuck || q.stuck ? q.ty - y : 0)) * k; if (Math.abs(ox) < .3) ox = 0; if (Math.abs(oy) < .3) oy = 0; }
+    this.xg = { key, at, tx, ty: y, ox, oy, free, stuck }; if (ox || oy) this.invalidate(1); return { mg, i, x, y, gx: tx + ox, gy: y + oy };
+  },
+  drawXH(g, spot) {
+    const { mg, i } = spot, hv = { x: spot.x, y: spot.y }, gy = Math.round(spot.gy * this.dpr) / this.dpr + .5, cx = Math.round(spot.gx * this.dpr) / this.dpr + .5;
     if (mg && mg.v != null) { /* 붙은 자리: 어느 봉의 어느 값인지 보이게 */
       const x = this.xi(mg.i), col = TH.acc; g.save(); g.fillStyle = hexA(col, .14); const w = Math.max(this.bs, 6); g.fillRect(x - w / 2, 0, w, this.plotH);
       g.beginPath(); g.arc(x, hv.y, 5, 0, 7); g.fillStyle = TH.bg; g.fill(); g.lineWidth = 2; g.strokeStyle = col; g.stroke(); g.beginPath(); g.arc(x, hv.y, 1.8, 0, 7); g.fillStyle = col; g.fill();
       if (mg.lab) { g.font = FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; const tw = g.measureText(mg.lab).width + 10, left = x + 12 + tw > this.plotW - 24, bx = left ? x - 12 - tw : x + 12, by = clamp(hv.y - 21, 2, this.plotH - 18); g.fillStyle = col; rr(g, bx, by, tw, 17, 4); g.fill(); g.fillStyle = '#fff'; g.fillText(mg.lab, bx + 5, by + 9); }
       g.restore(); }
-    const pw = this.plotW, i = mg ? mg.i : Math.round(this.ix(hv.x)), cx = Math.round(this.xi(i)) + .5, P = this.paneAt(hv.y), pin = this.pin, pen = pin && pin.k !== 'xh', st = pin ? 'cross' : S.xhair;
-    if (st === 'cross') { g.strokeStyle = pen ? TH.acc : TH.xh; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, this.plotH); g.moveTo(0, Math.round(hv.y) + .5); g.lineTo(pw, Math.round(hv.y) + .5); g.stroke(); g.setLineDash([]); if (pen && !(mg && mg.v != null)) { g.fillStyle = TH.acc; g.beginPath(); g.arc(cx, Math.round(hv.y) + .5, 3.5, 0, 7); g.fill(); } }
+    const pw = this.plotW, P = this.paneAt(hv.y), pin = this.pin, pen = pin && pin.k !== 'xh', st = pin ? 'cross' : S.xhair;
+    if (st === 'cross') { g.strokeStyle = pen ? TH.acc : TH.xh; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, this.plotH); g.moveTo(0, gy); g.lineTo(pw, gy); g.stroke(); g.setLineDash([]); if (pen && !(mg && mg.v != null)) { g.fillStyle = TH.acc; g.beginPath(); g.arc(cx, gy, 3.5, 0, 7); g.fill(); } }
     else if (st === 'dot') { g.fillStyle = TH.xh; g.beginPath(); g.arc(cx, hv.y, 3, 0, 7); g.fill(); }
     const v = mg && mg.v != null ? mg.v : this.yp(hv.y, P); let txt; this.xhV = P.main ? v : null;
     if (P.main) txt = this.cfg.pct ? this.pctTxt(this.tf(v)) : fmtP(v, this.dec); else txt = this.fmtAxis(P, v, (P.vmax - P.vmin) / 50);
-    this.axisLabel(g, txt, 0, hv.y, false);
+    this.axisLabel(g, txt, 0, spot.gy, false);
     /* 가격 축 옆 '+' 단추 (트레이딩뷰처럼 이 가격에 알림·수평선) */
     this.plusR = null; if (P.main && !App.tool && !isMob() && !this.rp && hv.x < pw) { const bx = pw - 20, by = Math.round(hv.y) - 9; this.plusR = { x: bx, y: by, w: 18, h: 18, v }; g.fillStyle = TH.dark ? '#2a3445' : '#e3e7ef'; rr(g, bx, by, 18, 18, 4); g.fill(); g.strokeStyle = TH.tx; g.lineWidth = 1.4; g.beginPath(); g.moveTo(bx + 5, by + 9); g.lineTo(bx + 13, by + 9); g.moveTo(bx + 9, by + 5); g.lineTo(bx + 9, by + 13); g.stroke(); }
     const t = this.i2t(i); this.axisLabel(g, fmtDT(t, this.cfg.iv), cx, this.plotH + this.TH / 2 + 1, true);
@@ -2120,7 +2129,7 @@ Object.assign(Chart.prototype, {
   pinMove(d, e) {
     let dx = e.clientX - d.px, dy = e.clientY - d.py; const q = this.pin; if (!q || !this.hv) return;
     if (!d.moved) { const n = Math.hypot(dx, dy), slack = Date.now() - d.t0 > 300 ? 2 : 7; if (n < slack) return; d.moved = true; dx *= 1 - slack / n; dy *= 1 - slack / n; } // 떨림은 터치로 보고, 넘어선 만큼만 움직입니다
-    d.px = e.clientX; d.py = e.clientY; q.done = 0; this.pinPut(this.hv.x + dx, this.hv.y + dy); const at = this.pinAt();
+    d.px = e.clientX; d.py = e.clientY; d.mt = performance.now(); clearTimeout(this.restT); this.restT = setTimeout(() => this.invalidate(1), 100); q.done = 0; this.pinPut(this.hv.x + dx, this.hv.y + dy); const at = this.pinAt();
     if (q.k === 'pt') this.dl.move(at); else if (this.dl.cre) this.dl.hover(at); if (q.k === 'xh') this.placePlus(); this.invalidate(1);
   },
   pinUp(d, e) {
@@ -2869,10 +2878,10 @@ class DrawLayer {
       c.invalidate(2); return; }
     const ed = this.edit; if (!ed) return;
     if (!this.moved && Math.hypot(p.x - this.p0.x, p.y - this.p0.y) < (p.touch ? 8 : 3)) return; this.moved = true;
-    if (!ed.snapped) { DrawStore.snap(c.key); ed.snapped = true; }
+    const up = this.lifted(); if (!ed.snapped) { DrawStore.snap(c.key); ed.snapped = true; }
     if (ed.mode === 'h') { const d = ed.d, q = this.loc(p, d), { v } = this.at(d); if (ed.h.k != null) d.pts[ed.h.k] = this.shiftLock(q, this.snap(q, d), d.pts.length === 2 ? d.pts[1 - ed.h.k] : null, v); else ed.h.set(q); }
     else { const di = p.i - ed.i0; for (const it of ed.items) { const { top, v } = this.at(it.d), dv = v.tf(v.yp(p.y - top)) - v.tf(v.yp(this.p0.y - top)); it.d.pts = it.orig.map(q => ({ t: c.i2t(it.d.type === 'vline' || it.d.type === 'xline' ? Math.round(c.t2i(q.t) + di) : c.t2i(q.t) + di) /* 세로선은 봉 위에 섭니다 */, p: v.itf(v.tf(q.p) + dv) })); if (it.osl != null) it.d.x.sl = v.itf(v.tf(it.osl) + dv); } }
-    c.invalidate(2);
+    c.invalidate(up ? 1 : 2);
   }
   up(p, e) {
     if (this.one) { const d = this.one; this.one = null; this.finish(d); return; }
@@ -2910,15 +2919,23 @@ class DrawLayer {
   cancel() { this.one = null; if (this.cre || this.edit) { this.cre = null; this.edit = null; this.c.invalidate(2); if (this.c.pin) Bus.emit('pin', this.c); } if (App.tmpMeasure && App.tool === 'measure') { App.tmpMeasure = false; App.setTool(null); } }
   hover(p) {
     const c = this.c;
-    if (this.cre && !this.cre.free) { const d = this.cre.d, q = this.loc(p, d); this.prev(this.cre, this.shiftLock(q, this.snap(q, d), d.pts[this.cre.fixed - 1], this.at(d).v)); c.invalidate(2); return 'crosshair'; }
+    if (this.cre && !this.cre.free) { const d = this.cre.d, q = this.loc(p, d); this.prev(this.cre, this.shiftLock(q, this.snap(q, d), d.pts[this.cre.fixed - 1], this.at(d).v)); c.invalidate(this.lifted() ? 1 : 2); return 'crosshair'; }
     if (App.tool) return 'crosshair';
     const d = this.cur(); if (d && !d.lock && !S.lockAll && !this.many.size) for (const hd of this.handles(d)) if (Math.hypot(p.x - hd.x, p.y - hd.y) <= 10) return 'grab';
     const q = this.topHit(p.x, p.y, 7), id = q ? q.id : null; if (id !== this.hov) { this.hov = id; c.invalidate(2); }
     return q ? (q.lock || S.lockAll ? 'not-allowed' : TEXTY(q) || Lbl.hit(q, p.x, p.y - this.at(q).top) ? 'text' : 'move') : null;
   }
-  draw(g, P0) {
-    const c = this.c; if (!c.N) return; const v = c.view(P0), W = v.plotW, H = v.main.h, all = this.list.slice(); if (this.cre) all.push(this.cre.d);
+  /* 손가락 십자선으로 만들거나 옮기는 중인 드로잉. 이것만 위쪽 캔버스에 그려서, 움직일 때마다 봉과 지표를 다시 그리지 않습니다 */
+  lifted() { const c = this.c, ed = this.edit; return !c.pin ? null : this.cre && !this.cre.free ? this.cre.d : c.pin.k === 'pt' && ed && ed.snapped ? ed.d : null; }
+  drawLifted(g, spot) {
+    const c = this.c, d = this.lifted(); if (!d) return; const real = d.pts, k = this.cre ? this.cre.fixed : this.edit.h.k;
+    if (spot && k != null && d.pts.length) { const { top, v } = this.at(d), pt = { t: c.i2t(c.ix(spot.gx)), p: v.yp(spot.gy - top) }; d.pts = real.map((q, j) => (this.cre ? j >= k || j === real.length - 1 && !DT[d.type].n : j === k) ? pt : q); } // 십자선과 함께 미끄러지게
+    try { for (const P of c.panes) { if (P.mini) continue; g.save(); g.beginPath(); g.rect(0, P.top, c.plotW, P.h); g.clip(); this.draw(g, P, d); g.restore(); } } finally { d.pts = real; }
+  }
+  draw(g, P0, only) {
+    const c = this.c; if (!c.N) return; const v = c.view(P0), W = v.plotW, H = v.main.h, up = this.lifted(), all = only ? [only] : this.list.slice(); if (!only && this.cre) all.push(this.cre.d);
     for (const d of all) {
+      if (!only && d === up) continue;
       const on = this.isSel(d), emph = on || d.id === this.hov, st = emph ? { ...d.st, w: (d.st.w || 1.5) + .7 } : d.st, typing = this.typing && this.typing.id === d.id;
       if (SPAN[d.type] && !P0.mini && !S.hideAll && d.vis !== false && ivVisible(d, c.cfg.iv)) { const own = c.paneFor(d); if (own && own !== P0) { g.save(); g.translate(0, P0.main ? 0 : P0.top); DU.ls(g, st); SPAN[d.type](d, d.pts.map(p => ({ x: c.xi(c.t2i(p.t)), y: 0 })), W).forEach(([x, col, al]) => { if (x < -5 || x > W + 5) return; g.strokeStyle = col || st.c; g.globalAlpha = al || 1; DU.line(g, [x, 0, x, P0.h]); }); g.restore(); continue; } }
       if (!this.vis(d) || this.pane(d) !== P0 || typing && !Lbl.has(d)) continue; const T = DT[d.type], P = this.px(d); if (!P.length) continue;
@@ -2926,8 +2943,8 @@ class DrawLayer {
       g.save(); if (!P0.main) g.translate(0, P0.top); try { T.draw(g, d, v, P, { W, H, st, sel: on }); if (Lbl.has(d)) { if (typing) d._tb = null; else Lbl.draw(g, d, v, P, W, H, hint); } } catch (e) { console.error(d.type, e); } g.restore();
     }
   }
-  drawTop(g) {
-    const c = this.c; if (!c.N) return;
+  drawTop(g, spot) {
+    const c = this.c; if (!c.N) return; this.drawLifted(g, spot);
     if (!S.hideAll) for (const d of this.list) {
       const T = DT[d.type]; if (!T || !T.axis || !this.vis(d)) continue; const { P, top, v } = this.at(d), y = v.py(d.pts[0].p) + top; if (y < P.top + 4 || y > P.top + P.h - 4) continue;
       c.axTag(P, y, P.main && c.cfg.pct ? c.pctTxt((d.pts[0].p / c.pbase - 1) * 100) : fmtP(d.pts[0].p, v.dec), d.st.c);
