@@ -59,8 +59,8 @@ svg{display:block;flex:none}
 .badge.demo{color:var(--warn);border-color:var(--warn)}
 .pbar{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);max-width:96%;overflow-x:auto}
 .pbar.show{display:flex}.pbar .sw{width:22px;height:22px;border-radius:6px;border:2px solid var(--panel);outline:1px solid var(--line);cursor:pointer}
-.rbar{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--acc);border-radius:10px;box-shadow:var(--shadow)}
-.rbar.show{display:flex}.rbar>*{white-space:nowrap;flex-shrink:0}@media (max-width:760px){.rbar{left:66px;right:6px;transform:none;overflow-x:auto;scrollbar-width:none}.rbar .pill{display:none}.rbar .dg{order:-1}}.rbar select{min-width:58px}
+#charts:has(.rbar.show){--rl:48px}.m #charts:has(.rbar.show){--rl:52px}@media(pointer:coarse){#charts:has(.rbar.show){--rl:52px}}.rbar{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--acc);border-radius:10px;box-shadow:var(--shadow)}
+.rbar{max-width:calc(100% - 16px);overflow-x:auto;scrollbar-width:none}.rbar.show{display:flex}.rbar>*{white-space:nowrap;flex-shrink:0}.rbar .rt{padding:0 6px;white-space:pre;font-variant-numeric:tabular-nums}.slim .rbar .rt{font-size:12px;line-height:1.3;padding:0 4px}.slim .rbar .pill,.slim .rbar input{display:none}.m .rbar .b{min-width:34px}@media(max-width:360px){.m .rbar .b{min-width:30px;padding:0 5px}}@media (max-width:760px){.rbar{left:8px;right:8px;transform:none;max-width:none}.rbar .pill{display:none}.rbar .dg{order:-1}}.rbar select{min-width:58px}.slim .rbar select{min-width:54px;padding-left:6px;padding-right:2px}
 .menu{position:fixed;z-index:70;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;min-width:190px;box-shadow:var(--shadow);max-height:72vh;overflow:auto}
 .mi{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}
 .mi:hover{background:var(--hover)}.mi.on{color:var(--acc)}.mi .k{margin-left:auto;color:var(--mut);font-size:11px;padding-left:14px}
@@ -72,10 +72,10 @@ svg{display:block;flex:none}
 .ivp{position:fixed;z-index:70;width:176px;overflow:hidden;border-radius:22px;background:color-mix(in srgb,var(--panel) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:var(--shadow);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;animation:ivin .13s ease-out;box-sizing:content-box}.ivp.bye{opacity:0;transition:opacity .13s;pointer-events:none}@keyframes ivin{from{opacity:0;transform:translateY(-6px)}}
 .ivb{position:relative;height:220px;overflow:hidden}.ivb>i{position:absolute;left:8px;right:8px;top:88px;height:44px;border-radius:22px;background:color-mix(in srgb,var(--tx) 16%,transparent)}.ivt{position:relative;will-change:transform}.ivt.slide{transition:transform .16s ease-out}.ivr{position:absolute;left:0;right:0;height:44px;padding-left:44px;display:flex;align-items:center;font-size:17px;color:var(--tx);white-space:nowrap}.ivr.on{font-weight:600}.ivh{padding:8px 16px 0;font-size:11.5px;line-height:1.4;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ivp.sym{width:264px;max-width:calc(100vw - 18px)}.ivp.sym .ivr{padding:0 22px;gap:10px;justify-content:space-between;font-size:16px}.ivp.sym .ivr span{overflow:hidden;text-overflow:ellipsis}.ivp.sym .ivr small{flex:none;font-size:12.5px;font-weight:500}@media(prefers-reduced-motion:reduce){.ivp,.ivt.slide{animation:none;transition:none}}
 .ivw.many::before,.ivw.many::after,.symb::before,.symb::after{content:'';position:absolute;left:50%;width:5px;height:5px;margin-left:-3px;border:solid var(--mut);border-width:1.5px 0 0 1.5px;pointer-events:none;opacity:.75}.ivw.many::before,.symb::before{top:3px;transform:rotate(45deg)}.ivw.many::after,.symb::after{bottom:3px;transform:rotate(225deg)}
-.glass{position:absolute;left:calc(8px + var(--axl,0px));bottom:32px;z-index:6;display:flex;gap:1px;padding:2px;border-radius:12px;background:color-mix(in srgb,var(--panel) 26%,transparent);-webkit-backdrop-filter:blur(6px) saturate(1.3);backdrop-filter:blur(6px) saturate(1.3);border:1px solid color-mix(in srgb,var(--line) 60%,transparent);opacity:.7;transition:opacity .15s}.glass:hover,.glass:focus-within{opacity:1}.glass .b{height:30px;min-width:30px;padding:0;background:none;color:var(--tx)}.glass .b:hover{background:color-mix(in srgb,var(--hover) 80%,transparent)}.glass .b.dim{opacity:.32}.glass .b.on{color:var(--acc)}.glass .b.star.on svg{fill:currentColor}
-.m .glass{left:calc(56px + var(--axl,0px));bottom:36px}.m .glass.shift{left:calc(102px + var(--axl,0px))}.m .glass .b{height:34px;min-width:34px}.glass.draw{opacity:.22;pointer-events:none}#charts.busy .glass,#charts.busy .dfav{opacity:.14}
+.glass{position:absolute;left:calc(8px + var(--axl,0px));bottom:calc(32px + var(--rl,0px) + var(--tl,0px));z-index:6;display:flex;gap:1px;padding:2px;border-radius:12px;background:color-mix(in srgb,var(--panel) 26%,transparent);-webkit-backdrop-filter:blur(6px) saturate(1.3);backdrop-filter:blur(6px) saturate(1.3);border:1px solid color-mix(in srgb,var(--line) 60%,transparent);opacity:.7;transition:opacity .15s}.glass:hover,.glass:focus-within{opacity:1}.glass .b{height:30px;min-width:30px;padding:0;background:none;color:var(--tx)}.glass .b:hover{background:color-mix(in srgb,var(--hover) 80%,transparent)}.glass .b.dim{opacity:.32}.glass .b.on{color:var(--acc)}.glass .b.star.on svg{fill:currentColor}
+.m .glass{left:calc(56px + var(--axl,0px));bottom:calc(36px + var(--rl,0px) + var(--tl,0px))}.glass.shift,.m .glass.shift{left:calc(102px + var(--axl,0px))}.m .glass .b{height:34px;min-width:34px}.glass.draw{opacity:.22;pointer-events:none}#charts.busy .glass,#charts.busy .dfav{opacity:.14}
 .tg{position:relative}.tg>.b{width:100%}.tg .star{position:absolute;right:0;top:0;width:34px;height:34px;min-width:34px;padding:0;color:var(--mut);background:none;opacity:.6}.tg .star.on{color:#f2b84b;opacity:1}.tg .star.on svg{fill:#f2b84b}
-.dfav{position:absolute;left:calc(8px + var(--axl,0px));bottom:74px;z-index:7;transition:opacity .15s;display:none;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}.dfav .b{height:30px;min-width:30px;padding:0}.m .dfav{bottom:84px}.m .dfav .b{height:36px;min-width:36px}.dfav.v{flex-direction:column}.dfav.v .grip{justify-content:center;padding:3px 0}.dfav.v .grip svg{transform:rotate(90deg)}.dfav .fmore{opacity:.75}.dfav .grip{display:flex;align-items:center;padding:0 3px;color:var(--mut)}
+.dfav{position:absolute;left:calc(8px + var(--axl,0px));bottom:calc(74px + var(--rl,0px) + var(--tl,0px));z-index:7;transition:opacity .15s;display:none;gap:2px;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}.dfav .b{height:30px;min-width:30px;padding:0}.m .dfav{bottom:calc(84px + var(--rl,0px) + var(--tl,0px))}.m .dfav .b{height:36px;min-width:36px}.dfav.v{flex-direction:column}.dfav.v .grip{justify-content:center;padding:3px 0}.dfav.v .grip svg{transform:rotate(90deg)}.dfav .fmore{opacity:.75}.dfav .grip{display:flex;align-items:center;padding:0 3px;color:var(--mut)}
 .ivq{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow);min-width:200px}
 .ivq input{width:100%;height:34px;font-size:16px;font-weight:600;margin:2px 0 6px}
 kbd{font:600 11px/1 ui-monospace,Menlo,monospace;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:4px 6px;white-space:nowrap}.chip{display:inline-flex;align-items:center}
@@ -165,9 +165,9 @@ input[type=range]{accent-color:var(--acc)}
 .m .menu{max-width:calc(100vw - 16px)}
 .m #side.sheet{display:flex;position:absolute;inset:0;width:auto;z-index:20;border:0}
 .gbar{position:absolute;left:8px;right:8px;top:8px;max-width:420px;margin:0 auto;z-index:7;display:none;align-items:center;gap:8px;height:40px;padding:0 4px 0 12px;border-radius:12px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);box-shadow:var(--shadow);font-size:13.5px;pointer-events:none}.gbar.show{display:flex}.gbar .gi{display:inline-flex;color:var(--acc)}.gbar b{font-variant-numeric:tabular-nums}.gbar .gt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gbar .b{pointer-events:auto;min-width:34px;height:34px;padding:0}.gbar.nudge{border-color:var(--warn)}.gbar.nudge .gt{color:var(--warn)}
-.hop{display:none!important}.m .hop:not(.off){display:flex!important;left:calc(10px + var(--axl,0px));bottom:84px;align-items:center}.m .hop .b{height:38px;min-width:40px}.hop span{padding:0 10px 0 4px;font-size:12.5px;font-weight:600;white-space:nowrap}.hop span:empty{display:none}.m #charts.drawing .hop{display:none!important}.m #charts:has(.dfav[style*="flex"]) .hop{bottom:132px}.m #charts:has(.dfav.v[style*="flex"]) .hop{left:calc(64px + var(--axl,0px));bottom:84px}
-.m #charts.pinned .glass,.m #charts.pinned .dfav{opacity:.2;pointer-events:none}#charts.pinned .glass,#charts.drawing .glass,#charts.busy .glass{-webkit-backdrop-filter:none;backdrop-filter:none}.pbar.show~.gbar{top:56px}.dbar{display:none}.m .rbar.show~.dbar{bottom:82px}.m #charts.drawing .glass{display:none}.m #charts.drawing .glass.dbar{display:flex;opacity:1}.m #charts.drawing.busy .glass.dbar{opacity:.3}.dbar .b.on{color:var(--acc)}.dbar .b.on.weak{opacity:.75}.fab[style*="flex"]~.dbar{left:calc(102px + var(--axl,0px))}
-.fab{position:absolute;left:calc(10px + var(--axl,0px));bottom:36px;z-index:8;width:40px;height:40px;border-radius:50%;background:var(--acc);color:var(--accfg);border:0;box-shadow:var(--shadow);display:none;align-items:center;justify-content:center;cursor:pointer}
+.hop{display:none!important}.m .hop:not(.off){display:flex!important;left:calc(10px + var(--axl,0px));bottom:calc(84px + var(--rl,0px) + var(--tl,0px));align-items:center}.m .hop .b{height:38px;min-width:40px}.hop span{padding:0 10px 0 4px;font-size:12.5px;font-weight:600;white-space:nowrap}.hop span:empty{display:none}.m #charts.drawing .hop{display:none!important}.m #charts:has(.dfav[style*="flex"]) .hop{bottom:calc(132px + var(--rl,0px) + var(--tl,0px))}.m #charts:has(.dfav.v[style*="flex"]) .hop{left:calc(64px + var(--axl,0px));bottom:calc(84px + var(--rl,0px) + var(--tl,0px))}
+.m #charts.pinned .glass,.m #charts.pinned .dfav{opacity:.2;pointer-events:none}#charts.pinned .glass,#charts.drawing .glass,#charts.busy .glass{-webkit-backdrop-filter:none;backdrop-filter:none}.pbar.show~.gbar{top:56px}.dbar{display:none}.m #charts.drawing .glass{display:none}.m #charts.drawing .glass.dbar{display:flex;opacity:1}.m #charts.drawing.busy .glass.dbar{opacity:.3}.dbar .b.on{color:var(--acc)}.dbar .b.on.weak{opacity:.75}.fab[style*="flex"]~.dbar{left:calc(102px + var(--axl,0px))}
+.fab{position:absolute;left:calc(10px + var(--axl,0px));bottom:calc(36px + var(--rl,0px) + var(--tl,0px));z-index:8;width:40px;height:40px;border-radius:50%;background:var(--acc);color:var(--accfg);border:0;box-shadow:var(--shadow);display:none;align-items:center;justify-content:center;cursor:pointer}
 .m .fab{display:flex}.fab.cancel{background:var(--bad);color:#fff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
@@ -830,10 +830,40 @@ class BrickDS {
     if (this.base.bars.length > BRICK_MAX) this.nm = true; }
   destroy() { this.off && this.off(); this.ls.clear(); }
 }
+/* 리플레이가 보는 지난 구간만 받은 봉. 그 순간(T) 앞의 봉에서 시작해, 뒤의 봉은 재생하면서 이어 받습니다.
+   최신 봉부터 거슬러 받으면 몇 달 전의 1분봉까지 수십 번을 받아야 해서 따로 둡니다. 실시간으로 이어지지 않고 차트끼리 나눠 쓰지도 않습니다 */
+class SpanDS extends Dataset {
+  constructor(p, sym, iv, T) { super(p, sym, iv); this.T = T; this.span = true; this.rc = 1; this.load(); }
+  async init() { }
+  async load() {
+    const pv = this.pv = provOf(this.p); this.plan = ivPlan(pv, this.iv);
+    try {
+      if (this.plan === false) throw new Error(`${pv.name}에서는 ${IVLAB[this.iv]} 봉을 만들 수 없습니다`);
+      const r = await this.fetchBars(this.T - 1); if (!r.bars.length) throw new Error('이 시점의 봉이 없습니다'); this.bars = r.bars; this.dec = r.dec;
+      await this.ahead(); if (this.rc <= 0) return; this.rebuild(); this.status = 'ok'; this.err = ''; this.emit('load');
+    } catch (e) { if (this.rc <= 0) return; this.status = 'error'; this.err = e.message || String(e); this.emit('error'); this.redo = setTimeout(() => { this.status = 'loading'; this.load(); }, 6000); }
+  }
+  /* 뒤로 이어지는 봉. 한 번에 1,000개씩, 합쳐서 만드는 봉이면 넉넉히 여러 번 받습니다. 쉬는 날이 길면 봉이 나올 때까지 건너가고, 지금까지 다 받았으면 fin */
+  async ahead() {
+    const iv = this.plan ? this.plan.base : this.iv, step = 999 * IVMS[iv], want = this.plan ? Math.min(6000, this.plan.f * 300) : 1, R = this.plan ? this.raw : this.bars; let last = R[R.length - 1].t, end = last, add = [];
+    for (let i = 0; i < 24 && add.length < want; i++) {
+      end = Math.min(end + step, Date.now()); let P = (await this.pv.klines(this.sym, iv, end, 1000)).bars;
+      for (let k = 0; k < 8 && P.length && P[0].t > last; k++) { const o = (await this.pv.klines(this.sym, iv, P[0].t - 1, 1000)).bars.filter(b => b.t < P[0].t); if (!o.length) break; P = o.concat(P); }
+      P = P.filter(b => b.t > last); if (P.length) { add = add.concat(P); last = end = P[P.length - 1].t; } if (end + step / 999 > Date.now() || !P.length && end >= Date.now() - 1000) { this.fin = true; break; }
+    }
+    if (!add.length) { this.fin = true; return; }
+    if (this.plan) { const from = this.bars[0].t; this.raw = this.raw.concat(add); this.bars = ivAggregate(this.raw, this.iv).filter(b => b.t >= from); } else this.bars = this.bars.concat(add);
+  }
+  async later() { if (this.fwd || this.fin || this.loadingMore || this.status !== 'ok' || Date.now() < (this.nap || 0)) return; this.fwd = true; try { await this.ahead(); this.rebuild(); this.emit('later'); } catch (e) { this.nap = Date.now() + 2000; } this.fwd = false; }
+  async more() { if (!this.fwd) return super.more(); }
+  destroy() { clearTimeout(this.redo); super.destroy(); }
+}
+/* 봉 하나(k)만 바꿔 끼운 데이터. 나머지는 원래 것을 그대로 씁니다 */
+const swapBar = (ds, k, b) => { const v = Object.create(ds), C = {}; v.bars = ds.bars.slice(); v.bars[k] = b; for (const q in ds.C) { C[q] = ds.C[q].slice(); if (q in b) C[q][k] = b[q]; } v.C = C; v.ver = ds.ver + ':' + [b.t, b.h, b.l, b.c].join(); v.more = () => ds.more(); return v; };
 const DSM = {
-  m: new Map(),
-  get(p, sym, iv) { const k = p + ':' + sym + ':' + iv + ':' + (isDemo(p) ? 'd' : 'r'); let d = this.m.get(k); if (!d) { d = new Dataset(p, sym, iv); d.mk = k; this.m.set(k, d); } d.rc++; return d; },
-  rel(d) { if (!d) return; d.rc--; if (d.rc <= 0) setTimeout(() => { if (d.rc <= 0 && this.m.get(d.mk) === d) { d.destroy(); this.m.delete(d.mk); } }, 15000); },
+  m: new Map(), k: (p, sym, iv) => p + ':' + sym + ':' + iv + ':' + (isDemo(p) ? 'd' : 'r'),
+  get(p, sym, iv) { const k = this.k(p, sym, iv); let d = this.m.get(k); if (!d) { d = new Dataset(p, sym, iv); d.mk = k; this.m.set(k, d); } d.rc++; return d; },
+  rel(d) { if (!d) return; d.rc--; if (d.span) { if (d.rc <= 0) d.destroy(); return; } if (d.rc <= 0) setTimeout(() => { if (d.rc <= 0 && this.m.get(d.mk) === d) { d.destroy(); this.m.delete(d.mk); } }, 15000); },
   reset() { for (const d of this.m.values()) d.destroy(); this.m.clear(); }
 };
 
@@ -1384,8 +1414,8 @@ class Chart {
     this.offBus = Bus.on('xh', e => { if (e.from !== this.id && S.sync.xh) { this.extX = e.t; this.invalidate(1); } });
     this.bindInput(); this.attach(); this.syncBtns();
   }
-  destroy() { this.offDS && this.offDS(); DSM.rel(this.bds || this.ds); this.ds && this.ds.brick && this.ds.destroy(); this.clearMtf(); this.ro_.disconnect(); this.offBus(); this.stopRp(); this.dl.destroy(); this.root.innerHTML = ''; this.root.classList.remove('chart', 'act'); }
-  get N() { const n = this.ds ? this.ds.bars.length : 0; return this.rp ? Math.min(n, this.rp.idx + 1) : n; }
+  destroy() { this.dead = true; this.offDS && this.offDS(); DSM.rel(this.bds || this.ds); this.ds && this.ds.brick && this.ds.destroy(); this.clearMtf(); this.ro_.disconnect(); this.offBus(); this.stopRp(); this.dl.destroy(); this.root.innerHTML = ''; this.root.classList.remove('chart', 'act'); }
+  get N() { const n = this.ds ? this.ds.bars.length : 0; return this.rp ? Math.max(0, Math.min(n, this.rp.idx + 1)) : n; }
   get bars() { return this.ds ? this.ds.bars : []; }
   get ms() { return IVMS[this.cfg.iv]; }
   get dec() { const p = this.cfg && this.cfg.prec; return p != null && p >= 0 ? p : this.ds ? this.ds.dec : 2; }
@@ -1394,19 +1424,23 @@ class Chart {
   get main() { return this.panes[0]; }
   syncBtns() { this.bPct.classList.toggle('on', !!this.cfg.pct); this.bLog.classList.toggle('on', !!this.cfg.log); this.bAuto.classList.toggle('on', !this.mr && !Object.keys(this.pm).length); }
   attach() {
-    if (this.pin && this.pin.key !== this.key) this.pinMoved(); if (window.Alerts && Alerts.sel) { const a = S.alerts.find(x => x.id === Alerts.sel.id); if (!a || keyOf(a.p, a.s) !== this.key) Alerts.pick(null); } this.trail(); this.holdView(); this.holdScale();
-    this.offDS && this.offDS(); DSM.rel(this.bds || this.ds); this.ds && this.ds.brick && this.ds.destroy(); this.res.clear(); this.clearMtf && this.clearMtf();
-    const c = this.cfg; this.bds = DSM.get(c.p, c.s, c.iv); this.ds = isBrick(c.type) ? new BrickDS(this.bds, c.type, (S.brk || {})[c.type]) : this.bds; this.stopRp();
-    this.offDS = this.ds.on((t, x) => this.onData(t, x));
+    if (this.pin && this.pin.key !== this.key) this.pinMoved(); if (window.Alerts && Alerts.sel) { const a = S.alerts.find(x => x.id === Alerts.sel.id); if (!a || keyOf(a.p, a.s) !== this.key) Alerts.pick(null); } this.trail();
+    /* 같은 종목에서 봉 단위나 차트 종류만 바꾸면 리플레이는 그 순간(rp.T) 그대로 이어집니다 */
+    const same = this.sk === this.key, R = same ? this.rp : null; if (R) { this.rpKeep(); if (!this.keep && this.N && this.ro >= -0.5) this.keep = { ro: this.ro }; }
+    this.holdView(); this.holdScale();
+    this.offDS && this.offDS(); DSM.rel(this.bds || this.src); this.src && this.src.brick && this.src.destroy(); this.res.clear(); this.clearMtf && this.clearMtf();
+    const c = this.cfg; this.bds = R ? this.rpData() : DSM.get(c.p, c.s, c.iv); this.ds = this.src = isBrick(c.type) ? new BrickDS(this.bds, c.type, (S.brk || {})[c.type]) : this.bds;
+    if (R) { R.wait = true; R.idx = -1; Bus.emit('replay', this); } else if (this.rp || this.rpSel && !same) { this.rpDrop(); this.rpSel = false; Bus.emit('replay', this); }
+    this.offDS = this.src.on((t, x) => this.onData(t, x));
     this.attachCmp();
     this.setBadge(); if (this.ds.status === 'ok') this.onData('load');
     this.invalidate(2);
   }
   attachCmp() {
     (this.cmpRt || []).forEach(r => { r.off && r.off(); DSM.rel(r.ds); }); this.cmpRt = [];
-    (this.cfg.cmp || []).forEach(it => { const ds = DSM.get(it.p, it.s, this.cfg.iv); this.cmpRt.push({ it, ds, off: ds.on(() => this.invalidate(2)) }); });
+    (this.cfg.cmp || []).forEach(it => { const ds = this.bds && this.bds.span ? new SpanDS(it.p, it.s, this.cfg.iv, this.bds.T) : DSM.get(it.p, it.s, this.cfg.iv); this.cmpRt.push({ it, ds, off: ds.on(() => this.invalidate(2)) }); });
   }
-  cmpIdx(r, t) { const T = r.ds.C && r.ds.C.t; if (!T || !T.length || t < T[0]) return -1; let lo = 0, hi = T.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (T[m] <= t) lo = m; else hi = m - 1; } return t - T[lo] < this.ms * 1.5 ? lo : -1; }
+  cmpIdx(r, t) { const T = r.ds.C && r.ds.C.t; if (this.rp && this.rp.part && t >= this.rp.part.t) return -1; /* 비교 종목의 아직 끝나지 않은 봉은 결과를 미리 보여 주지 않습니다 */ if (!T || !T.length || t < T[0]) return -1; let lo = 0, hi = T.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (T[m] <= t) lo = m; else hi = m - 1; } return t - T[lo] < this.ms * 1.5 ? lo : -1; }
   addCmp(x) {
     const cmp = this.cfg.cmp ||= []; if (cmp.length >= 5 || cmp.some(o => o.p === x.p && o.s === x.s)) return;
     cmp.push({ id: uid(), p: x.p, s: x.s, c: PAL[(cmp.length + 1) % PAL.length] }); this.cfg.pct = true; this.cfg.log = false; this.mr = null;
@@ -1422,6 +1456,7 @@ class Chart {
   }
   onData(t, x) {
     if (t === 'busy' || t === 'idle') { this.setBadge(); if (t === 'idle') this.invalidate(2); return; }
+    if (this.rp && ['load', 'history', 'later', 'resync'].includes(t)) { if (!this.rpSeek()) return; Bus.emit('replay', this); }
     if (t === 'load') { this.takeView(); this.buildLegends(); if (this.pendingFit) { const f = this.pendingFit; this.pendingFit = null; this.fitSpan(f); } }
     else if (t === 'new') { if (this.ro < -0.5 && !this.rp) { this.ro -= 1; if (this.anc) this.anc.ro -= 1; } }
     else if (t === 'error') { this.invalidate(2); }
@@ -1464,14 +1499,14 @@ class Chart {
     if (!this.seen) { this.seen = true; this.bs = isMob() ? 6.5 : 8; this.ro = rMargin(); return; }
     if (this.pendingFit || this.pendingTrade) return;
     this.ro = k && k.ro != null ? k.ro : rMargin(); this.clampView(); if (!k || k.t == null) return;
-    const ds = this.ds, ro = this.ro, far = () => toast('이 차트에는 보던 시점의 봉이 없어 최신 봉을 보여 줍니다', '', 2200); let tries = 0;
+    const ds = this.src, ro = this.ro, far = () => toast('이 차트에는 보던 시점의 봉이 없어 최신 봉을 보여 줍니다', '', 2200); let tries = 0;
     const run = () => {
-      if (this.ds !== ds || !this.N) return; if (this.ro !== ro) { this.keep = null; return; } const B = ds.bars; // 그사이 직접 움직였으면 그대로 둡니다
+      if (this.src !== ds || !this.N) return; if (this.ro !== ro) { this.keep = null; return; } const B = ds.bars; // 그사이 직접 움직였으면 그대로 둡니다
       if (B[0].t > k.t) {
         if (ds.noMore || tries >= 14 || (B[B.length - 1].t - k.t) / (ds.ms || this.ms) > 13000) { this.keep = null; return far(); }
         tries++; this.keep = k; ds.more().then(() => setTimeout(run, 60)); return; }
       this.keep = null; let lo = 0, hi = B.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (B[m].t <= k.t) lo = m; else hi = m - 1; }
-      if (lo >= B.length - 1) return; this.ro = lo - B.length + 1; this.clampView(); this.anc = { t: k.t, ro: this.ro }; this.invalidate(2); };
+      const n = this.N; if (lo >= n - 1) return; this.ro = lo - n + 1; this.clampView(); this.anc = { t: k.t, ro: this.ro }; this.invalidate(2); };
     run();
   }
   resetView() { this.bs = isMob() ? 6.5 : 8; this.ro = rMargin(); this.pm = {}; this.resetScale(true); }
@@ -1671,7 +1706,7 @@ Object.assign(Chart.prototype, {
     this.layout(); const N = this.N, pw = this.plotW;
     if (!N) { g.fillStyle = TH.mut; g.textAlign = 'center'; const d = this.ds; g.fillText(!d ? '' : d.status === 'error' ? '데이터를 불러오지 못했습니다: ' + d.err : '불러오는 중…', W / 2, H / 2); g.textAlign = 'left'; return; }
     const bs = this.bs; this.iL = Math.floor(this.ix(0)); this.iR = Math.ceil(this.ix(pw));
-    if (this.iL < 30 && !this.rp) this.ds.more();
+    if (this.iL < 30) this.ds.more();
     this.scalePanes(this.iL, this.iR);
     const a = Math.max(0, this.iL - 1), b = Math.min(N - 1, this.iR + 1), M = this.main;
     // 눈금 준비 + 축 폭 계산
@@ -2355,12 +2390,52 @@ Object.assign(Chart.prototype, {
   toggleInv(back, quiet) { this.cfg.inv = !this.cfg.inv; save(); this.invalidate(2); setTimeout(() => UI.refreshGlass()); if (!quiet) toast(this.cfg.inv ? '가격과 지표의 축을 뒤집었습니다' : '축을 원래대로 돌렸습니다', '', 1400); if (!back) DrawStore.mark(this.key, () => { if (this.root.isConnected) this.toggleInv(true); }); },
   resetAll() { this.resetView(); this.resetScale(); this.clampView && this.clampView(); this.invalidate(2); this.viewChanged && this.viewChanged(); },
   /* ---- 리플레이 ---- */
-  beginReplaySel() { this.pinOff(); this.rpSel = true; toast('리플레이를 시작할 봉을 선택하세요', '', 2500); this.invalidate(1); },
-  startReplay(idx) { this.rpSel = false; this.stopRp(true); this.rp = { idx: clamp(idx, 1, this.ds.bars.length - 1), playing: false, speed: 1, timer: null }; this.ro = Math.max(this.ro, 6); this.clampView(); Bus.emit('replay', this); this.invalidate(2); },
-  rpStep(n = 1) { const r = this.rp; if (!r) return; const mx = this.ds.bars.length - 1; if (r.idx + n > mx) { r.idx = mx; this.rpPlay(false); } else r.idx = Math.max(1, r.idx + n); this.invalidate(2); Bus.emit('replay', this); },
+  /* ---- 리플레이 ----
+     rp.T는 재생이 와 있는 순간(보이는 마지막 봉이 끝난 때)입니다. 봉 단위를 바꿔도 이 순간은 그대로이고, 새 봉에서 몇 번째까지 보일지(rp.idx)만 다시 셉니다.
+     큰 봉으로 바꿔 그 순간에 아직 끝나지 않은 봉이 있으면, 보던 작은 봉(rp.srcs)을 합쳐 그때까지의 모양(rp.part)으로 보여 줍니다. 만들 수 없으면 끝난 봉까지만 보입니다. 뒤의 결과는 어느 경우에도 보이지 않습니다 */
+  beginReplaySel() { this.pinOff(); if (this.rp) { const n = this.N + this.ro; this.rpDrop(); this.ro = n - this.N; this.clampView(); Bus.emit('replay', this); } this.rpSel = true; toast('리플레이를 시작할 봉을 선택하세요', '', 2500); this.invalidate(2); },
+  startReplay(idx) {
+    const speed = this.rp ? this.rp.speed : 1; this.rpSel = false; this.rpDrop(); const k = clamp(idx, Math.min(1, this.ds.bars.length - 1), this.ds.bars.length - 1);
+    this.rp = { idx: k, T: this.rpEnd(k), playing: false, speed, timer: null, srcs: [], part: null, whole: true, wait: false }; this.ro = Math.max(this.ro, 6); this.clampView(); Bus.emit('replay', this); this.invalidate(2);
+  },
+  /* 날짜로 옮기기. 받아 둔 봉 밖이면 그때의 봉을 받습니다 */
+  rpGo(t) { const B = this.src.bars, r = this.rp; if (!r || !B.length) return; if (t >= B[0].t && t <= B[B.length - 1].t) return this.startReplay(B.findIndex(x => x.t >= t)); if (t >= Date.now()) return this.startReplay(B.length - 1); r.T = t + this.src.ms; r.srcs = []; r.cut = true; this.rpPlay(false); this.attach(); },
+  rpEnd(k) { const B = this.src.bars, b = B[k], n = B[k + 1], p = ivP(this.cfg.iv); if (p && p.u === 'M') return n ? n.t : ivBucket(b.t + p.n * 32 * 864e5, this.cfg.iv); return n && !this.src.brick ? Math.min(b.t + this.src.ms, n.t) : b.t + this.src.ms; },
+  rpDrop() { if (this.rp) clearInterval(this.rp.timer); this.rp = null; if (this.src) this.ds = this.src; },
+  /* 봉을 바꾸기 전에: 이 순간까지의 봉을 남겨 둡니다. 다음 봉이 더 크면 끝나지 않은 봉을 만드는 재료입니다 */
+  rpKeep() { const r = this.rp, q = this.src; if (r.cut) { r.cut = false; r.srcs = []; return; } if (!r.wait && r.whole && q && !q.brick && !r.srcs.some(x => x.ms === q.ms)) r.srcs.push({ ms: q.ms, bars: this.ds.bars.slice(0, this.N) }); },
+  /* 그 순간의 봉이 있는 데이터: 받아 둔 것이나 최신 봉 묶음에 있으면 그것을, 멀면 그 구간만 */
+  rpData() { const c = this.cfg, r = this.rp, ms = IVMS[c.iv], d = DSM.m.get(DSM.k(c.p, c.s, c.iv)), near = d && d.status === 'ok' && d.bars.length ? d.bars[0].t < r.T - 300 * ms : (Date.now() - r.T) / ms < 700; const far = r.far; r.far = false; return near && !far ? DSM.get(c.p, c.s, c.iv) : new SpanDS(c.p, c.s, c.iv, r.T); },
+  rpSeek() {
+    const r = this.rp, q = this.src; if (!q || q.status !== 'ok' || !q.bars.length) return false; const B = q.bars, T = r.T; this.ds = q; r.part = null; r.whole = true;
+    if (B[0].t >= T && !this.bds.span) { r.far = true; this.attach(); return false; }
+    let k = 0, hi = B.length - 1; while (k < hi) { const m = (k + hi + 1) >> 1; if (B[m].t < T) k = m; else hi = m - 1; }
+    if (q.brick) while (k > 0 && B[k].t + q.ms > T) k--;
+    else if (this.rpEnd(k) > T) { const b = this.rpPart(k); if (b) { r.part = b; this.ds = swapBar(q, k, b); } else { r.whole = false; if (k) k--; } }
+    r.idx = k; r.wait = false; return true;
+  },
+  /* 재료가 되는 봉인지 (미국 주식의 일봉은 정규장만) */
+  rpUse() { return true; },
+  rpPart(k) {
+    const r = this.rp, F = this.src.bars[k];
+    for (const q of r.srcs.filter(x => x.ms < this.src.ms).sort((a, b) => a.ms - b.ms)) {
+      const A = q.bars; let j = A.length; while (j > 0 && A[j - 1].t >= F.t) j--; if (j === A.length || A[j].t !== F.t && (!j || A[j - 1].t + q.ms > F.t)) continue; // 이 봉의 처음부터 있지 않음
+      let h = F.o, l = F.o, c = null, v = 0; for (; j < A.length; j++) { const b = A[j]; if (!this.rpUse(b.t, q.ms)) continue; if (b.h > h) h = b.h; if (b.l < l) l = b.l; c = b.c; v += b.v; } if (c == null) continue;
+      h = Math.min(h, F.h); l = Math.max(l, F.l); return { ...F, h, l, c: clamp(c, l, h), v: F.v > 0 ? Math.min(v, F.v) : v };
+    }
+    return null;
+  },
+  rpStep(n = 1) {
+    const r = this.rp; if (!r || r.wait) return; const S0 = this.bds, mx = this.src.bars.length - 1; let k = r.idx + (r.part && n > 0 ? n - 1 : n); // 끝나지 않은 봉은 먼저 끝까지
+    if (k > mx) { if (S0.span && !S0.fin) return void S0.later(); k = mx; this.rpPlay(false); } k = Math.max(r.part && n < 0 ? 0 : Math.min(1, mx), k);
+    this.ds = this.src; r.idx = k; r.T = this.rpEnd(k); r.part = null; r.whole = true; r.srcs = []; if (S0.span && mx - k < 300) S0.later(); for (const q of this.cmpRt || []) if (q.ds.span && q.ds.bars.length && q.ds.bars[q.ds.bars.length - 1].t - r.T < 300 * q.ds.ms) q.ds.later();
+    this.invalidate(2); Bus.emit('replay', this);
+  },
   rpPlay(on) { const r = this.rp; if (!r) return; clearInterval(r.timer); r.playing = on; if (on) r.timer = setInterval(() => this.rpStep(1), 1000 / r.speed); Bus.emit('replay', this); },
   rpSpeed(s) { const r = this.rp; if (!r) return; r.speed = s; if (r.playing) this.rpPlay(true); Bus.emit('replay', this); },
-  stopRp(silent) { if (this.rp) clearInterval(this.rp.timer); const had = !!this.rp || this.rpSel; this.rp = null; this.rpSel = false; if (had && !silent) { Bus.emit('replay', this); this.invalidate(2); } }
+  /* 보이는 마지막 봉의 시각. 아직 끝나지 않은 봉이면 뒤에 지금 와 있는 때를 붙입니다: 10:00 → 10:40 */
+  rpText(small) { const r = this.rp, b = r && !r.wait && this.ds.bars[r.idx]; if (!b) return '불러오는 중…'; const t = fmtDT(b.t, this.cfg.iv), a = tzD(b.t), z = tzD(r.T), day = pad(z.getUTCMonth() + 1) + '-' + pad(z.getUTCDate()); return (small ? t.slice(+t.slice(0, 4) === tzD(Date.now()).getUTCFullYear() ? 5 : 2).replace(/ \(.\)/, '') : t) + (r.part ? (small ? '\n→ ' : ' → ') + (a.getUTCDate() === z.getUTCDate() && r.T - b.t < 864e5 ? '' : day + ' ') + pad(z.getUTCHours()) + ':' + pad(z.getUTCMinutes()) : ''); },
+  stopRp(silent) { const had = !!this.rp || this.rpSel, away = had && this.bds && this.bds.span && !this.dead; this.rpDrop(); this.rpSel = false; if (away) { this.keep = { ro: rMargin() }; this.attach(); } if (had && !silent) { Bus.emit('replay', this); this.invalidate(2); } }
 });
 
 /* ===== 드로잉: 저장소, 도우미 ===== */
@@ -3643,7 +3718,7 @@ const UI = {
     S.act = Math.min(S.act, L.n - 1);
     E.charts.innerHTML = ''; E.charts.style.gridTemplateColumns = L.cols; E.charts.style.gridTemplateRows = L.rows; E.charts.style.gridTemplateAreas = L.areas.map(r => '"' + r.join(' ') + '"').join(' ');
     for (let i = 0; i < L.n; i++) { const box = h('div', { style: { gridArea: 'abcdefgh'[i] } }); E.charts.append(box); App.charts.push(new Chart(box, i)); }
-    E.charts.append(E.pbar, E.rbar, E.fab, E.fin, E.glass); E.charts.append(E.gbar, E.dbar, E.hop); E.hop.classList.toggle('off', S.hop === false); this.el.fav = null; this.buildFav(); this.setActive(S.act, true); save();
+    E.charts.append(E.pbar, E.rbar, E.fab, E.fin, E.glass); E.charts.append(E.gbar, E.dbar, E.hop); this.fitBars(); if (window.ResizeObserver && !this.barRo) (this.barRo = new ResizeObserver(() => this.fitBars())).observe(E.charts); E.hop.classList.toggle('off', S.hop === false); this.el.fav = null; this.buildFav(); this.setActive(S.act, true); save();
   },
   setActive(i, force) { if (i === S.act && !force) return; S.act = i; App.charts.forEach((c, k) => c.root.classList.toggle('act', k === i && App.charts.length > 1)); save(); this.refreshTop(); this.refreshReplay(); Bus.emit('objs'); const d = App.chart.dl.cur(); this.propBar({ chart: App.chart, d }); Bus.emit('actchart'); },
   exMenu(a) {
@@ -3738,17 +3813,19 @@ const UI = {
       h('button', { class: 'b', title: pt ? '끝내기' : cr ? '찍은 점 지우기' : '그리기 끝내기', 'aria-label': pt ? '끝내기' : cr ? '찍은 점 지우기' : '그리기 끝내기', html: icon(pt ? 'check' : cr ? 'trash' : 'x', 17), onclick: () => { if (pt) c.pinOff(); else if (c.dl.cre) c.dl.cancel(); else App.setTool(null); } }));
   },
   /* ---- 리플레이 바 ---- */
+  /* 차트 칸이 좁으면 막대에서 이름표와 날짜 칸을 빼고 시각을 짧게 적습니다 */
+  fitBars() { const E = this.el.charts, on = !!E && E.clientWidth < 720; if (on === this.slim) return; this.slim = on; E.classList.toggle('slim', on); if (App.chart) this.refreshReplay(); },
   refreshReplay() {
     const R = this.el.rbar, c = App.chart;
     /* 재생 중에는 매 봉마다 불립니다: 같은 리플레이면 막대를 다시 만들지 않고 값만 바꿔 날짜 입력·속도 선택이 닫히지 않게 합니다 */
-    if (c && c.rp && R._u && R._u.c === c && R._u.r === c.rp && R.classList.contains('show')) { const u = R._u, r = c.rp; u.b.innerHTML = icon(r.playing ? 'pause' : 'play'); if (document.activeElement !== u.sp) u.sp.value = String(r.speed); u.lab.textContent = fmtDT(c.ds.bars[r.idx].t, c.cfg.iv); return; }
+    if (c && c.rp && R._u && R._u.c === c && R._u.r === c.rp && R.classList.contains('show')) { const u = R._u, r = c.rp; u.b.innerHTML = icon(r.playing ? 'pause' : 'play'); if (document.activeElement !== u.sp) u.sp.value = String(r.speed); u.lab.textContent = c.rpText(this.slim); return; }
     R.innerHTML = ''; R._u = null; this.refreshTop(); if (!c || !c.rp) { R.classList.remove('show'); return; } R.classList.add('show'); const r = c.rp;
     const b = h('button', { class: 'b', onclick: () => c.rpPlay(!r.playing), html: icon(r.playing ? 'pause' : 'play') }), st = h('button', { class: 'b', title: '한 봉 앞으로', onclick: () => c.rpStep(1), html: icon('step') });
     const sp = h('select', { onchange: () => c.rpSpeed(+sp.value), style: { height: '30px' } }, [0.5, 1, 2, 3, 5, 10, 30].map(v => h('option', { value: v, selected: v === r.speed }, v + 'x'))); const ex = h('button', { class: 'b dg', onclick: () => c.stopRp(), html: icon('x') });
-    const lab = h('span', { class: 'mut', style: { padding: '0 6px' } }, fmtDT(c.ds.bars[r.idx].t, c.cfg.iv));
+    const lab = h('span', { class: 'mut rt', title: '리플레이가 와 있는 때. 봉을 바꿔도 그대로입니다' }, c.rpText(this.slim));
     const bk = h('button', { class: 'b', title: '한 봉 뒤로', onclick: () => c.rpStep(-1), html: icon('step'), style: { transform: 'scaleX(-1)' } });
-    const sel = h('button', { class: 'b', title: '시작 봉 다시 고르기', onclick: () => { c.stopRp(); c.beginReplaySel(); }, html: icon('replay') });
-    const dt = h('input', { type: 'date', class: 'hide-m', title: '이 날짜부터 다시 보기', style: { height: '30px', width: '132px' }, onchange: () => { const u = Date.parse(dt.value + 'T00:00:00Z'), t = u - tzOff(u); if (!(t === t)) return; const B = c.ds.bars; let k = B.findIndex(x => x.t >= t); if (k < 0) k = B.length - 1; c.startReplay(k); } });
+    const sel = h('button', { class: 'b', title: '시작 봉 다시 고르기', onclick: () => c.beginReplaySel(), html: icon('replay') });
+    const dt = h('input', { type: 'date', class: 'hide-m', title: '이 날짜부터 다시 보기', style: { height: '30px', width: '132px' }, onchange: () => { const u = Date.parse(dt.value + 'T00:00:00Z'), t = u - tzOff(u); if (t === t) c.rpGo(t); } });
     R.append(h('span', { class: 'pill warn' }, '리플레이'), sel, bk, b, st, sp, lab, dt, ex); R._u = { c, r, b, sp, lab };
   },
   /* 차트 데이터 내보내기 (트레이딩뷰 'Export chart data'): 봉 OHLCV와 보이는 지표 값. 시각은 차트 시간대 */
