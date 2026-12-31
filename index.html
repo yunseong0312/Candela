@@ -2223,7 +2223,7 @@ Object.assign(Chart.prototype, {
     if (e.button === 2) return;
     const z = this.zone(p.x, p.y), touch = e.pointerType !== 'mouse';
     const d = this.drag = { z, x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, ro0: this.ro, bs0: this.bs, touch, mr0: z.P ? { a: z.P.vmin, b: z.P.vmax } : null, owner: null, id: e.pointerId, px: e.clientX, py: e.clientY, t0: Date.now() };
-    App.charts.forEach(c => { if (c !== this && c.pin && c.pin.k !== 'tool') c.pinOff(); });
+    App.charts.forEach(c => { if (c !== this && c.pin && c.pin.k !== 'tool') c.pinOff(); }); d.shut = Date.now() - (closeMenu.at || 0) < 80;
     if (touch && !this.rpSel && (z.k === 'plot' || z.k === 'sep') && this.pinDown(d, p)) return;
     if (z.k === 'sep') { d.hs = this.panes.map(q => q.h); return; }
     if (z.k !== 'plot') return;
@@ -2280,7 +2280,7 @@ Object.assign(Chart.prototype, {
     if (d.z.k === 'sep') { save(); return; }
     if (d.touch && !d.moved && (d.z.k === 'paxis' || d.z.k === 'taxis')) { /* 축을 두 번 두드리면 자동 맞춤. 마우스는 dblclick이 맡습니다 */
       const T = this.tapAx, now = Date.now(); if (T && now - T.t < 380 && T.k === d.z.k && Math.hypot(T.x - p.x, T.y - p.y) < 40) { this.tapAx = null; this.axisReset(d.z); } else this.tapAx = { t: now, k: d.z.k, x: p.x, y: p.y }; }
-    if (d.z.k === 'plot' && !d.moved) { if (d.touch) { this.hv = null; if (this.plus) this.plus.style.display = 'none'; this.invalidate(1); } }
+    if (d.z.k === 'plot' && !d.moved) { if (d.touch) { this.hv = null; if (this.plus) this.plus.style.display = 'none'; if (e.type === 'pointerup' && !d.owner && !d.shut /* 메뉴를 닫은 터치는 거기까지 */) this.dl.tap(this.mkp(p.x, p.y, e)); this.invalidate(1); } }
     if (d.moved) save();
   },
   placePlus() {
@@ -2812,15 +2812,17 @@ class DrawLayer {
   select(id) { if (this.sel === id && !this.many.size) return; this.many.clear(); this.sel = id; Bus.emit('sel', { chart: this.c, d: this.cur() }); this.c.invalidate(2); }
   selectMany(ids) { ids = [...new Set(ids)]; if (ids.length < 2) { this.many.clear(); this.sel = null; if (ids[0]) this.select(ids[0]); else { Bus.emit('sel', { chart: this.c, d: null }); this.c.invalidate(2); } return; } this.many = new Set(ids); this.sel = ids[ids.length - 1]; Bus.emit('sel', { chart: this.c, d: this.cur(), many: this.picked() }); this.c.invalidate(2); }
   handles(d) { const T = DT[d.type]; if (T.free || !this.pane(d)) return []; const { top, v } = this.at(d), P = this.px(d), o = P.map((p, k) => ({ x: p.x, y: p.y + top, k })); if (T.handles) o.push(...T.handles(d, v, P).map(q => ({ ...q, y: q.y + top }))); const b = this.pane(d); return o.filter(q => q.y >= b.top - 6 && q.y <= b.top + b.h + 6); }
-  hitD(d, x, y, tol) {
+  hitD(d, x, y, tol, edge) {
     const { P: pn, top, v } = this.at(d), T = DT[d.type], P = this.px(d), W = v.plotW, H = v.main.h;
     if (SPAN[d.type] && (y < pn.top || y > pn.top + pn.h)) { const q = this.c.paneAt(y); return !!q && !q.mini && SPAN[d.type](d, P, W).some(([X]) => Math.abs(x - X) <= tol); } // 다른 패널에 이어진 세로선
     y -= top; if (y < -tol || y > pn.h + tol) return false; if (Lbl.hit(d, x, y)) return true;
     if (T.box && d._bb) { const b = d._bb; if (x >= b.x - 3 && x <= b.x + b.w + 3 && y >= b.y - 3 && y <= b.y + b.h + 3) return true; }
     if (T.segs) for (const s of T.segs(d, v, P, W, H)) if (s && DU.seg(x, y, s[0], s[1], s[2], s[3]) <= tol) return true;
-    return !!(T.inside && T.inside(d, v, P, x, y));
+    return !edge && !!(T.inside && T.inside(d, v, P, x, y));
   }
-  topHit(x, y, tol) { const L = this.list; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; if (this.vis(q) && this.hitD(q, x, y, tol)) return q; } return null; }
+  topHit(x, y, tol, edge) { const L = this.list; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; if (this.vis(q) && this.hitD(q, x, y, tol, edge)) return q; } return null; }
+  /* 손가락으로 터치한 드로잉: 가까운 선부터, 없으면 조금 떨어진 선, 그다음이 채운 도형의 안쪽입니다 */
+  tapHit(x, y) { return this.topHit(x, y, 5, true) || this.topHit(x, y, 14, true) || this.topHit(x, y, 14); }
   /* 네모(r: 화면 좌표) 안에 걸치는 드로잉 */
   inRect(r) {
     const hit = d => {
@@ -2837,6 +2839,7 @@ class DrawLayer {
   down(p) {
     const tool = App.tool; this.p0 = { x: p.x, y: p.y }; this.moved = false; if (this.typing) this.typing.done();
     if (tool) return this.createDown(p, tool);
+    if (p.touch) return this.touchDown(p);
     if (S.lockAll) { const q = this.topHit(p.x, p.y, 8); if (q) { this.select(q.id); return true; } this.select(null); return false; }
     const d = this.cur();
     if (d && !d.lock && !this.many.size) for (const hd of this.handles(d)) if (Math.hypot(p.x - hd.x, p.y - hd.y) <= (p.touch ? 20 : 10)) { this.edit = { d, mode: 'h', h: hd, snapped: false, text: TEXTY(d) || Lbl.hit(d, p.x, p.y - this.at(d).top) }; return true; }
@@ -2847,6 +2850,14 @@ class DrawLayer {
     }
     this.select(null); return false;
   }
+  /* 손가락: 화면을 옮기다가 드로잉을 끌고 가지 않도록, 이미 고른 드로잉 위에서 끌 때만 그것을 옮깁니다. 나머지 끌기는 모두 차트의 것이고, 고르기와 풀기는 짧게 터치하고 손을 뗀 순간(tap)에 합니다 */
+  touchDown(p) {
+    if (S.lockAll) return false; const d = this.cur(), hit = (x, r) => Math.hypot(p.x - x.x, p.y - x.y) <= r;
+    if (d && !d.lock && !this.many.size) { const hd = this.handles(d).filter(x => hit(x, 20)).sort((a, b) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(p.x - b.x, p.y - b.y))[0]; if (hd) { this.edit = { d, mode: 'h', h: hd, touch: true, snapped: false, text: TEXTY(d) || Lbl.hit(d, p.x, p.y - this.at(d).top) }; return true; } }
+    const all = this.picked().filter(x => !x.lock), q = all.filter(x => this.vis(x) && this.hitD(x, p.x, p.y, 14)).pop(); if (!q) return false;
+    this.edit = { d: q, mode: 'move', touch: true, items: all.map(x => ({ d: x, orig: deep(x.pts), osl: x.x && x.x.sl })), i0: p.i, snapped: false, text: !this.many.size && (TEXTY(q) || Lbl.hit(q, p.x, p.y - this.at(q).top)) }; return true;
+  }
+  tap(p) { const q = this.tapHit(p.x, p.y); if (q) this.c.tapAt = Date.now(); this.select(q ? q.id : null); }
   /* 손가락 십자선이 잡은 점 */
   grip(q) { const d = this.cur(); return d && d.id === q.id && !d.lock && !S.lockAll && this.vis(d) ? this.handles(d).find(h => q.h != null ? h.k === q.h : h.k == null) : null; }
   /* 손가락 십자선 자리에 점을 찍습니다. 옮기지 않고 다시 터치한 것은 같은 점이라 세지 않습니다 (경로는 그것이 끝내기) */
@@ -2877,8 +2888,8 @@ class DrawLayer {
       if (cr.free) { const last = d.pts[d.pts.length - 1]; if (Math.hypot(q.x - c.xi(c.t2i(last.t)), q.y - v.py(last.p)) > 3) d.pts.push(pt); } else this.prev(cr, pt);
       c.invalidate(2); return; }
     const ed = this.edit; if (!ed) return;
-    if (!this.moved && Math.hypot(p.x - this.p0.x, p.y - this.p0.y) < (p.touch ? 8 : 3)) return; this.moved = true;
-    const up = this.lifted(); if (!ed.snapped) { DrawStore.snap(c.key); ed.snapped = true; }
+    if (!this.moved && Math.hypot(p.x - this.p0.x, p.y - this.p0.y) < (p.touch ? 8 : 3)) return; if (!this.moved && ed.touch && ed.mode === 'move') { this.p0 = { x: p.x, y: p.y }; ed.i0 = p.i; } /* 떨림으로 본 거리만큼 툭 뛰지 않게 */ this.moved = true;
+    const up = this.lifted(); if (!ed.snapped) { DrawStore.snap(c.key); ed.snapped = true; ed.was = (ed.items || [ed]).map(({ d }) => ({ d, pts: deep(d.pts), x: d.x && deep(d.x) })); }
     if (ed.mode === 'h') { const d = ed.d, q = this.loc(p, d), { v } = this.at(d); if (ed.h.k != null) d.pts[ed.h.k] = this.shiftLock(q, this.snap(q, d), d.pts.length === 2 ? d.pts[1 - ed.h.k] : null, v); else ed.h.set(q); }
     else { const di = p.i - ed.i0; for (const it of ed.items) { const { top, v } = this.at(it.d), dv = v.tf(v.yp(p.y - top)) - v.tf(v.yp(this.p0.y - top)); it.d.pts = it.orig.map(q => ({ t: c.i2t(it.d.type === 'vline' || it.d.type === 'xline' ? Math.round(c.t2i(q.t) + di) : c.t2i(q.t) + di) /* 세로선은 봉 위에 섭니다 */, p: v.itf(v.tf(q.p) + dv) })); if (it.osl != null) it.d.x.sl = v.itf(v.tf(it.osl) + dv); } }
     c.invalidate(up ? 1 : 2);
@@ -2894,7 +2905,9 @@ class DrawLayer {
       if (T.n > 0) { this.prev(cr, pt); cr.fixed++; if (cr.fixed >= T.n) { this.finish(d); return; } this.c.invalidate(2); return; }
       d.pts[d.pts.length - 1] = pt; cr.fixed++; d.pts.push({ ...pt }); this.c.invalidate(2); return;
     }
-    const ed = this.edit; this.edit = null; if (ed && ed.snapped) { DrawStore.changed(this.c.key); this.tell(); }
+    const ed = this.edit; this.edit = null;
+    if (ed && ed.touch && !ed.snapped) { if (e && e.type === 'pointercancel') return; this.c.tapAt = Date.now(); if (ed.mode === 'move') { const q = this.tapHit(this.p0.x, this.p0.y); if (q && q !== ed.d) return this.select(q.id); } }
+    if (ed && ed.snapped) { DrawStore.changed(this.c.key); this.tell(); }
     else if (ed && !this.moved && this.many.size) this.select(ed.d.id); else if (ed && ed.mode === 'h' && !ed.text && !this.moved && p.touch) this.c.pinOn('pt', { x: ed.h.x, y: ed.h.y }, { id: ed.d.id, h: ed.h.k }); // 점을 터치하면 십자선이 붙어, 다른 곳을 끌어 옮깁니다
     else if (ed && ed.text && !this.moved) UI.textEdit(ed.d, this.c); // 글자를 누르면 그 자리에서 바로 고칩니다
   }
@@ -2916,7 +2929,10 @@ class DrawLayer {
     if (TEXTY(d)) UI.textEdit(d, this.c, true);
     if (d.type === 'emoji') setTimeout(() => UI.textDlg(d, this.c), 30);
   }
-  cancel() { this.one = null; if (this.cre || this.edit) { this.cre = null; this.edit = null; this.c.invalidate(2); if (this.c.pin) Bus.emit('pin', this.c); } if (App.tmpMeasure && App.tool === 'measure') { App.tmpMeasure = false; App.setTool(null); } }
+  cancel() {
+    const ed = this.edit; if (ed && ed.snapped && ed.was) { ed.was.forEach(w => { w.d.pts = w.pts; if (w.x) w.d.x = w.x; }); this.st.undo.pop(); } /* 옮기다가 두 번째 손가락이 닿으면 확대입니다. 옮긴 것은 제자리로 */
+    this.one = null; if (this.cre || this.edit) { this.cre = null; this.edit = null; this.c.invalidate(2); if (this.c.pin) Bus.emit('pin', this.c); } if (App.tmpMeasure && App.tool === 'measure') { App.tmpMeasure = false; App.setTool(null); }
+  }
   hover(p) {
     const c = this.c;
     if (this.cre && !this.cre.free) { const d = this.cre.d, q = this.loc(p, d); this.prev(this.cre, this.shiftLock(q, this.snap(q, d), d.pts[this.cre.fixed - 1], this.at(d).v)); c.invalidate(this.lifted() ? 1 : 2); return 'crosshair'; }
@@ -2925,10 +2941,10 @@ class DrawLayer {
     const q = this.topHit(p.x, p.y, 7), id = q ? q.id : null; if (id !== this.hov) { this.hov = id; c.invalidate(2); }
     return q ? (q.lock || S.lockAll ? 'not-allowed' : TEXTY(q) || Lbl.hit(q, p.x, p.y - this.at(q).top) ? 'text' : 'move') : null;
   }
-  /* 손가락 십자선으로 만들거나 옮기는 중인 드로잉. 이것만 위쪽 캔버스에 그려서, 움직일 때마다 봉과 지표를 다시 그리지 않습니다 */
-  lifted() { const c = this.c, ed = this.edit; return !c.pin ? null : this.cre && !this.cre.free ? this.cre.d : c.pin.k === 'pt' && ed && ed.snapped ? ed.d : null; }
+  /* 손가락으로 만들거나 옮기는 중인 드로잉. 이것만 위쪽 캔버스에 그려서, 움직일 때마다 봉과 지표를 다시 그리지 않습니다 */
+  lifted() { const c = this.c, ed = this.edit; return this.cre ? c.pin && !this.cre.free ? this.cre.d : null : ed && ed.snapped && (ed.touch ? !this.many.size : c.pin && c.pin.k === 'pt') ? ed.d : null; }
   drawLifted(g, spot) {
-    const c = this.c, d = this.lifted(); if (!d) return; const real = d.pts, k = this.cre ? this.cre.fixed : this.edit.h.k;
+    const c = this.c, d = this.lifted(); if (!d) return; const real = d.pts, k = this.cre ? this.cre.fixed : c.pin ? this.edit.h.k : null;
     if (spot && k != null && d.pts.length) { const { top, v } = this.at(d), pt = { t: c.i2t(c.ix(spot.gx)), p: v.yp(spot.gy - top) }; d.pts = real.map((q, j) => (this.cre ? j >= k || j === real.length - 1 && !DT[d.type].n : j === k) ? pt : q); } // 십자선과 함께 미끄러지게
     try { for (const P of c.panes) { if (P.mini) continue; g.save(); g.beginPath(); g.rect(0, P.top, c.plotW, P.h); g.clip(); this.draw(g, P, d); g.restore(); } } finally { d.pts = real; }
   }
