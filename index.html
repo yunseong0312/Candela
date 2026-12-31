@@ -1394,7 +1394,7 @@ class Chart {
   get main() { return this.panes[0]; }
   syncBtns() { this.bPct.classList.toggle('on', !!this.cfg.pct); this.bLog.classList.toggle('on', !!this.cfg.log); this.bAuto.classList.toggle('on', !this.mr && !Object.keys(this.pm).length); }
   attach() {
-    if (this.pin && this.pin.key !== this.key) this.pinMoved(); this.trail(); this.holdView(); this.holdScale();
+    if (this.pin && this.pin.key !== this.key) this.pinMoved(); if (window.Alerts && Alerts.sel) { const a = S.alerts.find(x => x.id === Alerts.sel.id); if (!a || keyOf(a.p, a.s) !== this.key) Alerts.pick(null); } this.trail(); this.holdView(); this.holdScale();
     this.offDS && this.offDS(); DSM.rel(this.bds || this.ds); this.ds && this.ds.brick && this.ds.destroy(); this.res.clear(); this.clearMtf && this.clearMtf();
     const c = this.cfg; this.bds = DSM.get(c.p, c.s, c.iv); this.ds = isBrick(c.type) ? new BrickDS(this.bds, c.type, (S.brk || {})[c.type]) : this.bds; this.stopRp();
     this.offDS = this.ds.on((t, x) => this.onData(t, x));
@@ -2219,7 +2219,7 @@ Object.assign(Chart.prototype, {
       popMenu({ x: r.left + pr.x + pr.w + (S.axSide === 'left' ? this.AW : 0), y: r.top + pr.y }, [{ label: `${ps} 에 알림 추가`, icon: 'bellplus', key: 'Alt+A', act: () => window.Alerts && Alerts.openNew(this, v) }, { label: `${ps} 에 수평선 그리기`, icon: 'hline', key: 'Alt+H', act: () => this.dl.addH(v) }, { label: `가격 ${ps} 복사`, icon: 'text', act: () => copyText(String(+v.toFixed(this.dec))) }], { minWidth: 200 }); return; }
     try { this.tc.setPointerCapture(e.pointerId); } catch (x) { }
     this.ptrs.set(e.pointerId, { x: p.x, y: p.y });
-    if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; this.cancelLP(); if (this.drag && this.drag.owner === 'dl') this.dl.cancel(); if (this.drag && this.drag.owner === 'cur') this.pinUp(this.drag, {}); this.drag = null; this.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, bs0: this.bs, cx: (a.x + b.x) / 2, i0: this.ix((a.x + b.x) / 2) }; return; }
+    if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; this.cancelLP(); if (this.drag && this.drag.owner === 'dl') this.dl.cancel(); if (this.drag && this.drag.owner === 'al') { this.drag.al._pv = null; this.invalidate(2); } if (this.drag && this.drag.owner === 'cur') this.pinUp(this.drag, {}); this.drag = null; this.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, bs0: this.bs, cx: (a.x + b.x) / 2, i0: this.ix((a.x + b.x) / 2) }; return; }
     if (e.button === 2) return;
     const z = this.zone(p.x, p.y), touch = e.pointerType !== 'mouse';
     const d = this.drag = { z, x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, ro0: this.ro, bs0: this.bs, touch, mr0: z.P ? { a: z.P.vmin, b: z.P.vmax } : null, owner: null, id: e.pointerId, px: e.clientX, py: e.clientY, t0: Date.now() };
@@ -2233,11 +2233,15 @@ Object.assign(Chart.prototype, {
     { const L = this.dl.list, k = L.findIndex(x => x.tmp); if (k >= 0 && !(App.tool === 'measure' && App.tmpMeasure)) { L.splice(k, 1); this.dl.select(null); this.invalidate(2); } }
     if (e.shiftKey && !App.tool && !touch && DT.measure) { const cd = this.dl.cur(), onH = cd && !cd.lock && this.dl.handles(cd).some(hd => Math.hypot(p.x - hd.x, p.y - hd.y) <= 10); if (!onH && !this.dl.topHit(p.x, p.y, 7)) { App.setTool('measure'); App.tmpMeasure = true; } } /* 드로잉 위에서는 Shift가 수평·수직 고정 */
     if ((e.ctrlKey || e.metaKey) && !App.tool && !touch) { if (this.dl.typing) this.dl.typing.done(); d.owner = 'mq'; d.q = this.dl.topHit(p.x, p.y, 7); return; } /* Ctrl+끌기: 네모 안의 드로잉 고르기, Ctrl+클릭: 하나씩 더하고 빼기 */
-    if (window.Alerts && z.P && z.P.main) { const a = Alerts.hit(this, p.x, p.y); if (a && !App.tool) { d.owner = 'al'; d.al = a; return; } }
+    if (!touch && window.Alerts) Alerts.pick(null);
+    if (window.Alerts && z.P && z.P.main) { const a = touch ? Alerts.held(this, p.y) : Alerts.hit(this, p.x, p.y); if (a && !App.tool) { d.owner = 'al'; d.al = a; return; } }
     if (this.dl.down(this.mkp(p.x, p.y, e))) { d.owner = 'dl'; return; }
     if (touch) { this.lp = setTimeout(() => { if (this.drag === d && !d.moved && !d.owner) { d.owner = 'cur'; d.moved = true; this.pinOn('xh', { x: d.x, y: d.y }); this.placePlus(); buzz(12); } }, 360); }
   },
   cancelLP() { clearTimeout(this.lp); this.lp = 0; },
+  /* 짧은 터치가 가리킨 것: 알림선 { al } 또는 드로잉 { d }. 바로 위의 알림선이 먼저이고, 조금 떨어졌으면 드로잉이 먼저입니다. line이면 채운 도형의 안쪽은 빼고 선만 봅니다 */
+  tapFor(x, y, line) { const A = window.Alerts && Alerts.near(this, y, line ? 6 : 14), d = this.dl.tapHit(x, y, line); return A && (A.far <= 6 || !d) ? { al: A } : d ? { d } : null; },
+  choose(q) { if (q) this.tapAt = Date.now(); this.dl.select(q && q.d ? q.d.id : null); if (window.Alerts) Alerts.pick(q && q.al || null); },
   pMove(e) {
     const p = this.pos(e); if (this.ptrs.has(e.pointerId)) this.ptrs.set(e.pointerId, { x: p.x, y: p.y });
     if (this.pinch && this.ptrs.size >= 2) { const [a, b] = [...this.ptrs.values()]; const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2; this.bs = clamp(this.pinch.bs0 * dist / this.pinch.d0, 0.2, 80); this.ro = this.pinch.i0 - this.N + .5 + (this.plotW - cx) / this.bs; this.clampView(); this.invalidate(2); this.viewChanged(); return; }
@@ -2254,7 +2258,7 @@ Object.assign(Chart.prototype, {
     if (d.owner === 'dl') { this.dl.move(this.mkp(p.x, p.y, e), e); this.hv = { x: p.x, y: p.y }; return; }
     if (d.owner === 'mq') { if (d.moved) { const x = clamp(p.x, 0, this.plotW), y = clamp(p.y, 0, this.plotH); this.hv = null; this.dl.box = { x: Math.min(d.x0, x), y: Math.min(d.y0, y), w: Math.abs(x - d.x0), h: Math.abs(y - d.y0) }; this.invalidate(1); } return; }
     if (d.owner === 'rps') { this.hv = { x: p.x, y: p.y }; this.invalidate(1); return; }
-    if (d.owner === 'al') { if (d.moved) { d.al._pv = this.yp(p.y); this.hv = null; this.invalidate(2); } return; }
+    if (d.owner === 'al') { if (d.moved) { if (d.touch && d.oy == null) { const o = Alerts.chosen(this); d.oy = o ? o.y - p.y : 0; } /* 손가락과 선의 거리를 그대로 두어 툭 뛰지 않게 */ d.al._pv = Alerts.dragVal(this, d.al, p.y + (d.oy || 0)); this.hv = null; this.invalidate(d.touch ? 1 : 2); } return; }
     if (!d.moved) return;
     if (d.z.k === 'plot') {
       this.ro = d.ro0 - dx / d.bs0; this.clampView();
@@ -2276,11 +2280,12 @@ Object.assign(Chart.prototype, {
     if (d.owner === 'dl') { this.dl.up(this.mkp(p.x, p.y, e), e); if (d.touch) { this.hv = null; } this.invalidate(2); return; }
     if (d.owner === 'mq') { const L = this.dl, r = L.box, now = L.picked().map(x => x.id); L.box = null; if (r) L.selectMany([...(e.shiftKey ? now : []), ...L.inRect(r).map(x => x.id)]); else if (d.q) L.selectMany(now.includes(d.q.id) ? now.filter(x => x !== d.q.id) : [...now, d.q.id]); this.invalidate(2); return; }
     if (d.owner === 'rps') { const i = clamp(Math.round(this.ix(p.x)), 1, this.ds.bars.length - 1); this.startReplay(i); return; }
-    if (d.owner === 'al') { if (d.moved && d.al._pv != null) Alerts.setPrice(d.al, d.al._pv); else UI.alertDlg(d.al); d.al._pv = null; this.invalidate(2); return; }
+    if (d.owner === 'al') { const v = d.al._pv, a = S.alerts.find(x => x.id === d.al.id) || d.al; d.al._pv = null; this.invalidate(2); if (e.type === 'pointercancel') return; a._h2 = d.al._h2; if (d.moved && v != null) return Alerts.setVal(a, v);
+      if (d.touch) { this.tapAt = Date.now(); const q = this.tapFor(d.x0, d.y0); if (q && !(q.al && Alerts.isSel(q.al))) return this.choose(q); } return UI.alertDlg(a); }
     if (d.z.k === 'sep') { save(); return; }
     if (d.touch && !d.moved && (d.z.k === 'paxis' || d.z.k === 'taxis')) { /* 축을 두 번 두드리면 자동 맞춤. 마우스는 dblclick이 맡습니다 */
       const T = this.tapAx, now = Date.now(); if (T && now - T.t < 380 && T.k === d.z.k && Math.hypot(T.x - p.x, T.y - p.y) < 40) { this.tapAx = null; this.axisReset(d.z); } else this.tapAx = { t: now, k: d.z.k, x: p.x, y: p.y }; }
-    if (d.z.k === 'plot' && !d.moved) { if (d.touch) { this.hv = null; if (this.plus) this.plus.style.display = 'none'; if (e.type === 'pointerup' && !d.owner && !d.shut /* 메뉴를 닫은 터치는 거기까지 */) this.dl.tap(this.mkp(p.x, p.y, e)); this.invalidate(1); } }
+    if (d.z.k === 'plot' && !d.moved) { if (d.touch) { this.hv = null; if (this.plus) this.plus.style.display = 'none'; if (e.type === 'pointerup' && !d.owner && !d.shut /* 메뉴를 닫은 터치는 거기까지 */) this.choose(this.tapFor(p.x, p.y)); this.invalidate(1); } }
     if (d.moved) save();
   },
   placePlus() {
@@ -2725,7 +2730,7 @@ function drawingBandAt(d, t) {
 }
 
 /* ===== 드로잉 레이어: 생성, 선택, 편집 ===== */
-const App = { tool: null, get stay() { return !!S.stay; }, set stay(v) { S.stay = !!v; save(); }, charts: [], setTool(t) { if (t !== 'measure') this.tmpMeasure = false; this.tool = t; this.charts.forEach(c => { c.dl.cancel(); c.invalidate(1); }); this.pinTool(t && DT[t]); Bus.emit('tool', t); },
+const App = { tool: null, get stay() { return !!S.stay; }, set stay(v) { S.stay = !!v; save(); }, charts: [], setTool(t) { if (t !== 'measure') this.tmpMeasure = false; this.tool = t; if (t && window.Alerts) Alerts.pick(null); this.charts.forEach(c => { c.dl.cancel(); c.invalidate(1); }); this.pinTool(t && DT[t]); Bus.emit('tool', t); },
   /* 마지막으로 만진 것이 손가락인지. 손가락으로 고른 도구는 십자선으로 그립니다 (붓과 형광펜은 손가락으로 바로) */
   finger: matchMedia('(pointer:coarse)').matches,
   pinTool(T) { const c = this.chart; if (!c) return; if (T && !T.free && this.finger) return c.pinOn('tool', c.pin && c.hv); this.charts.forEach(x => { if (x.pin && (T || x.pin.k === 'tool')) x.pinOff(); }); },
@@ -2809,8 +2814,8 @@ class DrawLayer {
   at(d) { const P = this.pane(d) || this.c.main; return { P, top: P.main ? 0 : P.top, v: this.c.view(P) }; }
   loc(p, d) { const { top, v } = this.at(d); return top || v !== this.c ? { ...p, y: p.y - top, p: v.yp(p.y - top) } : p; }
   px(d) { const { v } = this.at(d); return d.pts.map(p => ({ x: v.xi(v.t2i(p.t)), y: v.py(p.p) })); }
-  select(id) { if (this.sel === id && !this.many.size) return; this.many.clear(); this.sel = id; Bus.emit('sel', { chart: this.c, d: this.cur() }); this.c.invalidate(2); }
-  selectMany(ids) { ids = [...new Set(ids)]; if (ids.length < 2) { this.many.clear(); this.sel = null; if (ids[0]) this.select(ids[0]); else { Bus.emit('sel', { chart: this.c, d: null }); this.c.invalidate(2); } return; } this.many = new Set(ids); this.sel = ids[ids.length - 1]; Bus.emit('sel', { chart: this.c, d: this.cur(), many: this.picked() }); this.c.invalidate(2); }
+  select(id) { if (id && window.Alerts) Alerts.pick(null); if (this.sel === id && !this.many.size) return; this.many.clear(); this.sel = id; Bus.emit('sel', { chart: this.c, d: this.cur() }); this.c.invalidate(2); }
+  selectMany(ids) { ids = [...new Set(ids)]; if (ids.length && window.Alerts) Alerts.pick(null); if (ids.length < 2) { this.many.clear(); this.sel = null; if (ids[0]) this.select(ids[0]); else { Bus.emit('sel', { chart: this.c, d: null }); this.c.invalidate(2); } return; } this.many = new Set(ids); this.sel = ids[ids.length - 1]; Bus.emit('sel', { chart: this.c, d: this.cur(), many: this.picked() }); this.c.invalidate(2); }
   handles(d) { const T = DT[d.type]; if (T.free || !this.pane(d)) return []; const { top, v } = this.at(d), P = this.px(d), o = P.map((p, k) => ({ x: p.x, y: p.y + top, k })); if (T.handles) o.push(...T.handles(d, v, P).map(q => ({ ...q, y: q.y + top }))); const b = this.pane(d); return o.filter(q => q.y >= b.top - 6 && q.y <= b.top + b.h + 6); }
   hitD(d, x, y, tol, edge) {
     const { P: pn, top, v } = this.at(d), T = DT[d.type], P = this.px(d), W = v.plotW, H = v.main.h;
@@ -2822,7 +2827,7 @@ class DrawLayer {
   }
   topHit(x, y, tol, edge) { const L = this.list; for (let i = L.length - 1; i >= 0; i--) { const q = L[i]; if (this.vis(q) && this.hitD(q, x, y, tol, edge)) return q; } return null; }
   /* 손가락으로 터치한 드로잉: 가까운 선부터, 없으면 조금 떨어진 선, 그다음이 채운 도형의 안쪽입니다 */
-  tapHit(x, y) { return this.topHit(x, y, 5, true) || this.topHit(x, y, 14, true) || this.topHit(x, y, 14); }
+  tapHit(x, y, line) { return this.topHit(x, y, 5, true) || this.topHit(x, y, 14, true) || !line && this.topHit(x, y, 14) || null; }
   /* 네모(r: 화면 좌표) 안에 걸치는 드로잉 */
   inRect(r) {
     const hit = d => {
@@ -2850,14 +2855,13 @@ class DrawLayer {
     }
     this.select(null); return false;
   }
-  /* 손가락: 화면을 옮기다가 드로잉을 끌고 가지 않도록, 이미 고른 드로잉 위에서 끌 때만 그것을 옮깁니다. 나머지 끌기는 모두 차트의 것이고, 고르기와 풀기는 짧게 터치하고 손을 뗀 순간(tap)에 합니다 */
+  /* 손가락: 화면을 옮기다가 드로잉을 끌고 가지 않도록, 이미 고른 드로잉 위에서 끌 때만 그것을 옮깁니다. 나머지 끌기는 모두 차트의 것이고, 고르기와 풀기는 짧게 터치하고 손을 뗀 순간(Chart.choose)에 합니다 */
   touchDown(p) {
     if (S.lockAll) return false; const d = this.cur(), hit = (x, r) => Math.hypot(p.x - x.x, p.y - x.y) <= r;
     if (d && !d.lock && !this.many.size) { const hd = this.handles(d).filter(x => hit(x, 20)).sort((a, b) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(p.x - b.x, p.y - b.y))[0]; if (hd) { this.edit = { d, mode: 'h', h: hd, touch: true, snapped: false, text: TEXTY(d) || Lbl.hit(d, p.x, p.y - this.at(d).top) }; return true; } }
     const all = this.picked().filter(x => !x.lock), q = all.filter(x => this.vis(x) && this.hitD(x, p.x, p.y, 14)).pop(); if (!q) return false;
     this.edit = { d: q, mode: 'move', touch: true, items: all.map(x => ({ d: x, orig: deep(x.pts), osl: x.x && x.x.sl })), i0: p.i, snapped: false, text: !this.many.size && (TEXTY(q) || Lbl.hit(q, p.x, p.y - this.at(q).top)) }; return true;
   }
-  tap(p) { const q = this.tapHit(p.x, p.y); if (q) this.c.tapAt = Date.now(); this.select(q ? q.id : null); }
   /* 손가락 십자선이 잡은 점 */
   grip(q) { const d = this.cur(); return d && d.id === q.id && !d.lock && !S.lockAll && this.vis(d) ? this.handles(d).find(h => q.h != null ? h.k === q.h : h.k == null) : null; }
   /* 손가락 십자선 자리에 점을 찍습니다. 옮기지 않고 다시 터치한 것은 같은 점이라 세지 않습니다 (경로는 그것이 끝내기) */
@@ -2906,7 +2910,7 @@ class DrawLayer {
       d.pts[d.pts.length - 1] = pt; cr.fixed++; d.pts.push({ ...pt }); this.c.invalidate(2); return;
     }
     const ed = this.edit; this.edit = null;
-    if (ed && ed.touch && !ed.snapped) { if (e && e.type === 'pointercancel') return; this.c.tapAt = Date.now(); if (ed.mode === 'move') { const q = this.tapHit(this.p0.x, this.p0.y); if (q && q !== ed.d) return this.select(q.id); } }
+    if (ed && ed.touch && !ed.snapped) { if (e && e.type === 'pointercancel') return; this.c.tapAt = Date.now(); if (ed.mode === 'move') { const q = this.c.tapFor(this.p0.x, this.p0.y); if (q && q.d !== ed.d) return this.c.choose(q); } }
     if (ed && ed.snapped) { DrawStore.changed(this.c.key); this.tell(); }
     else if (ed && !this.moved && this.many.size) this.select(ed.d.id); else if (ed && ed.mode === 'h' && !ed.text && !this.moved && p.touch) this.c.pinOn('pt', { x: ed.h.x, y: ed.h.y }, { id: ed.d.id, h: ed.h.k }); // 점을 터치하면 십자선이 붙어, 다른 곳을 끌어 옮깁니다
     else if (ed && ed.text && !this.moved) UI.textEdit(ed.d, this.c); // 글자를 누르면 그 자리에서 바로 고칩니다
@@ -3138,12 +3142,32 @@ const Alerts = {
   openNew(chart, price) { UI.alertDlg(null, { chart, price }); },
   vals(a) { const ch = (a.op === 'enter' || a.op === 'exit') && a.val2 > 0, p = a._pv != null ? a._pv : null; if (!ch) return [p != null ? p : a.val]; return a._h2 ? [a.val, p != null ? p : a.val2] : [p != null ? p : a.val, a.val2]; },
   forChart(c) { return S.alerts.filter(a => a.kind === 'price' && a.p === c.cfg.p && a.s === c.cfg.s); },
+  /* 그 창에 보이는 알림선 { a, k(채널의 두 번째 선이면 1), y } */
+  linesIn(c, P) { return P && P.main && c.N ? this.forChart(c).flatMap(a => this.vals(a).map((v, k) => ({ a, k, y: c.py(v) }))) : []; },
+  /* y에서 가장 가까운 선. far는 떨어진 거리 */
+  near(c, y, tol) { let best = null; for (const o of this.linesIn(c, c.paneAt(y))) { const far = Math.abs(o.y - y); if (far <= tol && (!best || far < best.far)) best = { ...o, far }; } return best; },
+  /* 손가락으로 고른 선. 드로잉처럼, 고른 다음 그 선을 끌 때만 움직입니다 (마우스는 고르지 않고 바로 끕니다) */
+  sel: null,
+  isSel(o) { return !!this.sel && this.sel.id === o.a.id && this.sel.k === o.k; },
+  pick(o) { if (!o && !this.sel) return; this.sel = o ? { id: o.a.id, k: o.k } : null; App.charts.forEach(c => c.invalidate(2)); },
+  chosen(c) { if (this.sel) for (const P of c.panes) { const o = this.linesIn(c, P).find(o => this.isSel(o)); if (o) return o; } return null; },
+  held(c, y) { const o = this.sel && this.linesIn(c, c.paneAt(y)).find(o => this.isSel(o) && Math.abs(o.y - y) <= 14); if (!o) return null; o.a._h2 = o.k === 1; return o.a; },
+  dragVal(c, a, y) { const P = c.main; return c.yp(clamp(y, P.top + 1, P.top + P.h - 1)); },
+  setVal(a, v) { this.setPrice(a, v); },
   hit(c, x, y) { if (!c.N) return null; for (const a of this.forChart(c)) { const V = this.vals(a); for (let k = 0; k < V.length; k++) if (Math.abs(c.py(V[k]) - y) <= 6) { a._h2 = k === 1; return a; } } return null; },
   drawLines(c, g, P) {
-    for (const a of this.forChart(c)) for (const v of this.vals(a)) { const y = Math.round(c.py(v)) + .5; if (y < P.top || y > P.top + P.h) continue; g.strokeStyle = a.on ? '#f2b84b' : TH.mut; g.lineWidth = 1.2; g.setLineDash(a.on ? [8, 4] : [2, 4]); g.beginPath(); g.moveTo(0, y); g.lineTo(c.plotW, y); g.stroke(); g.setLineDash([]); }
+    for (const a of this.forChart(c)) for (const [k, v] of this.vals(a).entries()) { const y = Math.round(c.py(v)) + .5; if (y < P.top || y > P.top + P.h || this.isSel({ a, k })) continue; g.strokeStyle = a.on ? '#f2b84b' : TH.mut; g.lineWidth = 1.2; g.setLineDash(a.on ? [8, 4] : [2, 4]); g.beginPath(); g.moveTo(0, y); g.lineTo(c.plotW, y); g.stroke(); g.setLineDash([]); }
+  },
+  /* 고른 선은 위쪽 캔버스에 그려서, 끄는 동안 봉과 지표를 다시 그리지 않습니다 */
+  drawSel(c, g) {
+    if (this.sel) for (const P of c.panes) for (const o of this.linesIn(c, P)) {
+      if (!this.isSel(o) || P.mini || o.y < P.top || o.y > P.top + P.h) continue; const y = Math.round(o.y), col = o.a.on ? '#f2b84b' : TH.mut, W = c.plotW, ln = (w, st) => { g.lineWidth = w; g.strokeStyle = st; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); };
+      g.save(); g.setLineDash([]); ln(8, hexA(col, .2)); ln(2, col);
+      if (o.a._pv == null) { const t = '끌어서 이동 · 터치하면 설정'; g.font = FONT; const w = g.measureText(t).width + 16, x = Math.max(4, W - w - 30), up = y - 30 > P.top + 2; g.fillStyle = col; rr(g, x, up ? y - 30 : y + 10, w, 20, 6); g.fill(); g.fillStyle = '#1a1200'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, x + 8, (up ? y - 30 : y + 10) + 10.5); }
+      g.restore(); }
   },
   drawTop(c, g) {
-    for (const a of this.forChart(c)) for (const v of this.vals(a)) { const y = c.py(v); if (y < 0 || y > c.main.h) continue; c.axTag(c.main, y, fmtP(v, c.dec), a.on ? '#f2b84b' : TH.mut, { fg: '#1a1200', nm: '알림' }); }
+    this.drawSel(c, g); for (const a of this.forChart(c)) for (const v of this.vals(a)) { const y = c.py(v); if (y < 0 || y > c.main.h) continue; c.axTag(c.main, y, fmtP(v, c.dec), a.on ? '#f2b84b' : TH.mut, { fg: '#1a1200', nm: '알림' }); }
   }
 };
 window.Alerts = Alerts;
@@ -4606,7 +4630,7 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === 'KeyS') { e.preventDefault(); if (App.chart && !e.repeat) UI.snapshot(); return; } /* 글자를 입력하는 중에도 찍습니다 */
   const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
   const c = App.chart; if (!c) return; const k = e.key, mod = e.ctrlKey || e.metaKey;
-  if (k === 'Escape') { closeMenu(); if (c.rpSel) c.stopRp(); else if (c.pin && c.pin.k !== 'tool') c.pinOff(); else if (c.dl.cre || c.dl.one) c.dl.cancel(); else if (App.tool) App.setTool(null); else c.dl.select(null); return; }
+  if (k === 'Escape') { closeMenu(); if (c.rpSel) c.stopRp(); else if (c.pin && c.pin.k !== 'tool') c.pinOff(); else if (c.dl.cre || c.dl.one) c.dl.cancel(); else if (App.tool) App.setTool(null); else c.choose(null); return; }
   if (k === 'Delete' || k === 'Backspace') { if (c.dl.delSel()) e.preventDefault(); return; }
   /* 드로잉 복사·붙여넣기 (트레이딩뷰처럼 다른 차트·종목에도): 같은 시각·가격에 붙입니다. 같은 차트면 몇 봉 옆에 */
   if (mod && k.toLowerCase() === 'c' && !String(window.getSelection && window.getSelection() || '')) { const ds = c.dl.picked(); if (ds.length) { App.dclip = { ds: deep(ds), cid: c.id }; toast(`드로잉${ds.length > 1 ? ' ' + ds.length + '개' : ''}를 복사했습니다 (Ctrl+V로 붙여넣기)`.replace('드로잉를', '드로잉을'), 'ok', 1400); e.preventDefault(); } return; }
