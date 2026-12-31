@@ -164,6 +164,9 @@ input[type=range]{accent-color:var(--acc)}
 .m .fr{flex-wrap:wrap;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.m .fr>label{width:100%;font-size:12px}.m .db .fr:last-child{border-bottom:0}
 .m .menu{max-width:calc(100vw - 16px)}
 .m #side.sheet{display:flex;position:absolute;inset:0;width:auto;z-index:20;border:0}
+.gbar{position:absolute;left:8px;right:8px;top:8px;max-width:420px;margin:0 auto;z-index:7;display:none;align-items:center;gap:8px;height:40px;padding:0 4px 0 12px;border-radius:12px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);box-shadow:var(--shadow);font-size:13.5px;pointer-events:none}.gbar.show{display:flex}.gbar .gi{display:inline-flex;color:var(--acc)}.gbar b{font-variant-numeric:tabular-nums}.gbar .gt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gbar .b{pointer-events:auto;min-width:34px;height:34px;padding:0}.gbar.nudge{border-color:var(--warn)}.gbar.nudge .gt{color:var(--warn)}
+.hop{display:none!important}.m .hop:not(.off){display:flex!important;left:calc(10px + var(--axl,0px));bottom:84px;align-items:center}.m .hop .b{height:38px;min-width:40px}.hop span{padding:0 10px 0 4px;font-size:12.5px;font-weight:600;white-space:nowrap}.hop span:empty{display:none}.m #charts.drawing .hop{display:none!important}.m #charts:has(.dfav[style*="flex"]) .hop{bottom:132px}.m #charts:has(.dfav.v[style*="flex"]) .hop{left:calc(64px + var(--axl,0px));bottom:84px}
+.m #charts.pinned .glass,.m #charts.pinned .dfav{opacity:.2;pointer-events:none}.pbar.show~.gbar{top:56px}.dbar{display:none}.m .rbar.show~.dbar{bottom:82px}.m #charts.drawing .glass{display:none}.m #charts.drawing .glass.dbar{display:flex;opacity:1}.m #charts.drawing.busy .glass.dbar{opacity:.3}.dbar .b.on{color:var(--acc)}.dbar .b.on.weak{opacity:.75}.fab[style*="flex"]~.dbar{left:calc(102px + var(--axl,0px))}
 .fab{position:absolute;left:calc(10px + var(--axl,0px));bottom:36px;z-index:8;width:40px;height:40px;border-radius:50%;background:var(--acc);color:var(--accfg);border:0;box-shadow:var(--shadow);display:none;align-items:center;justify-content:center;cursor:pointer}
 .m .fab{display:flex}.fab.cancel{background:var(--bad);color:#fff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -402,7 +405,7 @@ function toast(msg, kind, ms = 3800) {
   t.onpointerup = up; t.onpointercancel = up; return t;
 }
 let _menu = null;
-function closeMenu() { if (_menu) { _menu.el.remove(); document.removeEventListener('pointerdown', _menu.off, true); _menu = null; } }
+function closeMenu() { if (_menu) { closeMenu.at = Date.now(); _menu.el.remove(); document.removeEventListener('pointerdown', _menu.off, true); _menu = null; } }
 function popMenu(anchor, items, opt = {}) {
   closeMenu();
   const el = h('div', { class: 'menu' });
@@ -1374,7 +1377,7 @@ class Chart {
     this.legs.addEventListener('wheel', e => this.onWheel(e), { passive: false });
     root.append(this.cv, this.tc, this.legs, this.badge, this.jump, this.cb, this.nav);
     this.bs = isMob() ? 6.5 : 8; this.ro = rMargin(); this.AW = 62; this.TH = 24; this.W = 0; this.H = 0; this.dpr = 1;
-    this.mr = null; this.pm = {}; /* pm: 손으로 맞춘 지표 패널의 범위 { 지표 id: { a, b } } */ this.hv = null; this.dirty = 0; this.raf = 0; this.panes = []; this.res = new Map(); this.rp = null; this.extX = null;
+    this.mr = null; this.pm = {}; /* pm: 손으로 맞춘 지표 패널의 범위 { 지표 id: { a, b } } */ this.hv = null; this.pin = null; /* 손가락으로 쓰는 십자선, 아래 pinOn */ this.dirty = 0; this.raf = 0; this.panes = []; this.res = new Map(); this.rp = null; this.extX = null;
     this.ds = null; this.offDS = null; this.legEls = {};
     this.dl = new DrawLayer(this);
     this.ro_ = new ResizeObserver(() => this.resize()); this.ro_.observe(root);
@@ -1391,7 +1394,7 @@ class Chart {
   get main() { return this.panes[0]; }
   syncBtns() { this.bPct.classList.toggle('on', !!this.cfg.pct); this.bLog.classList.toggle('on', !!this.cfg.log); this.bAuto.classList.toggle('on', !this.mr && !Object.keys(this.pm).length); }
   attach() {
-    this.trail(); this.holdView(); this.holdScale();
+    if (this.pin && this.pin.key !== this.key) this.pinMoved(); this.trail(); this.holdView(); this.holdScale();
     this.offDS && this.offDS(); DSM.rel(this.bds || this.ds); this.ds && this.ds.brick && this.ds.destroy(); this.res.clear(); this.clearMtf && this.clearMtf();
     const c = this.cfg; this.bds = DSM.get(c.p, c.s, c.iv); this.ds = isBrick(c.type) ? new BrickDS(this.bds, c.type, (S.brk || {})[c.type]) : this.bds; this.stopRp();
     this.offDS = this.ds.on((t, x) => this.onData(t, x));
@@ -1980,8 +1983,8 @@ Object.assign(Chart.prototype, {
     // 리플레이 시작점 선택선
     if (this.rpSel && this.hv) { const x = Math.round(this.xi(Math.round(this.ix(this.hv.x)))) + .5; g.strokeStyle = TH.acc; g.lineWidth = 1.5; g.setLineDash([5, 4]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, this.plotH); g.stroke(); g.setLineDash([]); g.fillStyle = TH.acc; g.textAlign = 'left'; g.fillText('✂ 여기서 시작', x + 6, 14); }
     // 십자선
-    const hv = this.hv, ex = this.extX;
-    if (hv && hv.x >= 0 && hv.x < pw && hv.y >= 0 && hv.y < this.plotH && (S.xhair !== 'off')) this.drawXH(g, hv);
+    if (this.pin) this.pinSync(); const hv = this.hv, ex = this.extX;
+    if (hv && hv.x >= 0 && hv.x < pw && hv.y >= 0 && hv.y < this.plotH && (S.xhair !== 'off' || this.pin)) this.drawXH(g, hv);
     else if (ex != null) { const i = this.t2i(ex), x = Math.round(this.xi(i)) + .5; if (x > 0 && x < pw) { g.strokeStyle = TH.xh; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, this.plotH); g.stroke(); g.setLineDash([]); this.axisLabel(g, fmtDT(ex, this.cfg.iv), x, this.plotH + this.TH / 2 + 1, true); } }
   },
   axisLabel(g, txt, x, y, horiz) {
@@ -2000,14 +2003,14 @@ Object.assign(Chart.prototype, {
     return !best ? null : hard || bd < 32 ? best : { i, v: null };
   },
   drawXH(g, hv) {
-    let mg = null; { const P = this.paneAt(hv.y); if (P && !this.rpSel && (App.tool || hv.x < this.plotW - 26) && !(this.drag && this.drag.owner === 'dl' && this.dl.edit && this.dl.edit.mode === 'move')) { const { top, v } = this.dl.at(P.main ? {} : { pane: { id: P.inst.id, k: P.inst.key } }); mg = this.magnetAt(P, v, hv.x, hv.y - top); if (mg && mg.v != null) { const y = mg.y + top; if (y >= P.top && y <= P.top + P.h) hv = { x: hv.x, y }; else mg = null; } } }
+    let mg = null; { const P = this.paneAt(hv.y); if (P && !this.rpSel && (App.tool || this.pin || hv.x < this.plotW - 26) && !(this.drag && this.drag.owner === 'dl' && this.dl.edit && this.dl.edit.mode === 'move')) { const { top, v } = this.dl.at(P.main ? {} : { pane: { id: P.inst.id, k: P.inst.key } }); mg = this.magnetAt(P, v, hv.x, hv.y - top); if (mg && mg.v != null) { const y = mg.y + top; if (y >= P.top && y <= P.top + P.h) hv = { x: hv.x, y }; else mg = null; } } }
     if (mg && mg.v != null) { /* 붙은 자리: 어느 봉의 어느 값인지 보이게 */
       const x = this.xi(mg.i), col = TH.acc; g.save(); g.fillStyle = hexA(col, .14); const w = Math.max(this.bs, 6); g.fillRect(x - w / 2, 0, w, this.plotH);
       g.beginPath(); g.arc(x, hv.y, 5, 0, 7); g.fillStyle = TH.bg; g.fill(); g.lineWidth = 2; g.strokeStyle = col; g.stroke(); g.beginPath(); g.arc(x, hv.y, 1.8, 0, 7); g.fillStyle = col; g.fill();
       if (mg.lab) { g.font = FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; const tw = g.measureText(mg.lab).width + 10, left = x + 12 + tw > this.plotW - 24, bx = left ? x - 12 - tw : x + 12, by = clamp(hv.y - 21, 2, this.plotH - 18); g.fillStyle = col; rr(g, bx, by, tw, 17, 4); g.fill(); g.fillStyle = '#fff'; g.fillText(mg.lab, bx + 5, by + 9); }
       g.restore(); }
-    const pw = this.plotW, i = mg ? mg.i : Math.round(this.ix(hv.x)), cx = Math.round(this.xi(i)) + .5, P = this.paneAt(hv.y), st = S.xhair;
-    if (st === 'cross') { g.strokeStyle = TH.xh; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, this.plotH); g.moveTo(0, Math.round(hv.y) + .5); g.lineTo(pw, Math.round(hv.y) + .5); g.stroke(); g.setLineDash([]); }
+    const pw = this.plotW, i = mg ? mg.i : Math.round(this.ix(hv.x)), cx = Math.round(this.xi(i)) + .5, P = this.paneAt(hv.y), pin = this.pin, pen = pin && pin.k !== 'xh', st = pin ? 'cross' : S.xhair;
+    if (st === 'cross') { g.strokeStyle = pen ? TH.acc : TH.xh; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, this.plotH); g.moveTo(0, Math.round(hv.y) + .5); g.lineTo(pw, Math.round(hv.y) + .5); g.stroke(); g.setLineDash([]); if (pen && !(mg && mg.v != null)) { g.fillStyle = TH.acc; g.beginPath(); g.arc(cx, Math.round(hv.y) + .5, 3.5, 0, 7); g.fill(); } }
     else if (st === 'dot') { g.fillStyle = TH.xh; g.beginPath(); g.arc(cx, hv.y, 3, 0, 7); g.fill(); }
     const v = mg && mg.v != null ? mg.v : this.yp(hv.y, P); let txt; this.xhV = P.main ? v : null;
     if (P.main) txt = this.cfg.pct ? this.pctTxt(this.tf(v)) : fmtP(v, this.dec); else txt = this.fmtAxis(P, v, (P.vmax - P.vmin) / 50);
@@ -2075,6 +2078,57 @@ Object.assign(Chart.prototype, {
   addInd(key) { this.indTrash = null; const inst = newInd(key); this.cfg.inds.push(inst); save(); this.buildLegends(); this.invalidate(2); Bus.emit('inds', this); return inst; }
 });
 
+/* ===== 손가락으로 쓰는 십자선 (트레이딩뷰 앱 방식) =====
+   십자선은 손가락 밑이 아니라 놓아 둔 자리에 있습니다. 차트 아무 곳이나 끌면 끈 만큼 움직이고, 짧게 한 번 터치하면 그 일을 합니다.
+     pin.k = 'xh'    꾹 눌러 켠 십자선. 터치하면 끝납니다
+             'tool'  드로잉 도구. 터치하면 십자선 자리에 점을 찍습니다. 지표 창에 있으면 지표에, 가격 차트에 있으면 가격에 그립니다
+             'pt'    그려 둔 드로잉의 점 하나. 터치하면 끝납니다
+   길게 누르거나 두 손가락으로 넓히고 옮기는 것은 터치로 치지 않습니다. 자리는 봉(t, f)과 값(v)으로 기억해서 새 봉이 생기거나 차트를 움직여도 같은 곳을 가리킵니다 */
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (x) { } };
+Object.assign(Chart.prototype, {
+  pinOn(k, at, more) {
+    App.charts.forEach(c => { if (c !== this && c.pin) { c.dl.cancel(); c.pinOff(); } }); at = at && { ...at };
+    this.pin = { ...more, k, key: this.key }; this.hv = null; if (at) this.pinPut(at.x, at.y); if (this.plus) this.plus.style.display = 'none'; this.invalidate(1); Bus.emit('pin', this);
+  },
+  pinOff() { if (!this.pin) return; this.pin = null; this.hv = null; this.lastEmit = null; Bus.emit('xh', { from: this.id, t: null }); if (this.plus) this.plus.style.display = 'none'; this.invalidate(1); Bus.emit('pin', this); },
+  /* 종목이 바뀌면 값이 맞지 않습니다: 도구는 가운데에서 다시 시작하고 나머지는 끝냅니다. 봉 단위만 바뀌면 그대로 있습니다 */
+  pinMoved() { if (this.pin.k !== 'tool') return this.pinOff(); this.dl.cancel(); this.pin = { k: 'tool', key: this.key }; this.hv = null; Bus.emit('pin', this); },
+  /* 점을 하나라도 찍었으면 그 창 안에서만 움직입니다 */
+  pinRoom() { const L = this.dl, d = L.cre ? L.cre.d : this.pin.k === 'pt' ? L.list.find(x => x.id === this.pin.id) : null, P = d && L.pane(d); return P ? [P.top, P.top + P.h - 1] : [0, this.plotH - 1]; },
+  pinPut(x, y) {
+    const [a, b] = this.pinRoom(); x = clamp(x, 0, this.plotW - 1); y = clamp(y, a, b); const P = this.paneAt(y), i = this.ix(x), n = Math.round(i);
+    this.hv = { x, y }; Object.assign(this.pin, { t: this.i2t(n), f: i - n, v: this.yp(y, P), p: P.main ? null : P.inst.id });
+  },
+  /* 화면이 바뀌었으면 기억한 봉과 값의 자리로. 화면 밖이면 가장자리에 둡니다 */
+  pinSync() {
+    const q = this.pin, was = this.hv, held = this.drag && this.drag.owner === 'cur'; if (!this.N || !this.panes.length) return; let x, y;
+    if (q.k === 'pt' && !held) { const h = this.dl.grip(q); if (!h) return this.pinOff(); this.pinPut(h.x, h.y); }
+    else if (q.t == null) { const P = this.panes.find(p => !p.mini) || this.main; this.pinPut(this.plotW / 2, P.top + P.h / 2); }
+    else { const P = q.p && this.panes.find(p => !p.main && p.inst.id === q.p) || this.main, [a, b] = this.pinRoom(); x = this.xi(this.t2i(q.t) + q.f); y = this.py(q.v, P); if (y !== y) y = P.top + P.h / 2; this.hv = { x: clamp(x, 0, this.plotW - 1), y: clamp(clamp(y, P.top, P.top + P.h - 1), a, b) }; }
+    if (was && Math.abs(was.x - this.hv.x) < .5 && Math.abs(was.y - this.hv.y) < .5) return; if (this.dl.cre && q.k === 'tool') this.dl.hover(this.pinAt()); if (q.k === 'xh' && was) this.placePlus();
+  },
+  /* 십자선이 서 있는 봉 위의 점 */
+  pinAt() { const i = Math.round(this.ix(this.hv.x)); return { ...this.mkp(this.xi(i), this.hv.y), i, t: this.i2t(i) }; },
+  pinDown(d, p) {
+    const T = App.tool && DT[App.tool], L = this.dl; if (T && T.free) return false;
+    if (T && !(this.pin && this.pin.k === 'tool')) { this.pinOn('tool', p); d.fresh = true; } // 나눈 화면의 다른 차트를 눌렀을 때: 그 자리에 나타나기만 합니다
+    if (!this.pin) return false;
+    if (Date.now() - Math.max(closeMenu.at || 0, L.typedAt || 0) < 80) d.fresh = true; // 메뉴나 글자 칸을 닫은 터치는 거기까지입니다
+    if (this.pin.k === 'pt') { const h = L.grip(this.pin), q = L.cur(); if (!h || !q) { this.pinOff(); return false; } L.edit = { d: q, mode: 'h', h, snapped: false }; L.moved = true; }
+    d.owner = 'cur'; return true;
+  },
+  pinMove(d, e) {
+    let dx = e.clientX - d.px, dy = e.clientY - d.py; const q = this.pin; if (!q || !this.hv) return;
+    if (!d.moved) { const n = Math.hypot(dx, dy), slack = Date.now() - d.t0 > 300 ? 2 : 7; if (n < slack) return; d.moved = true; dx *= 1 - slack / n; dy *= 1 - slack / n; } // 떨림은 터치로 보고, 넘어선 만큼만 움직입니다
+    d.px = e.clientX; d.py = e.clientY; q.done = 0; this.pinPut(this.hv.x + dx, this.hv.y + dy); const at = this.pinAt();
+    if (q.k === 'pt') this.dl.move(at); else if (this.dl.cre) this.dl.hover(at); if (q.k === 'xh') this.placePlus(); this.invalidate(1);
+  },
+  pinUp(d, e) {
+    const q = this.pin, L = this.dl; if (!q) return; if (q.k === 'pt') { const ed = L.edit; L.edit = null; if (ed && ed.snapped) { DrawStore.changed(this.key); L.tell(); } this.invalidate(1); }
+    if (d.moved || d.fresh || e.type !== 'pointerup' || Date.now() - d.t0 > 350) return; this.tapAt = Date.now(); if (q.k === 'tool') L.put(this.pinAt()); else this.pinOff();
+  }
+});
+
 /* ===== 차트 입력: 팬/줌/핀치/축 드래그/십자선 ===== */
 Object.assign(Chart.prototype, {
   bindInput() {
@@ -2083,8 +2137,10 @@ Object.assign(Chart.prototype, {
     el.addEventListener('pointerup', e => this.pUp(e)); el.addEventListener('pointercancel', e => this.pUp(e));
     el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.drag) { this.hv = null; this.lastEmit = null; Bus.emit('xh', { from: this.id, t: null }); this.invalidate(1); } });
     el.addEventListener('wheel', e => this.onWheel(e), { passive: false });
-    el.addEventListener('contextmenu', e => { e.preventDefault(); if (this.dl.endDraw()) return; if (!(this.drag && this.drag.touch)) this.ctxMenu(e.clientX, e.clientY, this.pos(e)); });
-    el.addEventListener('dblclick', e => { const p = this.pos(e), z = this.zone(p.x, p.y); if (z.k !== 'plot') this.axisReset(z); else { const a = window.Alerts && Alerts.hit(this, p.x, p.y); if (a) return UI.alertDlg(a); if (App.tool || this.dl.topHit(p.x, p.y, 7)) return; const P = this.paneAt(p.y); if (this.cfg.inds.some(i => !isOv(i))) this.toggleMax(P.main ? 'main' : P.inst.id); } });
+    el.addEventListener('contextmenu', e => { e.preventDefault(); if (this.pin || this.pinch || this.drag && this.drag.touch) return; /* 안드로이드는 꾹 누르면 우클릭도 보냅니다 */ if (this.dl.endDraw()) return; if (!(this.drag && this.drag.touch)) this.ctxMenu(e.clientX, e.clientY, this.pos(e)); });
+    el.addEventListener('dblclick', e => { const p = this.pos(e), z = this.zone(p.x, p.y); if (z.k !== 'plot') this.axisReset(z); else if (this.pin || Date.now() - (this.tapAt || 0) < 600) return; else { const a = window.Alerts && Alerts.hit(this, p.x, p.y); if (a) return UI.alertDlg(a); if (App.tool || this.dl.topHit(p.x, p.y, 7)) return; const P = this.paneAt(p.y); if (this.cfg.inds.some(i => !isOv(i))) this.toggleMax(P.main ? 'main' : P.inst.id); } });
+    /* 터치 뒤에 브라우저가 보내는 마우스 클릭은 손가락 밑을 누릅니다. 글자 칸은 십자선 자리에 열리므로, 막지 않으면 키보드가 바로 닫힙니다 */
+    el.addEventListener('touchend', e => { if (Date.now() - (this.tapAt || 0) > 100) return; e.preventDefault(); if (this.dl.typing) this.dl.typing.focus(); }, { passive: false });
     el.style.touchAction = 'none';
   },
   pos(e) { const r = this.tc.getBoundingClientRect(), x = e.clientX - r.left; return { x: S.axSide === 'left' ? (x < this.AW ? this.plotW + x : x - this.AW) : x, y: e.clientY - r.top }; },
@@ -2154,10 +2210,12 @@ Object.assign(Chart.prototype, {
       popMenu({ x: r.left + pr.x + pr.w + (S.axSide === 'left' ? this.AW : 0), y: r.top + pr.y }, [{ label: `${ps} 에 알림 추가`, icon: 'bellplus', key: 'Alt+A', act: () => window.Alerts && Alerts.openNew(this, v) }, { label: `${ps} 에 수평선 그리기`, icon: 'hline', key: 'Alt+H', act: () => this.dl.addH(v) }, { label: `가격 ${ps} 복사`, icon: 'text', act: () => copyText(String(+v.toFixed(this.dec))) }], { minWidth: 200 }); return; }
     try { this.tc.setPointerCapture(e.pointerId); } catch (x) { }
     this.ptrs.set(e.pointerId, { x: p.x, y: p.y });
-    if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; this.cancelLP(); if (this.drag && this.drag.owner === 'dl') this.dl.cancel(); this.drag = null; this.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, bs0: this.bs, cx: (a.x + b.x) / 2, i0: this.ix((a.x + b.x) / 2) }; return; }
+    if (this.ptrs.size === 2) { const [a, b] = [...this.ptrs.values()]; this.cancelLP(); if (this.drag && this.drag.owner === 'dl') this.dl.cancel(); if (this.drag && this.drag.owner === 'cur') this.pinUp(this.drag, {}); this.drag = null; this.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, bs0: this.bs, cx: (a.x + b.x) / 2, i0: this.ix((a.x + b.x) / 2) }; return; }
     if (e.button === 2) return;
     const z = this.zone(p.x, p.y), touch = e.pointerType !== 'mouse';
-    const d = this.drag = { z, x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, ro0: this.ro, bs0: this.bs, touch, mr0: z.P ? { a: z.P.vmin, b: z.P.vmax } : null, owner: null, id: e.pointerId };
+    const d = this.drag = { z, x0: p.x, y0: p.y, x: p.x, y: p.y, moved: false, ro0: this.ro, bs0: this.bs, touch, mr0: z.P ? { a: z.P.vmin, b: z.P.vmax } : null, owner: null, id: e.pointerId, px: e.clientX, py: e.clientY, t0: Date.now() };
+    App.charts.forEach(c => { if (c !== this && c.pin && c.pin.k !== 'tool') c.pinOff(); });
+    if (touch && !this.rpSel && (z.k === 'plot' || z.k === 'sep') && this.pinDown(d, p)) return;
     if (z.k === 'sep') { d.hs = this.panes.map(q => q.h); return; }
     if (z.k !== 'plot') return;
     if (this.rpSel) { d.owner = 'rps'; this.hv = { x: p.x, y: p.y }; this.invalidate(1); return; }
@@ -2168,7 +2226,7 @@ Object.assign(Chart.prototype, {
     if ((e.ctrlKey || e.metaKey) && !App.tool && !touch) { if (this.dl.typing) this.dl.typing.done(); d.owner = 'mq'; d.q = this.dl.topHit(p.x, p.y, 7); return; } /* Ctrl+끌기: 네모 안의 드로잉 고르기, Ctrl+클릭: 하나씩 더하고 빼기 */
     if (window.Alerts && z.P && z.P.main) { const a = Alerts.hit(this, p.x, p.y); if (a && !App.tool) { d.owner = 'al'; d.al = a; return; } }
     if (this.dl.down(this.mkp(p.x, p.y, e))) { d.owner = 'dl'; return; }
-    if (touch) { this.lp = setTimeout(() => { if (this.drag === d && !d.moved && !d.owner) { d.owner = 'xh'; this.hv = { x: d.x, y: d.y }; try { navigator.vibrate && navigator.vibrate(12); } catch (x) { } this.invalidate(1); } }, 360); }
+    if (touch) { this.lp = setTimeout(() => { if (this.drag === d && !d.moved && !d.owner) { d.owner = 'cur'; d.moved = true; this.pinOn('xh', { x: d.x, y: d.y }); this.placePlus(); buzz(12); } }, 360); }
   },
   cancelLP() { clearTimeout(this.lp); this.lp = 0; },
   pMove(e) {
@@ -2176,16 +2234,17 @@ Object.assign(Chart.prototype, {
     if (this.pinch && this.ptrs.size >= 2) { const [a, b] = [...this.ptrs.values()]; const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2; this.bs = clamp(this.pinch.bs0 * dist / this.pinch.d0, 0.2, 80); this.ro = this.pinch.i0 - this.N + .5 + (this.plotW - cx) / this.bs; this.clampView(); this.invalidate(2); this.viewChanged(); return; }
     const d = this.drag;
     if (!d || d.id !== e.pointerId) {
-      if (e.pointerType === 'mouse') { this.hv = { x: p.x, y: p.y }; const z = this.zone(p.x, p.y); let cur = z.k === 'paxis' ? 'ns-resize' : z.k === 'taxis' ? 'ew-resize' : z.k === 'sep' ? 'row-resize' : (S.xhair === 'arrow' ? 'default' : 'crosshair');
+      if (e.pointerType === 'mouse') { if (this.pin) this.pinOff(); this.hv = { x: p.x, y: p.y }; const z = this.zone(p.x, p.y); let cur = z.k === 'paxis' ? 'ns-resize' : z.k === 'taxis' ? 'ew-resize' : z.k === 'sep' ? 'row-resize' : (S.xhair === 'arrow' ? 'default' : 'crosshair');
         if (z.k === 'plot') { const c = this.dl.hover(this.mkp(p.x, p.y, e)); if (c) cur = c; else if (window.Alerts && z.P.main && Alerts.hit(this, p.x, p.y) && !App.tool) cur = 'ns-resize'; }
         this.tc.style.cursor = cur; this.invalidate(1); }
       return;
     }
-    d.x = p.x; d.y = p.y; const dx = p.x - d.x0, dy = p.y - d.y0;
-    if (!d.moved && Math.hypot(dx, dy) > (d.touch ? 9 : 4)) { d.moved = true; if (d.owner !== 'xh') this.cancelLP(); }
+    if (d.owner === 'cur') return this.pinMove(d, e);
+    d.x = p.x; d.y = p.y; d.px = e.clientX; d.py = e.clientY; const dx = p.x - d.x0, dy = p.y - d.y0;
+    if (!d.moved && Math.hypot(dx, dy) > (d.touch ? 9 : 4)) { d.moved = true; this.cancelLP(); }
     if (d.owner === 'dl') { this.dl.move(this.mkp(p.x, p.y, e), e); this.hv = { x: p.x, y: p.y }; return; }
     if (d.owner === 'mq') { if (d.moved) { const x = clamp(p.x, 0, this.plotW), y = clamp(p.y, 0, this.plotH); this.hv = null; this.dl.box = { x: Math.min(d.x0, x), y: Math.min(d.y0, y), w: Math.abs(x - d.x0), h: Math.abs(y - d.y0) }; this.invalidate(1); } return; }
-    if (d.owner === 'xh' || d.owner === 'rps') { this.hv = { x: p.x, y: p.y }; this.invalidate(1); this.placePlus(); return; }
+    if (d.owner === 'rps') { this.hv = { x: p.x, y: p.y }; this.invalidate(1); return; }
     if (d.owner === 'al') { if (d.moved) { d.al._pv = this.yp(p.y); this.hv = null; this.invalidate(2); } return; }
     if (!d.moved) return;
     if (d.z.k === 'plot') {
@@ -2204,11 +2263,11 @@ Object.assign(Chart.prototype, {
     const had = this.ptrs.delete(e.pointerId); try { this.tc.releasePointerCapture(e.pointerId); } catch (x) { }
     if (this.pinch) { if (this.ptrs.size < 2) this.pinch = null; return; }
     const d = this.drag; if (!d || d.id !== e.pointerId) return; this.cancelLP(); this.drag = null; const p = this.pos(e);
+    if (d.owner === 'cur') return this.pinUp(d, e);
     if (d.owner === 'dl') { this.dl.up(this.mkp(p.x, p.y, e), e); if (d.touch) { this.hv = null; } this.invalidate(2); return; }
     if (d.owner === 'mq') { const L = this.dl, r = L.box, now = L.picked().map(x => x.id); L.box = null; if (r) L.selectMany([...(e.shiftKey ? now : []), ...L.inRect(r).map(x => x.id)]); else if (d.q) L.selectMany(now.includes(d.q.id) ? now.filter(x => x !== d.q.id) : [...now, d.q.id]); this.invalidate(2); return; }
     if (d.owner === 'rps') { const i = clamp(Math.round(this.ix(p.x)), 1, this.ds.bars.length - 1); this.startReplay(i); return; }
     if (d.owner === 'al') { if (d.moved && d.al._pv != null) Alerts.setPrice(d.al, d.al._pv); else UI.alertDlg(d.al); d.al._pv = null; this.invalidate(2); return; }
-    if (d.owner === 'xh') { this.placePlus(); return; }
     if (d.z.k === 'sep') { save(); return; }
     if (d.touch && !d.moved && (d.z.k === 'paxis' || d.z.k === 'taxis')) { /* 축을 두 번 두드리면 자동 맞춤. 마우스는 dblclick이 맡습니다 */
       const T = this.tapAx, now = Date.now(); if (T && now - T.t < 380 && T.k === d.z.k && Math.hypot(T.x - p.x, T.y - p.y) < 40) { this.tapAx = null; this.axisReset(d.z); } else this.tapAx = { t: now, k: d.z.k, x: p.x, y: p.y }; }
@@ -2282,7 +2341,7 @@ Object.assign(Chart.prototype, {
   toggleInv(back, quiet) { this.cfg.inv = !this.cfg.inv; save(); this.invalidate(2); setTimeout(() => UI.refreshGlass()); if (!quiet) toast(this.cfg.inv ? '가격과 지표의 축을 뒤집었습니다' : '축을 원래대로 돌렸습니다', '', 1400); if (!back) DrawStore.mark(this.key, () => { if (this.root.isConnected) this.toggleInv(true); }); },
   resetAll() { this.resetView(); this.resetScale(); this.clampView && this.clampView(); this.invalidate(2); this.viewChanged && this.viewChanged(); },
   /* ---- 리플레이 ---- */
-  beginReplaySel() { this.rpSel = true; toast('리플레이를 시작할 봉을 선택하세요', '', 2500); this.invalidate(1); },
+  beginReplaySel() { this.pinOff(); this.rpSel = true; toast('리플레이를 시작할 봉을 선택하세요', '', 2500); this.invalidate(1); },
   startReplay(idx) { this.rpSel = false; this.stopRp(true); this.rp = { idx: clamp(idx, 1, this.ds.bars.length - 1), playing: false, speed: 1, timer: null }; this.ro = Math.max(this.ro, 6); this.clampView(); Bus.emit('replay', this); this.invalidate(2); },
   rpStep(n = 1) { const r = this.rp; if (!r) return; const mx = this.ds.bars.length - 1; if (r.idx + n > mx) { r.idx = mx; this.rpPlay(false); } else r.idx = Math.max(1, r.idx + n); this.invalidate(2); Bus.emit('replay', this); },
   rpPlay(on) { const r = this.rp; if (!r) return; clearInterval(r.timer); r.playing = on; if (on) r.timer = setInterval(() => this.rpStep(1), 1000 / r.speed); Bus.emit('replay', this); },
@@ -2657,7 +2716,11 @@ function drawingBandAt(d, t) {
 }
 
 /* ===== 드로잉 레이어: 생성, 선택, 편집 ===== */
-const App = { tool: null, get stay() { return !!S.stay; }, set stay(v) { S.stay = !!v; save(); }, charts: [], setTool(t) { if (t !== 'measure') this.tmpMeasure = false; this.tool = t; this.charts.forEach(c => { c.dl.cancel(); c.invalidate(1); }); Bus.emit('tool', t); }, get chart() { return this.charts[S.act] || this.charts[0]; } };
+const App = { tool: null, get stay() { return !!S.stay; }, set stay(v) { S.stay = !!v; save(); }, charts: [], setTool(t) { if (t !== 'measure') this.tmpMeasure = false; this.tool = t; this.charts.forEach(c => { c.dl.cancel(); c.invalidate(1); }); this.pinTool(t && DT[t]); Bus.emit('tool', t); },
+  /* 마지막으로 만진 것이 손가락인지. 손가락으로 고른 도구는 십자선으로 그립니다 (붓과 형광펜은 손가락으로 바로) */
+  finger: matchMedia('(pointer:coarse)').matches,
+  pinTool(T) { const c = this.chart; if (!c) return; if (T && !T.free && this.finger) return c.pinOn('tool', c.pin && c.hv); this.charts.forEach(x => { if (x.pin && (T || x.pin.k === 'tool')) x.pinOff(); }); },
+  get chart() { return this.charts[S.act] || this.charts[0]; } };
 /* 드로잉 '표시 봉 단위' (트레이딩뷰 드로잉 설정의 보이기 탭): 단위별 끄기 또는 범위 */
 /* 도구별 기본 모양 (트레이딩뷰 '기본값으로 저장'). 색·두께·채우기·레벨 등 옵션을 저장하고, 글자 내용은 저장하지 않습니다 */
 const dDefSt = k => ({ ...deep(DT[k].st), ...deep(((S.dDef || {})[k] || {}).st || {}) });
@@ -2775,6 +2838,15 @@ class DrawLayer {
     }
     this.select(null); return false;
   }
+  /* 손가락 십자선이 잡은 점 */
+  grip(q) { const d = this.cur(); return d && d.id === q.id && !d.lock && !S.lockAll && this.vis(d) ? this.handles(d).find(h => q.h != null ? h.k === q.h : h.k == null) : null; }
+  /* 손가락 십자선 자리에 점을 찍습니다. 옮기지 않고 다시 터치한 것은 같은 점이라 세지 않습니다 (경로는 그것이 끝내기) */
+  put(p) {
+    const c = this.c, T = DT[App.tool], cr = this.cre, q = c.pin; if (!T) return; if (q.done && (T.n === 1 || Date.now() - q.done < 300)) return UI.guide(true); if (c.paneAt(p.y).mini) return toast('접힌 창에는 그릴 수 없습니다', '', 1800);
+    if (cr) { const a = this.px(cr.d)[cr.fixed - 1], { top } = this.at(cr.d); if (!(T.n === 0 && cr.fixed > 1) && Math.hypot(p.x - a.x, p.y - top - a.y) < 3) return UI.guide(true); this.up(p); }
+    else { this.createDown(p, App.tool); const d = this.one; this.one = null; if (d) this.finish(d); else if (this.cre) this.cre.first = false; }
+    buzz(8); if (c.pin && !this.cre) c.pin.done = Date.now(); UI.guide();
+  }
   /* 숨긴 채로 새로 그리면 방금 그린 것도 안 보이므로 숨기기를 풉니다 */
   reveal() { if (!S.hideAll) return; S.hideAll = false; save(); UI.refreshTools(); App.charts.forEach(c => c.invalidate(2)); toast('숨긴 드로잉을 다시 표시합니다', '', 1800); }
   createDown(p, tool) {
@@ -2814,7 +2886,8 @@ class DrawLayer {
       d.pts[d.pts.length - 1] = pt; cr.fixed++; d.pts.push({ ...pt }); this.c.invalidate(2); return;
     }
     const ed = this.edit; this.edit = null; if (ed && ed.snapped) { DrawStore.changed(this.c.key); this.tell(); }
-    else if (ed && !this.moved && this.many.size) this.select(ed.d.id); else if (ed && ed.text && !this.moved) UI.textEdit(ed.d, this.c); // 글자를 누르면 그 자리에서 바로 고칩니다
+    else if (ed && !this.moved && this.many.size) this.select(ed.d.id); else if (ed && ed.mode === 'h' && !ed.text && !this.moved && p.touch) this.c.pinOn('pt', { x: ed.h.x, y: ed.h.y }, { id: ed.d.id, h: ed.h.k }); // 점을 터치하면 십자선이 붙어, 다른 곳을 끌어 옮깁니다
+    else if (ed && ed.text && !this.moved) UI.textEdit(ed.d, this.c); // 글자를 누르면 그 자리에서 바로 고칩니다
   }
   tell() { Bus.emit('sel', { chart: this.c, d: this.cur(), many: this.many.size ? this.picked() : null }); }
   /* Shift를 누른 채 그리면 앞 점과 수평(같은 가격) 또는 수직(같은 시각)으로 맞춥니다 */
@@ -2834,7 +2907,7 @@ class DrawLayer {
     if (TEXTY(d)) UI.textEdit(d, this.c, true);
     if (d.type === 'emoji') setTimeout(() => UI.textDlg(d, this.c), 30);
   }
-  cancel() { this.one = null; if (this.cre || this.edit) { this.cre = null; this.edit = null; this.c.invalidate(2); } if (App.tmpMeasure && App.tool === 'measure') { App.tmpMeasure = false; App.setTool(null); } }
+  cancel() { this.one = null; if (this.cre || this.edit) { this.cre = null; this.edit = null; this.c.invalidate(2); if (this.c.pin) Bus.emit('pin', this.c); } if (App.tmpMeasure && App.tool === 'measure') { App.tmpMeasure = false; App.setTool(null); } }
   hover(p) {
     const c = this.c;
     if (this.cre && !this.cre.free) { const d = this.cre.d, q = this.loc(p, d); this.prev(this.cre, this.shiftLock(q, this.snap(q, d), d.pts[this.cre.fixed - 1], this.at(d).v)); c.invalidate(2); return 'crosshair'; }
@@ -3259,12 +3332,16 @@ const UI = {
     E.fab = h('button', { class: 'fab', 'aria-label': '그리기 도구', onclick: () => { App.tool ? App.setTool(null) : this.toolSheet(); }, html: icon('pencil', 20) });
     E.fin = h('button', { class: 'fab', style: { left: 'calc(56px + var(--axl, 0px))', display: 'none' }, 'aria-label': '완료', onclick: () => App.chart.dl.finishPath(), html: icon('check', 20) });
     E.pbar = h('div', { class: 'pbar' }); E.rbar = h('div', { class: 'rbar' });
+    E.gbar = h('div', { class: 'gbar', role: 'status' }); { const b = (ic, f) => h('button', { class: 'b', html: icon(ic, 18), onclick: f }); /* 휴대폰에서 그리는 동안의 단추 */
+      this.dB = { u: b('undo', () => this.undo()), m: b('magnet', () => { S.magnet = (S.magnet + 1) % 3; save(); this.refreshTools(); App.charts.forEach(c => c.invalidate(1)); toast(['자석 꺼짐', '약한 자석', '강한 자석'][S.magnet], '', 1200); }), h: b('eyeall', () => this.hideDraws()), s: b('stay', () => { App.stay = !App.stay; this.refreshTools(); toast(App.stay ? '계속 그리기를 켰습니다' : '계속 그리기를 껐습니다', '', 1400); }) }; E.dbar = h('div', { class: 'glass dbar', role: 'toolbar', 'aria-label': '그리기 단추' }, ...Object.values(this.dB)); }
+    E.hop = h('div', { class: 'glass hop', role: 'toolbar', 'aria-label': '이전·다음 종목' }, ...[['chevl', '이전 종목', -1], ['chevr', '다음 종목', 1]].map(([ic, t, d]) => h('button', { class: 'b', title: t, 'aria-label': t, html: icon(ic, 20), onclick: () => this.hop(d) })), h('span', { role: 'status' }));
     this.buildGlass();
     this.buildTop(); this.buildTools(); this.buildSide(); this.buildRail(); this.buildBot(); this.buildBnav(); this.mode();
     addEventListener('resize', debounce(() => { this.mode(); }, 120));
     Bus.on('active', c => { const i = App.charts.indexOf(c); if (i >= 0 && i !== S.act) this.setActive(i); });
     Bus.on('tool', () => { this.refreshTools(); this.refreshTop(); });
     Bus.on('view', c => { if (S.sync.time && App.charts.length > 1) App.charts.forEach(o => { if (o !== c && o.ds && o.ds.status === 'ok') o.adoptView(c); }); });
+    Bus.on('pin', () => this.guide());
     Bus.on('replay', () => this.refreshReplay());
     Bus.on('sel', e => this.propBar(e));
     Bus.on('inds', () => { Bus.emit('objs'); this.refreshGlass(); });
@@ -3363,6 +3440,15 @@ const UI = {
     if (by.k !== 's') { const P = {}; G.flat().forEach(x => { const v = Q.get(x.p, x.s); if (v) q.set(wlKey(x), v); else (P[x.p] ||= []).push(x.s); }); await Promise.all(Object.entries(P).map(([p, a]) => provOf(p).tickers(a).then(r => { for (const s in r) q.set(p + ':' + s, r[s]); }, () => { }))); }
     const row = x => { const v = q.get(wlKey(x)) || {}; return { x, s: symTitle(x.p, x.s), last: v.last, chg: v.last == null ? null : v.last - v.open, chgp: v.pct, vol: v.vol }; }; return G.flatMap(g => g.map(row).sort(bySort(by)).map(r => r.x));
   },
+  /* 이전·다음 종목 단추 (휴대폰). 종목 칸을 밀 때와 같은 목록, 같은 순서입니다. 빨리 여러 번 누르면 마지막 종목만 열고, 같은 방향의 다음 종목은 미리 받아 둡니다 */
+  async hop(d) {
+    const H = this.hopS ||= { due: 0, busy: false, R: null, k: 0, tm: 0 }, say = t => { const e = this.el.hop.lastChild; e.textContent = t; clearTimeout(H.sayT); H.sayT = setTimeout(() => { e.textContent = ''; }, 1800); };
+    H.due += d; if (H.busy) return; clearTimeout(H.tm);
+    if (!H.R) { H.busy = true; try { H.R = await this.navList(); } finally { H.busy = false; } const c = App.chart.cfg; H.k = Math.max(0, H.R.L.findIndex(x => x.p === c.p && x.s === c.s)); if (H.R.nav) this.navShut(H.R.nav, H.R.L); }
+    const { nav, L } = H.R, k = clamp(H.k + H.due, 0, L.length - 1), x = L[k], still = k === H.k; H.due = 0; H.k = k; say(!nav ? '넘길 목록이 없습니다' : still ? (d < 0 ? '목록의 처음입니다' : '목록의 끝입니다') : `${x.title || symTitle(x.p, x.s)}  ${k + 1}/${L.length}`);
+    H.tm = setTimeout(() => { H.R = null; const c = App.chart.cfg; if (x.p !== c.p || x.s !== c.s) this.setSymbol(x.p, x.s, nav || undefined); if (nav && L[k + d]) this.warm(L[k + d]); }, 170);
+  },
+  warm(x) { const old = this.warmD, off = () => { if (this.warmD) DSM.rel(this.warmD); this.warmD = null; }; clearTimeout(this.warmT); if (old) DSM.rel(old); try { this.warmD = DSM.get(x.p, x.s, App.chart.cfg.iv); } catch (e) { this.warmD = null; } this.warmT = setTimeout(off, 60000); },
   ivSync(L) {
     const E = this.el, D = E.ivd, W = this.ivW, iv = App.chart.cfg.iv; E.ivw.classList.toggle('many', L.length > 1); if (W.held || W.tm) return;
     D.textContent = IVSHORT[iv]; if (W.el) { if (W.L.join() !== L.join()) { W.L = L; W.draw(); } W.to(L.indexOf(iv)); }
@@ -3500,7 +3586,7 @@ const UI = {
     S.act = Math.min(S.act, L.n - 1);
     E.charts.innerHTML = ''; E.charts.style.gridTemplateColumns = L.cols; E.charts.style.gridTemplateRows = L.rows; E.charts.style.gridTemplateAreas = L.areas.map(r => '"' + r.join(' ') + '"').join(' ');
     for (let i = 0; i < L.n; i++) { const box = h('div', { style: { gridArea: 'abcdefgh'[i] } }); E.charts.append(box); App.charts.push(new Chart(box, i)); }
-    E.charts.append(E.pbar, E.rbar, E.fab, E.fin, E.glass); this.el.fav = null; this.buildFav(); this.setActive(S.act, true); save();
+    E.charts.append(E.pbar, E.rbar, E.fab, E.fin, E.glass); E.charts.append(E.gbar, E.dbar, E.hop); E.hop.classList.toggle('off', S.hop === false); this.el.fav = null; this.buildFav(); this.setActive(S.act, true); save();
   },
   setActive(i, force) { if (i === S.act && !force) return; S.act = i; App.charts.forEach((c, k) => c.root.classList.toggle('act', k === i && App.charts.length > 1)); save(); this.refreshTop(); this.refreshReplay(); Bus.emit('objs'); const d = App.chart.dl.cur(); this.propBar({ chart: App.chart, d }); Bus.emit('actchart'); },
   exMenu(a) {
@@ -3574,15 +3660,25 @@ const UI = {
   toolSheet() {
     const F = S.dFav ||= [], star = k => { const b = h('button', { class: 'b star', html: icon('star', 15), onclick: () => { const j = F.indexOf(k); if (j >= 0) F.splice(j, 1); else F.push(k); save(); this.buildFav(); this.refreshGlass(); draw(); } }), draw = () => { const on = F.includes(k); b.classList.toggle('on', on); b.title = b.ariaLabel = DT[k].name + (on ? ': 즐겨찾기에서 빼기' : ': 즐겨찾기에 추가'); }; draw(); return b; };
     const body = h('div', null, h('div', { class: 'mut', style: { fontSize: '12px', padding: '2px 2px 4px' } }, '별표한 도구는 차트 위 막대에서 바로 고를 수 있습니다')); let dlg;
-    for (const [gn, keys] of DT_GROUPS) { body.append(h('div', { class: 'sech' }, gn)); body.append(h('div', { class: 'tgrid' }, keys.map(k => h('div', { class: 'tg' }, h('button', { class: 'b', onclick: () => { dlg.close(); this.lastTool[gn] = k; App.setTool(k); toast(DT[k].n === 1 ? '차트를 탭해 놓으세요' : '차트를 탭하거나 끌어서 그리세요', '', 2200); }, html: icon(DT[k].ico, 22) + '<span>' + DT[k].name + '</span>' }), star(k))))); }
+    for (const [gn, keys] of DT_GROUPS) { body.append(h('div', { class: 'sech' }, gn)); body.append(h('div', { class: 'tgrid' }, keys.map(k => h('div', { class: 'tg' }, h('button', { class: 'b', onclick: () => { dlg.close(); this.lastTool[gn] = k; App.setTool(k); if (!App.chart.pin) toast(DT[k].free ? '손가락으로 바로 그으세요' : DT[k].n === 1 ? '차트를 눌러 놓으세요' : '차트를 누르거나 끌어서 그리세요', '', 2200); }, html: icon(DT[k].ico, 22) + '<span>' + DT[k].name + '</span>' }), star(k))))); }
     body.append(h('div', { class: 'sech' }, '설정'), h('div', { class: 'tgrid' }, [['자석', 'magnet', () => { S.magnet = (S.magnet + 1) % 3; save(); toast(['자석 꺼짐', '약한 자석', '강한 자석'][S.magnet], '', 1200); }], [App.stay ? '계속 그리기 끄기' : '계속 그리기', 'stay', () => { App.stay = !App.stay; this.refreshTools(); toast(App.stay ? '계속 그리기를 켰습니다. 끌 때까지 유지됩니다' : '계속 그리기를 껐습니다', '', 1800); }], ['전체 숨기기', 'eyeall', () => this.hideDraws()], ['전체 삭제', 'trashall', () => { App.chart.dl.clearAll(); }]].map(([l, ic, f]) => h('button', { class: 'b', onclick: () => { f(); dlg.close(); }, html: icon(ic, 22) + '<span>' + l + '</span>' }))));
     dlg = dialog({ title: '그리기 도구', body });
   },
   refreshTools() {
-    this.buildFav && this.buildFav(); this.refreshHide();
+    this.buildFav && this.buildFav(); this.refreshHide(); this.guide();
+    if (this.dB) { const { u, m, h: e, s } = this.dB, set = (b, on, t) => { b.classList.toggle('on', !!on); b.title = b.ariaLabel = t; b.ariaPressed = String(!!on); }; u.title = u.ariaLabel = '되돌리기'; set(m, S.magnet, ['자석 꺼짐', '약한 자석', '강한 자석'][S.magnet]); set(e, S.hideAll, S.hideAll ? '숨긴 드로잉 다시 보이기' : '모든 드로잉 숨기기'); e.innerHTML = icon(S.hideAll ? 'eyeoff' : 'eyeall', 18); set(s, App.stay, '계속 그리기'); m.classList.toggle('weak', S.magnet === 1); }
     if (!this.magB) return; this.magB.classList.toggle('on', S.magnet > 0); this.magB.style.color = S.magnet === 2 ? 'var(--acc)' : ''; this.stayB.classList.toggle('on', !!App.stay); this.lockB.classList.toggle('on', !!S.lockAll); this.lockB.innerHTML = icon(S.lockAll ? 'lock' : 'unlock');
     for (const gn in this.toolBtns) this.toolBtns[gn].upd();
     if (this.zrB) this.zrB.classList.toggle('on', App.tool === 'zoomr');
+  },
+  /* 손가락으로 그리는 동안의 안내: 몇 번째 점인지, 지금 무엇을 하면 되는지. nudge: 옮기지 않고 다시 터치했을 때 */
+  guide(nudge) {
+    const E = this.el, G = E.gbar, c = App.chart; if (!G || !E.charts) return; const q = c && c.pin && c.pin.k !== 'xh' ? c.pin : null, T = q && (q.k === 'tool' ? DT[App.tool] : DT[(c.dl.cur() || {}).type]);
+    E.charts.classList.toggle('drawing', !!App.tool); E.charts.classList.toggle('pinned', App.charts.some(x => x.pin && x.pin.k !== 'tool')); /* 십자선이 있는 동안은 단추 위에서도 끌 수 있게 */ G.classList.toggle('show', !!T); clearTimeout(this.guideT); if (!T) return; const cr = c.dl.cre, k = cr ? cr.fixed : 0, n = T.n, pt = q.k === 'pt';
+    const tx = nudge ? '끌어서 옮긴 뒤 터치해 주세요' : pt ? '아무 곳이나 끌어 맞추고, 터치하면 끝' : n === 1 ? '끌어서 맞추고, 터치하면 그려집니다' : !k ? '시작점에 맞추고 터치' : n === 0 ? (k > 1 ? '다음 점을 터치, 같은 자리면 끝' : '다음 점에 맞추고 터치') : k === n - 1 ? '끝점에 맞추고 터치하면 완성' : '다음 점에 맞추고 터치';
+    G.innerHTML = ''; G.classList.toggle('nudge', !!nudge); if (nudge) this.guideT = setTimeout(() => this.guide(), 1500);
+    const no = pt ? '' : n > 1 ? `${k + 1}/${n}` : n === 0 && k ? `점 ${k}` : ''; G.append(h('span', { class: 'gi', html: icon(T.ico, 17) }), ...(no ? [h('b', null, no)] : []), h('span', { class: 'gt' }, tx),
+      h('button', { class: 'b', title: pt ? '끝내기' : cr ? '찍은 점 지우기' : '그리기 끝내기', 'aria-label': pt ? '끝내기' : cr ? '찍은 점 지우기' : '그리기 끝내기', html: icon(pt ? 'check' : cr ? 'trash' : 'x', 17), onclick: () => { if (pt) c.pinOff(); else if (c.dl.cre) c.dl.cancel(); else App.setTool(null); } }));
   },
   /* ---- 리플레이 바 ---- */
   refreshReplay() {
@@ -3813,14 +3909,14 @@ Object.assign(UI, {
     if (c.dl.typing) c.dl.typing.done(); c.draw(); const lb = Lbl.has(d), lo = lb && Lbl.opt(d), { top } = c.dl.at(d), P = c.dl.px(d), b = lb ? Lbl.box(d, P) : d._bb || { x: P[P.length - 1].x, y: P[P.length - 1].y - 10, w: 80, h: 22 }, fs = Math.max(lb ? lo.fs : d.st.fs || 13, 12), fill = !lb && d.type !== 'text' && d.st.fill, was = d.x.text || '';
     const ta = h('textarea', { class: 'tedit', rows: 1, spellcheck: false, placeholder: '글자 입력', style: { left: Math.max(2, b.x - 5) + (S.axSide === 'left' ? c.AW : 0) + 'px', top: Math.max(2, b.y + top - 4) + 'px', fontSize: fs + 'px', fontWeight: d.x.bold ? 600 : 400, fontStyle: d.x.ital ? 'italic' : '', color: lb ? lo.col : d.st.c, background: fill || 'var(--bg)' } }); ta.value = was === DT[d.type].x.text ? '' : was;
     const size = () => { ta.style.width = ta.style.height = '0'; ta.style.width = clamp(ta.scrollWidth + 14, 90, Math.max(120, c.plotW - b.x - 10)) + 'px'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
-    let over = false; const done = keep => { if (over) return; over = true; document.removeEventListener('pointerdown', out, true); offV(); c.dl.typing = null; const v = ta.value.replace(/\s+$/, ''); ta.remove(); c.invalidate(2);
+    let over = false; const done = keep => { if (over) return; over = true; document.removeEventListener('pointerdown', out, true); offV(); c.dl.typing = null; c.dl.typedAt = Date.now(); const v = ta.value.replace(/\s+$/, ''); ta.remove(); c.invalidate(2);
       if (keep === false && !fresh) return; const L = c.dl.list, now = L.find(x => x.id === d.id); if (!now) return;
       if (!v && lb) { if (now.x.text) { DrawStore.snap(c.key); delete now.x.text; DrawStore.changed(c.key); this.propBar({ chart: c, d: now }); } return; } // 선과 도형은 글자만 지웁니다
       if (!v) { if (fresh) { const s = c.dl.st; L.splice(L.indexOf(now), 1); s.undo.pop(); DrawStore.changed(c.key); c.dl.select(null); } else c.dl.del(now); return; }
       if (v !== now.x.text) { if (!fresh) DrawStore.snap(c.key); now.x.text = v; DrawStore.changed(c.key); this.propBar({ chart: c, d: now }); } };
     const out = e => { if (e.target !== ta && !e.target.closest('.pbar,.menu')) done(); }, offV = Bus.on('view', x => { if (x === c) done(); });
     ta.oninput = size; ta.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') done(false); else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) done(); }; document.addEventListener('pointerdown', out, true);
-    c.dl.typing = { id: d.id, done }; c.root.append(ta); size(); ta.focus(); if (!fresh) ta.setSelectionRange(ta.value.length, ta.value.length); c.invalidate(2);
+    c.dl.typing = { id: d.id, done, focus: () => ta.focus() }; c.root.append(ta); size(); ta.focus(); if (!fresh) ta.setSelectionRange(ta.value.length, ta.value.length); c.invalidate(2);
   },
   textDlg(d, c) {
     if (d.type === 'emoji') { const g = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: '6px' } }); let dlg; EMOJI.forEach(e => g.append(h('button', { class: 'b bd', style: { fontSize: '22px', height: '46px' }, onclick: () => { this.dEdit(c, d, () => { d.x.ch = e; }); dlg.close(); } }, e))); dlg = dialog({ title: '이모지 선택', body: g }); return; }
@@ -3899,7 +3995,7 @@ Object.assign(UI, {
   settings(tab) {
     let body = h('div'); const panes = {}, order = [], redraw = () => { applyTheme(); save(); App.charts.forEach(c => c.invalidate(2)); }, sec = t => { body = h('div'); panes[t.k] = body; order.push([t.k, t.l]); };
     sec({ k: 'view', l: '화면' });
-    body.append(field('테마', seg([['dark', '어둡게'], ['light', '밝게']], S.theme, v => { S.theme = v; redraw(); })), field('상승/하락 색', seg([['kr', '한국식 (상승 빨강)'], ['gl', '해외식 (상승 초록)']], S.colors, v => { S.colors = v; S.upC = ''; S.dnC = ''; redraw(); })), field('색 직접 지정', color(TH.up, v => { S.upC = v; redraw(); }), color(TH.dn, v => { S.dnC = v; redraw(); }), h('button', { class: 'b bd', onclick: () => { S.upC = ''; S.dnC = ''; redraw(); } }, '기본값')), field('격자', toggle(S.grid, v => { S.grid = v; redraw(); })), field('십자선', seg([['cross', '십자'], ['dot', '점'], ['arrow', '숨김']], S.xhair, v => { S.xhair = v; save(); UI.buildTools(); })), field('거래량', toggle(S.vol, v => { S.vol = v; redraw(); })), field('현재가 선', toggle(S.lastLine, v => { S.lastLine = v; redraw(); })), field('봉 마감 카운트다운', toggle(S.countdown, v => { S.countdown = v; redraw(); })), field('왼쪽 아래 빠른 단추', toggle(S.glass !== false, v => { S.glass = v; save(); this.refreshTop(); })), field('즐겨찾기 도구 막대', toggle(this.favOn(), v => { if (v !== this.favOn()) this.favToggle(); }), seg([['h', '가로'], ['v', '세로']], S[this.favKey('dFavDir')] === 'v' ? 'v' : 'h', v => { S[this.favKey('dFavDir')] = v; delete (dragMove.at || {}).dfav; LS.set('dmv', dragMove.at || {}); save(); this.buildFav(); })), field('최고/최저가 표시', toggle(S.minmax, v => { S.minmax = v; redraw(); })));
+    body.append(field('테마', seg([['dark', '어둡게'], ['light', '밝게']], S.theme, v => { S.theme = v; redraw(); })), field('상승/하락 색', seg([['kr', '한국식 (상승 빨강)'], ['gl', '해외식 (상승 초록)']], S.colors, v => { S.colors = v; S.upC = ''; S.dnC = ''; redraw(); })), field('색 직접 지정', color(TH.up, v => { S.upC = v; redraw(); }), color(TH.dn, v => { S.dnC = v; redraw(); }), h('button', { class: 'b bd', onclick: () => { S.upC = ''; S.dnC = ''; redraw(); } }, '기본값')), field('격자', toggle(S.grid, v => { S.grid = v; redraw(); })), field('십자선', seg([['cross', '십자'], ['dot', '점'], ['arrow', '숨김']], S.xhair, v => { S.xhair = v; save(); UI.buildTools(); })), field('거래량', toggle(S.vol, v => { S.vol = v; redraw(); })), field('현재가 선', toggle(S.lastLine, v => { S.lastLine = v; redraw(); })), field('봉 마감 카운트다운', toggle(S.countdown, v => { S.countdown = v; redraw(); })), field('왼쪽 아래 빠른 단추', toggle(S.glass !== false, v => { S.glass = v; save(); this.refreshTop(); })), ...(isMob() ? [field('이전·다음 종목 단추', toggle(S.hop !== false, v => { S.hop = v; save(); this.el.hop.classList.toggle('off', !v); }))] : []), field('즐겨찾기 도구 막대', toggle(this.favOn(), v => { if (v !== this.favOn()) this.favToggle(); }), seg([['h', '가로'], ['v', '세로']], S[this.favKey('dFavDir')] === 'v' ? 'v' : 'h', v => { S[this.favKey('dFavDir')] = v; delete (dragMove.at || {}).dfav; LS.set('dmv', dragMove.at || {}); save(); this.buildFav(); })), field('최고/최저가 표시', toggle(S.minmax, v => { S.minmax = v; redraw(); })));
     { // 화면 항목을 탭별로 나눔
       const kids = [...body.children]; delete panes.view; order.pop();
       const mk = (k, l) => { const p = h('div'); panes[k] = p; order.push([k, l]); return p; };
@@ -4477,7 +4573,7 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === 'KeyS') { e.preventDefault(); if (App.chart && !e.repeat) UI.snapshot(); return; } /* 글자를 입력하는 중에도 찍습니다 */
   const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
   const c = App.chart; if (!c) return; const k = e.key, mod = e.ctrlKey || e.metaKey;
-  if (k === 'Escape') { closeMenu(); if (c.rpSel) c.stopRp(); else if (c.dl.cre || c.dl.one) c.dl.cancel(); else if (App.tool) App.setTool(null); else c.dl.select(null); return; }
+  if (k === 'Escape') { closeMenu(); if (c.rpSel) c.stopRp(); else if (c.pin && c.pin.k !== 'tool') c.pinOff(); else if (c.dl.cre || c.dl.one) c.dl.cancel(); else if (App.tool) App.setTool(null); else c.dl.select(null); return; }
   if (k === 'Delete' || k === 'Backspace') { if (c.dl.delSel()) e.preventDefault(); return; }
   /* 드로잉 복사·붙여넣기 (트레이딩뷰처럼 다른 차트·종목에도): 같은 시각·가격에 붙입니다. 같은 차트면 몇 봉 옆에 */
   if (mod && k.toLowerCase() === 'c' && !String(window.getSelection && window.getSelection() || '')) { const ds = c.dl.picked(); if (ds.length) { App.dclip = { ds: deep(ds), cid: c.id }; toast(`드로잉${ds.length > 1 ? ' ' + ds.length + '개' : ''}를 복사했습니다 (Ctrl+V로 붙여넣기)`.replace('드로잉를', '드로잉을'), 'ok', 1400); e.preventDefault(); } return; }
@@ -4517,7 +4613,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) App.
 App.hold = on => { on = !!on; if (App.ctrl === on) return; App.ctrl = on; for (const c of App.charts) if (c.hv) { const q = c.mkp(c.hv.x, c.hv.y); if (c.dl.cre) c.drag && c.drag.owner === 'dl' ? c.dl.move(q) : c.dl.hover(q); c.invalidate(1); } };
 for (const ev of ['keydown', 'keyup']) addEventListener(ev, e => { if (e.key === 'Control' || e.key === 'Meta') App.hold(ev === 'keydown'); }, true);
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') App.hold(e.ctrlKey || e.metaKey); }, true); addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') App.hold(e.ctrlKey || e.metaKey); }, true);
-addEventListener('blur', () => App.hold(false));
+addEventListener('blur', () => App.hold(false)); addEventListener('pointerdown', e => { App.finger = e.pointerType !== 'mouse'; }, true);
 (async function boot() {
   Net.forceDemo = !!S.demoOnly;
   UI.init();
